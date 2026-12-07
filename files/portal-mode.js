@@ -602,18 +602,17 @@
     P3.ro.observe(host);
 
     P3.view = {
-      render: () => {
+      frame: (t, dt) => {
         if (!P3.r || !P3.sc) return;
-        P3.orbit += 0.0025;
-        const t = P3.orbit;
+        P3.orbit += (dt || 0.016) * 0.15;
+        const o = P3.orbit;
         if (!P3.dragging) {
-          P3.cam.position.x = Math.sin(t) * 1.2;
-          P3.cam.position.y = 7.2 + Math.sin(t * 0.7) * 0.25;
+          P3.cam.position.x = Math.sin(o) * 1.2;
+          P3.cam.position.y = 7.2 + Math.sin(o * 0.7) * 0.25;
           P3.cam.lookAt(0, 0.2, 0);
         }
-        // hologram pulse on empty pads
         for (const p of P3.pads) {
-          const pulse = 0.35 + Math.sin(performance.now() * 0.004 + p.i) * 0.12;
+          const pulse = 0.35 + Math.sin((t || 0) * 4 + p.i) * 0.12;
           if (p.edges && p.edges.material) p.edges.material.opacity = pulse;
         }
         P3.r.render(P3.sc, P3.cam);

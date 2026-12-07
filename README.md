@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **36**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **37**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,10 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 37
+- Correção: arena 3D do modo Portais não aparecia
+- Textos do modo Portais ficam em português; tela de habilidades com margem lateral
 
 ## Novidades da versão 36
 - Campo de Portais redesenhado: arena 3D com câmera em perspectiva, portais holográficos e estilingue

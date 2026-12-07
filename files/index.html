@@ -2594,7 +2594,8 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
 /* ===== Campo de Portais ===== */
 #s-portal{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto}
 #s-portal[hidden]{display:none!important}
-.pf-pick,.pf-play{padding:10px 14px 24px;max-width:1200px;margin:0 auto;width:100%}
+.pf-pick,.pf-play,.pf-skills{padding:10px max(4vw,16px,env(safe-area-inset-right,0px)) 24px max(4vw,16px,env(safe-area-inset-left,0px));max-width:1200px;margin:0 auto;width:100%}
+.pf-play{padding-bottom:calc(24px + var(--tabh,72px))}
 .pf-lead{color:var(--ink);opacity:.9;max-width:720px;margin:0 0 12px}
 .pf-sel{margin:8px 0 12px;font:600 15px var(--disp,Chakra Petch,sans-serif);color:var(--cy)}
 .pf-grid.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
@@ -2736,7 +2737,7 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
   </div>
 </section>
 
-<section id="s-portal" class="screen" hidden>
+<section id="s-portal" class="screen" hidden data-notr>
   <div id="pfRoot"></div>
 </section>
 <section id="s-col" class="screen" hidden>
@@ -2927,7 +2928,7 @@ const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TY={cri:{n:'Criatura',pl:'Criaturas'},eq:{n:'Equipamento',pl:'Equipamentos'},mug:{n:'Magia',pl:'Magias'},atq:{n:'Ataque',pl:'Ataques'},loc:{n:'Local',pl:'Locais'}};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=36,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=37,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[

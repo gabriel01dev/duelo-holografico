@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **41**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **42**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,18 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 42
+
+- Arremesso novo no Campo de Portais: o duelista segura a esfera na mão com um anel de seleção, inclina o corpo enquanto carrega a força e lança a esfera com animação
+- Bandeja de esferas redesenhada: cada esfera tem a cor e o ícone do elemento da criatura; a escolhida fica maior com anel girando
+- Medidor de força grande em arco, que enche de verde a vermelho, com a faixa ideal marcada (★) e o botão de lançar enchendo junto
+- Enquanto a esfera rola: botões ◀ ▶ grandes (segurar) e aviso "MOVA A ESFERA!", barra de força da esfera e contador de Poder coletado
+- Esferas de Poder (+10) espalhadas pelo campo: a esfera que passar por cima ganha o bônus
+- Arena com mais coisas: borda brilhante, pilares dos 4 elementos com feixes de luz, cristais e rochas flutuantes
+- Elementos em destaque: aura colorida embaixo das criaturas, ícones de elemento nas etiquetas, no alvo e na batalha
+- Escolha de criaturas com vitrine 3D (gire arrastando), fotos 3D nos cards, atributos e botão de avançar sempre visível embaixo
+- A aba Portais saiu da barra de baixo; o modo continua no botão Portais do menu principal
 
 ## Novidades da versão 41
 

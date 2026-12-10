@@ -33,6 +33,14 @@
   /* ============ dados do modo ============ */
   const ELC = { fogo: '#ff5a36', agua: '#3b9dff', ar: '#d8f6ff', terra: '#d0954f' };
   const ELN = { fogo: ['Fogo', 'Fire'], agua: ['Água', 'Water'], ar: ['Ar', 'Air'], terra: ['Terra', 'Earth'] };
+  const ELSVG = {
+    fogo: '<path d="M12 2c1.2 4 6.5 6 6.5 12a6.5 6.5 0 0 1-13 0c0-3 1.8-5.2 3.2-6.4 0 2.2 1 3.4 2.3 3.6C10.6 8 10 5 12 2z" fill="currentColor"/>',
+    agua: '<path d="M12 2.5c3 4.6 7 8.6 7 12.7a7 7 0 0 1-14 0c0-4.1 4-8.1 7-12.7z" fill="currentColor"/>',
+    ar: '<path d="M3 8.5c3.5-2.6 7 2.6 11 0 2-1.3 4-1.3 6.5 0M3 13c3.5-2.6 7 2.6 11 0 2-1.3 4-1.3 6.5 0M3 17.5c3.5-2.6 7 2.6 11 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    terra: '<path d="M1.5 20.5 8.5 7l4.2 6.2L16 9l6.5 11.5z" fill="currentColor"/>',
+  };
+  const elSvg = (e, cls) => `<svg class="${cls || 'px-eli'}" viewBox="0 0 24 24" aria-hidden="true">${ELSVG[e] || ''}</svg>`;
+  const elChips = (cid, full) => ((CARD()[cid] || {}).el || []).map(e => `<span class="px-elc" style="--ec:${ELC[e] || '#fff'}">${elSvg(e)}${full ? `<b>${esc(elN(e))}</b>` : ''}</span>`).join('');
   const TRC = { vale: '#74e08f', sombra: '#b98cff', dunas: '#ffb547', abismo: '#33d6cb', neutra: '#cfdbe6' };
   const TRN = { vale: ['Guardiões do Vale', 'Vale Guardians'], sombra: ['Legião das Sombras', 'Shadow Legion'], dunas: ['Nômades das Dunas', 'Dune Nomads'], abismo: ['Clã das Profundezas', 'Deep Clan'], neutra: ['Neutra', 'Neutral'] };
   const elN = e => L(...(ELN[e] || [e, e]));
@@ -148,6 +156,10 @@
   const MAG_V = 2.1, MAG_W = 7, STEER = 2.1, SPIN = 0.8;
   const CLOCK = 15; // segundos para arremessar // atração do portal e efeito na esfera
   const CARD_H = 1.4, CARD_W = 1.8;          // tamanho máximo da criatura em cima da carta
+  const HELD_S = 0.6;                         // tamanho da esfera na mão do duelista
+  const GEM_V = 10, GEM_MAX = 6;              // esferas de Poder espalhadas pelo campo
+  const GEM_SPOTS = [[-2.05, -2.1], [2.05, -2.1], [-2.05, 2.1], [2.05, 2.1], [-2.05, 0], [2.05, 0], [0, -2.1], [0, 2.1], [-6.4, 0], [6.4, 0],
+    [-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2], [-2.05, 6.5], [2.05, 6.5], [-2.05, -6.5], [2.05, -6.5], [0, 6.5], [0, -6.5]];
 
   /* ============ estado ============ */
   const PORT = {
@@ -164,6 +176,7 @@
     ball: null, roll: null, ring: null, ringT: null, reticle: null, path: null, parts: null,
     vortex: null, clouds: [], tws: [], keys: {}, battleC: null, ctr: null,
     fx: [], fxTex: null, big: null, sup: null, shk: null, hs: 0, ghost: null, dragSteer: 0,
+    held: null, aiHold: null, thr: null, gems: [], deco: [], btnSteer: 0, hint: 0,
   };
 
   /* ============ tweens próprios (rodam no laço da arena) ============ */
@@ -335,7 +348,7 @@
     for (const id of ids) { const el = $('#s-' + id); if (el) el.hidden = id !== scr; }
     try { document.body.dataset.scr = scr; if (DH().S) DH().S.screen = scr; } catch (e) {}
     window.scrollTo(0, 0);
-    if (scr === 'portal') { try { if (DH().music) DH().music('board'); } catch (e) {} renderPortal(); } else p3dispose();
+    if (scr === 'portal') { try { if (DH().music) DH().music('board'); } catch (e) {} renderPortal(); } else { p3dispose(); pvDispose(); }
   }
 
   function suggestGates(team) {
@@ -365,29 +378,60 @@
     return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
   }
 
+  const monImg = cid => PV.snap[cid] || kSrc(cid);
+  const elCols = cid => { const e = (CARD()[cid] || {}).el || []; const a = ELC[e[0]] || '#5ef0ff'; return [a, ELC[e[1]] || a]; };
   function monChip(cid, on) {
     const c = CARD()[cid]; if (!c) return '';
-    const els = (c.el || []).map(e => `<i style="--ec:${ELC[e] || '#fff'}" title="${esc(elN(e))}"></i>`).join('');
-    return `<button type="button" class="pf-mon ${on ? 'on' : ''}" data-pxa="pick" data-v="${cid}">
-      <span class="pf-pic"><img src="${kSrc(cid)}" alt="" loading="lazy" onerror="this.src='${pSrc(cid)}'"></span>
-      <span class="pf-mn">${esc(c.n)}</span>
+    const [c1, c2] = elCols(cid);
+    return `<button type="button" class="pv-card ${on ? 'on' : ''} ${PV.focus === cid ? 'fo' : ''}" data-pxa="focus" data-v="${cid}" style="--ec:${c1};--ec2:${c2}">
+      <span class="pv-pic"><img data-pvs="${cid}" src="${monImg(cid)}" alt="" loading="lazy" onerror="this.src='${pSrc(cid)}'"></span>
+      <span class="pv-els">${elChips(cid)}</span>
+      <span class="pv-mn">${esc(c.n)}</span>
       <span class="px-gp">${gPow(cid)} <small>${L('Poder', 'Power')}</small></span>
-      <span class="pf-els">${els}</span>
+      ${on ? `<i class="pv-chk">${PORT.team.indexOf(cid) + 1}</i>` : ''}
     </button>`;
+  }
+  function pvInfoHTML() {
+    const cid = PV.focus, c = CARD()[cid];
+    if (!c) return '';
+    const st = bStats(cid), inT = PORT.team.includes(cid), full = PORT.team.length >= 3 && !inT;
+    const tr = TRN[c.tr] ? L(...TRN[c.tr]) : '';
+    return `<div class="pv-nm"><b>${esc(c.n)}</b>${tr ? `<small style="--tc:${TRC[c.tr] || '#cfdbe6'}">${esc(tr)}</small>` : ''}</div>
+      <div class="pv-elrow">${elChips(cid, true)}</div>
+      <div class="pv-pw"><strong>${gPow(cid)}</strong><span>${L('Poder', 'Power')}</span></div>
+      <div class="pv-st">${Object.keys(STAT_N).map(k => `<div><span>${esc(L(...STAT_N[k]))}</span><i><u style="width:${st[k] * 20}%"></u></i></div>`).join('')}</div>
+      <div class="pv-sup">★ ${esc(superName(cid))}</div>
+      <button class="pv-add ${inT ? 'rm' : full ? 'full' : 'go'}" data-pxa="pick" data-v="${cid}">${inT ? L('Tirar do time', 'Remove') : full ? L('Time cheio', 'Team full') : L('+ Colocar no time', '+ Add to team')}</button>`;
+  }
+  function pvTeamHTML() {
+    return [0, 1, 2].map(i => {
+      const cid = PORT.team[i];
+      if (!cid) return `<button class="pv-slot empty" disabled><i>${i + 1}</i></button>`;
+      const [c1, c2] = elCols(cid);
+      return `<button class="pv-slot ${PV.focus === cid ? 'fo' : ''}" data-pxa="focus" data-v="${cid}" style="--ec:${c1};--ec2:${c2}"><img data-pvs="${cid}" src="${monImg(cid)}" alt="" onerror="this.src='${pSrc(cid)}'"><span>${esc(CARD()[cid].n)}</span></button>`;
+    }).join('');
   }
 
   function renderPortal() {
     const root = $('#pfRoot'); if (!root) return;
     injectCSS();
+    if (PORT.phase !== 'pick') pvDispose();
     if (PORT.phase === 'pick') {
-      root.innerHTML = `<div class="pf-pick">
+      if (!PV.focus || !CARD()[PV.focus]) PV.focus = PORT.team[0] || (CRI()[0] && CRI()[0].id);
+      const ok3 = has3();
+      root.innerHTML = `<div class="pf-pick pv-pick">
         <div class="bhead"><h2>${L('Campo de Portais', 'Portal Field')}</h2><button class="btn" data-a="menu">Menu</button></div>
-        <p class="pf-lead">${L('Escolha <b>3 criaturas</b>. Na arena você joga Cartas Portal no campo e arremessa as esferas das criaturas até elas. Duas criaturas rivais no mesmo portal = batalha de Poder. Capture <b>3 portais</b> para vencer.',
-          'Pick <b>3 creatures</b>. In the arena you place Portal Cards on the field and throw your creatures\' spheres onto them. Two rival creatures on the same portal = Power battle. Capture <b>3 portals</b> to win.')}</p>
-        <div class="pf-sel">${L('Selecionadas', 'Selected')}: <b>${PORT.team.length}/3</b></div>
-        <div class="pf-grid pick">${CRI().map(c => monChip(c.id, PORT.team.includes(c.id))).join('')}</div>
-        <div class="pf-actions"><button class="btn pri big" data-pxa="tocards" ${PORT.team.length === 3 ? '' : 'disabled'}>${L('Escolher cartas', 'Choose cards')}</button></div>
+        <div class="pv-show ${ok3 ? '' : 'no3'}" style="--ec:${elCols(PV.focus)[0]};--ec2:${elCols(PV.focus)[1]}">
+          <div class="pv-stage" id="pvStage">${ok3 ? `<div class="pv-load" id="pvLoad">${L('Carregando 3D…', 'Loading 3D…')}</div><div class="pv-hint">${L('⟲ arraste para girar', '⟲ drag to spin')}</div>` : `<img class="pv-flat" src="${kSrc(PV.focus)}" alt="">`}</div>
+          <div class="pv-info" id="pvInfo">${pvInfoHTML()}</div>
+        </div>
+        <div class="pv-team" id="pvTeam">${pvTeamHTML()}</div>
+        <p class="pf-lead">${L('Toque numa criatura para ver em 3D e coloque <b>3</b> no time. Na arena você joga Cartas Portal e arremessa as esferas até elas. Capture <b>3 portais</b> para vencer.',
+          'Tap a creature to see it in 3D and add <b>3</b> to your team. In the arena you place Portal Cards and throw your spheres onto them. Capture <b>3 portals</b> to win.')}</p>
+        <div class="pv-grid">${CRI().map(c => monChip(c.id, PORT.team.includes(c.id))).join('')}</div>
+        <div class="pv-dock"><span>${L('Time', 'Team')} <b>${PORT.team.length}/3</b></span><button class="btn pri big" data-pxa="tocards" ${PORT.team.length === 3 ? '' : 'disabled'}>${L('Escolher cartas ▶', 'Choose cards ▶')}</button></div>
       </div>`;
+      if (ok3) pvMount($('#pvStage'));
       return;
     }
     if (PORT.phase === 'cards') {
@@ -397,7 +441,7 @@
           <em>${L('HABILIDADE', 'ABILITY')}</em><b>${esc(habName(id))}</b><small>${esc(habText(id))}</small></button>`).join('');
       const team = PORT.team.map(cid => {
         const st = bStats(cid);
-        return `<div class="px-tm"><img src="${kSrc(cid)}" alt="" onerror="this.src='${pSrc(cid)}'"><div><b>${esc(CARD()[cid].n)}</b><span>${gPow(cid)} ${L('Poder', 'Power')}</span>
+        return `<div class="px-tm" style="--ec:${elCols(cid)[0]}"><img src="${monImg(cid)}" alt="" onerror="this.src='${pSrc(cid)}'"><div><b>${esc(CARD()[cid].n)}</b><span>${gPow(cid)} ${L('Poder', 'Power')}</span><span class="pv-els in">${elChips(cid, true)}</span>
           <div class="px-mst">${Object.keys(STAT_N).map(k => `<i title="${esc(L(...STAT_N[k]) + ': ' + L(...STAT_D[k]))}"><u>${esc(L(...STAT_N[k]).slice(0, 3))}</u>${'▮'.repeat(st[k])}${'▯'.repeat(5 - st[k])}</i>`).join('')}</div></div></div>`;
       }).join('');
       root.innerHTML = `<div class="pf-pick px-cards">
@@ -418,7 +462,7 @@
         <div class="px-cgrid">${hb}</div>
         <div class="pf-sel">${L('Sua esfera', 'Your sphere')} <small class="px-mut">${L('(“Elemento” usa a cor do elemento de cada criatura)', '(“Element” uses each creature\'s element color)')}</small></div>
         ${ballHTML()}
-        <div class="pf-actions"><button class="btn pri big" data-pxa="start" ${PORT.gatesSel.length === 3 && PORT.habsSel.length === 3 ? '' : 'disabled'}>${L('Entrar na arena', 'Enter the arena')}</button></div>
+        <div class="pv-dock"><span>${L('Cartas', 'Cards')} <b>${PORT.gatesSel.length + PORT.habsSel.length}/6</b></span><button class="btn pri big" data-pxa="start" ${PORT.gatesSel.length === 3 && PORT.habsSel.length === 3 ? '' : 'disabled'}>${L('Entrar na arena ▶', 'Enter the arena ▶')}</button></div>
       </div>`;
       return;
     }
@@ -430,9 +474,221 @@
   function togglePick(cid) {
     const i = PORT.team.indexOf(cid);
     if (i >= 0) PORT.team.splice(i, 1);
-    else if (PORT.team.length < 3) PORT.team.push(cid);
+    else if (PORT.team.length < 3) { PORT.team.push(cid); PV.burst = 1; }
     else { toast(L('Já escolheu 3 criaturas.', 'You already picked 3 creatures.')); sfx('deny'); return; }
-    sfx('click'); renderPortal();
+    PV.focus = cid;
+    sfx(i >= 0 ? 'click' : 'holo'); pvRefresh();
+  }
+  function pvFocus(cid) {
+    if (!CARD()[cid]) return;
+    if (PV.focus === cid && !PORT.team.includes(cid) && PORT.team.length < 3) { togglePick(cid); return; } // 2º toque = colocar no time
+    PV.focus = cid; sfx('click'); pvRefresh();
+  }
+  // atualiza só as partes que mudam (mantém a rolagem e o canvas 3D)
+  function pvRefresh() {
+    if (PORT.phase !== 'pick' || !$('.pv-pick')) { renderPortal(); return; }
+    const sh = $('.pv-show'); if (sh) { const [a, b] = elCols(PV.focus); sh.style.setProperty('--ec', a); sh.style.setProperty('--ec2', b); }
+    const inf = $('#pvInfo'); if (inf) inf.innerHTML = pvInfoHTML();
+    const tm = $('#pvTeam'); if (tm) tm.innerHTML = pvTeamHTML();
+    for (const b of document.querySelectorAll('.pv-grid .pv-card')) {
+      const cid = b.dataset.v; b.outerHTML = monChip(cid, PORT.team.includes(cid));
+    }
+    const dk = $('.pv-dock');
+    if (dk) dk.innerHTML = `<span>${L('Time', 'Team')} <b>${PORT.team.length}/3</b></span><button class="btn pri big" data-pxa="tocards" ${PORT.team.length === 3 ? '' : 'disabled'}>${L('Escolher cartas ▶', 'Choose cards ▶')}</button>`;
+    const fl = $('.pv-flat'); if (fl) fl.src = kSrc(PV.focus);
+    pvShow(PV.focus);
+  }
+
+  /* ============ vitrine 3D da escolha de criaturas ============ */
+  const PV = { r: null, sc: null, cam: null, host: null, view: null, ro: null, md: null, cid: null, focus: null, burst: 0, t: 0, rot: 0.5, vr: 0, drag: null, snap: {}, tok: 0, snapBusy: false, tex: [] };
+  function pvTex(w, h, draw) {
+    const T = window.THREE, c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(c); PV.tex.push(t); return t;
+  }
+  function pvMount(host) {
+    if (!host || !has3()) return;
+    const T = window.THREE, dh = DH();
+    if (PV.r) {
+      host.appendChild(PV.r.domElement);
+      PV.host = host;
+      try { PV.ro.disconnect(); PV.ro.observe(host); } catch (e) {}
+      const ld = $('#pvLoad'); if (ld && PV.md) ld.hidden = true;
+      pvFit(); pvShow(PV.focus); return;
+    }
+    PV.host = host;
+    PV.r = dh.mkRenderer ? dh.mkRenderer(true) : new T.WebGLRenderer({ antialias: true, alpha: true });
+    PV.r.setClearColor(0x000000, 0);
+    PV.r.domElement.className = 'pv-canvas';
+    host.appendChild(PV.r.domElement);
+    const sc = PV.sc = new T.Scene();
+    PV.cam = new T.PerspectiveCamera(32, 1, 0.1, 100);
+    PV.cam.position.set(0, 1.45, 5.1); PV.cam.lookAt(0, 0.9, 0);
+    sc.add(new T.HemisphereLight(0xeef2ff, 0x30285a, 1.0));
+    const key = new T.DirectionalLight(0xffffff, 1.1); key.position.set(3, 6, 5); sc.add(key);
+    const rim = new T.DirectionalLight(0x9fe8ff, 0.9); rim.position.set(-4, 3, -4); sc.add(rim); PV.rim = rim;
+    // pedestal holográfico
+    const ped = new T.Group();
+    const metal = new T.MeshStandardMaterial({ color: 0x1b2236, roughness: 0.35, metalness: 0.6 });
+    const b1 = new T.Mesh(new T.CylinderGeometry(1.25, 1.45, 0.34, 40), metal); b1.position.y = -0.17; ped.add(b1);
+    const b2 = new T.Mesh(new T.CylinderGeometry(1.5, 1.7, 0.16, 40), metal); b2.position.y = -0.42; ped.add(b2);
+    const topM = new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.9 });
+    const top = new T.Mesh(new T.RingGeometry(1.0, 1.22, 48), topM); top.rotation.x = -Math.PI / 2; top.position.y = 0.006; ped.add(top);
+    const runeT = pvTex(256, 256, (x, w) => { x.translate(w / 2, w / 2); x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(0, 0, 118, 0, Math.PI * 2); x.stroke(); x.lineWidth = 3; for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(0, -112); x.lineTo(0, -92); x.stroke(); } x.beginPath(); x.arc(0, 0, 86, 0, Math.PI * 2); x.setLineDash([10, 8]); x.stroke(); });
+    const runeM = new T.MeshBasicMaterial({ map: runeT, color: 0x5ef0ff, transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false });
+    const rn = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), runeM); rn.rotation.x = -Math.PI / 2; rn.position.y = 0.012; ped.add(rn);
+    const glowT = pvTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.4, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+    const beamM = new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const beam = new T.Mesh(new T.CylinderGeometry(1.0, 1.2, 3.2, 32, 1, true), beamM); beam.position.y = 1.6; ped.add(beam);
+    const back = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: 0x5ef0ff, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false }));
+    back.scale.set(5.2, 5.2, 1); back.position.set(0, 1.2, -1.6); sc.add(back);
+    sc.add(ped);
+    PV.ped = { g: ped, topM, runeM, beamM, back, rn };
+    // partículas do elemento subindo
+    const N = 70, pos = new Float32Array(N * 3), sp = [];
+    for (let i = 0; i < N; i++) { const a = Math.random() * 6.28, r = 0.4 + Math.random() * 1.1; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = Math.sin(a) * r; sp.push(0.3 + Math.random() * 0.7); }
+    const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3));
+    const pm = new T.PointsMaterial({ color: 0x5ef0ff, size: 0.09, map: glowT, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+    const pts = new T.Points(pg, pm); sc.add(pts);
+    PV.pts = { o: pts, pos, sp, m: pm };
+    // anel de explosão quando entra no time
+    const burst = new T.Mesh(new T.RingGeometry(0.9, 1.05, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    burst.rotation.x = -Math.PI / 2; burst.position.y = 0.05; sc.add(burst); PV.burstM = burst;
+    // girar arrastando
+    const cv = PV.r.domElement;
+    cv.addEventListener('pointerdown', e => { PV.drag = { x: e.clientX, y: e.clientY, mv: 0 }; PV.vr = 0; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+    cv.addEventListener('pointermove', e => { if (!PV.drag) return; const dx = e.clientX - PV.drag.x; PV.drag.x = e.clientX; PV.drag.mv += Math.abs(dx); PV.rot += dx * 0.012; PV.vr = dx * 0.6; });
+    const up = () => { if (PV.drag && PV.drag.mv < 6 && PV.md && PV.md.ctl) { try { PV.md.ctl.once(Math.random() < 0.5 ? 'win' : 'atk'); } catch (e) {} sfx('holo'); } PV.drag = null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { PV.drag = null; });
+    cv.style.touchAction = 'pan-y';
+    PV.ro = new ResizeObserver(pvFit); PV.ro.observe(host);
+    PV.view = { frame: pvFrame };
+    if (dh.VIEWS) dh.VIEWS.add(PV.view);
+    pvFit(); kick();
+    pvShow(PV.focus);
+    setTimeout(pvSnapAll, 900);
+  }
+  function pvFit() {
+    if (!PV.r || !PV.host) return;
+    const w = PV.host.clientWidth || 320, h = PV.host.clientHeight || 260;
+    PV.r.setSize(w, h, false);
+    PV.cam.aspect = w / Math.max(1, h);
+    PV.cam.fov = PV.cam.aspect < 0.9 ? 40 : 32;
+    PV.cam.updateProjectionMatrix();
+  }
+  async function pvModel(cid, h) {
+    const T = window.THREE, dh = DH(), c = CARD()[cid];
+    try { const mm = dh.MON_MDL || {}; if (dh.need && mm[cid]) await dh.need([mm[cid]], 9000); } catch (e) {}
+    let md = null;
+    try { if (dh.mkMonster) md = dh.mkMonster(c, null, 1); } catch (e) { console.warn('pv', e); }
+    if (!md) return null;
+    const grp = new T.Group(); grp.add(md.root);
+    let bw = 1.2, bh = md.h || 1.8;
+    try { md.root.updateMatrixWorld(true); const b = new T.Box3().setFromObject(md.root); bw = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); bh = Math.max(0.3, b.max.y - b.min.y, bh * 0.6); } catch (e) {}
+    const s = Math.min(h / bh, (h * 1.25) / Math.max(0.3, bw));
+    grp.scale.setScalar(s);
+    md.grp = grp;
+    return md;
+  }
+  async function pvShow(cid) {
+    if (!PV.r || !cid) return;
+    const [c1, c2] = elCols(cid);
+    if (PV.ped) {
+      const T = window.THREE;
+      PV.ped.topM.color.set(c1); PV.ped.runeM.color.set(c2); PV.ped.beamM.color.set(c1); PV.ped.back.material.color.set(c1);
+      PV.pts.m.color.set(c2); PV.rim.color.set(c1);
+    }
+    if (PV.cid === cid && PV.md) { if (PV.burst) pvBurst(); return; }
+    PV.cid = cid;
+    const tok = ++PV.tok;
+    const ld = $('#pvLoad'); if (ld && !PV.md) ld.hidden = false;
+    const md = await pvModel(cid, 1.75);
+    if (tok !== PV.tok || !PV.r) return;
+    if (ld) ld.hidden = true;
+    if (PV.md) PV.sc.remove(PV.md.grp);
+    PV.md = md;
+    if (!md) return;
+    md.grp.position.y = 0;
+    md.sp = 0; // escala de entrada
+    md.grp.userData.s = md.grp.scale.x;
+    md.grp.scale.setScalar(0.001);
+    PV.sc.add(md.grp);
+    try { if (md.ctl) md.ctl.once('win'); } catch (e) {}
+    if (PV.burst) pvBurst(); else PV.burstT = 0.6;
+    kick();
+  }
+  function pvBurst() { PV.burst = 0; PV.burstT = 0; sfx('riser'); }
+  function pvFrame(t, dt) {
+    if (!PV.r || !PV.sc) return;
+    dt = Math.min(0.05, dt || 0.016); PV.t += dt;
+    if (!PV.drag) { PV.vr *= Math.pow(0.05, dt); PV.rot += dt * 0.45 + PV.vr * dt * 0.02; }
+    const md = PV.md;
+    if (md) {
+      md.sp = Math.min(1, md.sp + dt * 3.2);
+      const e = md.sp, b = 1 + 2.2 * Math.pow(e - 1, 3) + 1.2 * Math.pow(e - 1, 2);
+      md.grp.scale.setScalar(Math.max(0.001, md.grp.userData.s * b));
+      md.grp.rotation.y = PV.rot;
+      md.grp.position.y = 0.04 + Math.sin(PV.t * 2) * 0.03;
+      if (md.ctl && md.ctl.update) try { md.ctl.update(dt); } catch (er) {}
+    }
+    if (PV.ped) { PV.ped.rn.rotation.z += dt * 0.5; PV.ped.beamM.opacity = 0.12 + Math.sin(PV.t * 3) * 0.05; }
+    if (PV.pts) {
+      const p = PV.pts.pos, sp = PV.pts.sp;
+      for (let i = 0; i < sp.length; i++) { p[i * 3 + 1] += dt * sp[i]; if (p[i * 3 + 1] > 3.2) p[i * 3 + 1] = 0; }
+      PV.pts.o.geometry.attributes.position.needsUpdate = true;
+    }
+    if (PV.burstM) {
+      if (PV.burstT != null && PV.burstT < 0.6) {
+        PV.burstT += dt; const q = Math.min(1, PV.burstT / 0.6);
+        PV.burstM.scale.setScalar(0.6 + q * 2.2); PV.burstM.material.opacity = 0.9 * (1 - q);
+        PV.burstM.material.color.set(elCols(PV.cid)[0]);
+      } else PV.burstM.material.opacity = 0;
+    }
+    PV.r.render(PV.sc, PV.cam);
+  }
+  // fotos 3D (fundo transparente) para os cards: renderizadas uma vez e guardadas
+  async function pvSnapAll() {
+    if (PV.snapBusy || !PV.r) return;
+    PV.snapBusy = true;
+    const T = window.THREE;
+    try {
+      const sc = new T.Scene();
+      sc.add(new T.HemisphereLight(0xffffff, 0x5a5090, 1.7));
+      const dl = new T.DirectionalLight(0xffffff, 1.35); dl.position.set(2, 4, 5); sc.add(dl);
+      const cam = new T.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 1.15, 4.1); cam.lookAt(0, 0.78, 0);
+      for (const c of CRI()) {
+        if (!PV.r || PORT.phase !== 'pick') break;
+        if (PV.snap[c.id]) continue;
+        const md = await pvModel(c.id, 1.6);
+        if (!md || !PV.r) continue;
+        md.grp.rotation.y = 0.45;
+        try { if (md.ctl && md.ctl.update) md.ctl.update(0.3); } catch (e) {}
+        sc.add(md.grp);
+        const r = PV.r, sz = new T.Vector2(); r.getSize(sz);
+        const pr = r.getPixelRatio();
+        r.setPixelRatio(1); r.setSize(200, 200, false);
+        r.render(sc, cam);
+        let url = null; try { url = r.domElement.toDataURL('image/png'); } catch (e) {}
+        r.setPixelRatio(pr); r.setSize(sz.x, sz.y, false);
+        sc.remove(md.grp);
+        if (PV.sc) r.render(PV.sc, PV.cam);
+        if (url && url.length > 2000) {
+          PV.snap[c.id] = url;
+          for (const im of document.querySelectorAll(`img[data-pvs="${c.id}"]`)) im.src = url;
+        }
+        await new Promise(res => setTimeout(res, 40));
+      }
+    } catch (e) { console.warn('pv snap', e); }
+    PV.snapBusy = false;
+  }
+  function pvDispose() {
+    if (!PV.r) return;
+    if (PV.view && DH().VIEWS) DH().VIEWS.delete(PV.view);
+    if (PV.ro) { try { PV.ro.disconnect(); } catch (e) {} }
+    for (const t of PV.tex.splice(0)) { try { t.dispose(); } catch (e) {} }
+    try { PV.r.dispose(); PV.r.forceContextLoss(); } catch (e) {}
+    if (PV.r.domElement && PV.r.domElement.parentNode) PV.r.domElement.parentNode.removeChild(PV.r.domElement);
+    try { if (DH().RNDS) DH().RNDS.delete(PV.r); } catch (e) {}
+    Object.assign(PV, { r: null, sc: null, cam: null, host: null, view: null, ro: null, md: null, cid: null, ped: null, pts: null, burstM: null, tok: PV.tok + 1 });
   }
   function toggleSel(list, id) {
     const i = list.indexOf(id);
@@ -463,6 +719,7 @@
     const avs = (DH().AVS || []).map(a => a.id).filter(id => id !== PORT.heroes.p);
     PORT.heroes.a = C ? C.aiHero || null : avs.length ? rnd(avs) : 'dante';
     PORT.phase = 'load';
+    pvDispose();
     PORT.msg = L('Preparando a arena…', 'Preparing the arena…');
     renderPortal();
     sfx('scan');
@@ -499,6 +756,15 @@
           <div class="px-left"><button class="px-gbtn" id="pxGate" data-pxa="gate"></button></div>
           <div class="px-mid"><div class="px-tray" id="pxTray"></div><div class="px-shot" id="pxShot"></div></div>
           <div class="px-right"><div class="px-gauge" id="pxGauge"></div><button class="px-act" id="pxAct" data-pxa="act"></button></div>
+        </div>
+        <div class="px-roll" id="pxRoll" hidden>
+          <div class="px-gemc" id="pxGemC"><i></i><b>+0</b><small>${L('Poder', 'Power')}</small></div>
+          <div class="px-spd"><span>${L('FORÇA', 'FORCE')}</span><div><i id="pxSpdI"></i></div></div>
+        </div>
+        <div class="px-steer" id="pxSteer" hidden>
+          <button type="button" data-steer="-1" aria-label="${L('Esquerda', 'Left')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="px-sthint" id="pxStHint"><b>${L('MOVA A ESFERA!', 'STEER THE SPHERE!')}</b><small>${L('segure ◀ ▶ ou arraste · pegue as esferas de Poder', 'hold ◀ ▶ or drag · grab the Power orbs')}</small></div>
+          <button type="button" data-steer="1" aria-label="${L('Direita', 'Right')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="px-keys" id="pxKeys"></div>
         <div class="px-modal" id="pxModal" hidden></div>
@@ -543,23 +809,27 @@
       g.innerHTML = `<span class="px-gi"></span><b>${PORT.phase === 'gate' ? L('Cancelar', 'Cancel') : L('Carta Portal', 'Portal Card')}</b><small>${PORT.hand.p.length}</small>`;
     }
     const tr = $('#pxTray');
-    if (tr) tr.innerHTML = PORT.units.p.map((u, i) => {
-      const c = CARD()[u.cid], col = ELC[(c.el || [])[0]] || '#9ef';
-      const st = u.state === 'out' ? L('Fora', 'Out') : u.state === 'field' ? L('No campo', 'On field') : '';
-      return `<button class="px-ball ${PORT.sel === i ? 'on' : ''} ${u.state}" style="--ec:${col}" data-pxa="ball" data-v="${i}" ${u.state === 'tray' && PORT.phase === 'aim' ? '' : 'disabled'}>
-        <span><img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'"></span><b>${gPow(u.cid)}</b>${st ? `<em>${st}</em>` : `<kbd>${i + 1}</kbd>`}</button>`;
+    bot.classList.toggle('rolling', PORT.phase === 'roll');
+    if (tr) tr.innerHTML = `<span class="px-trl">${L('ESFERAS', 'SPHERES')}</span>` + PORT.units.p.map((u, i) => {
+      const c = CARD()[u.cid], els = c.el || [], col = ELC[els[0]] || '#9ef', col2 = ELC[els[1]] || col;
+      const st = u.state === 'out' ? L('Fora', 'Out') : u.state === 'field' ? L('No campo', 'On field') : u.state === 'roll' ? L('Rolando', 'Rolling') : '';
+      return `<button class="px-ball ${PORT.sel === i ? 'on' : ''} ${u.state}" style="--ec:${col};--ec2:${col2}" data-pxa="ball" data-v="${i}" ${u.state === 'tray' && PORT.phase === 'aim' ? '' : 'disabled'}>
+        <span><img src="${monImg(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'"></span><i class="px-bel">${els.map(e => `<u style="--ec:${ELC[e]}">${elSvg(e)}</u>`).join('')}</i><b>${gPow(u.cid)}</b>${st ? `<em>${st}</em>` : `<kbd>${i + 1}</kbd>`}</button>`;
     }).join('');
     const sh = $('#pxShot'), S = SHOTS[PORT.shot];
     if (sh) sh.innerHTML = `<button data-pxa="shot" data-v="-1" ${PORT.phase === 'aim' ? '' : 'disabled'}>◀</button><span><b>${esc(L(...S.n))}</b><small>${esc(L(...S.d))}</small></span><button data-pxa="shot" data-v="1" ${PORT.phase === 'aim' ? '' : 'disabled'}>▶</button>`;
     const act = $('#pxAct');
     if (act) {
       let t = '', dis = false, cls = '';
-      if (PORT.phase === 'aim') { t = L('Arremessar', 'Throw'); dis = !fieldSlots().length || !tray('p').length; }
-      else if (PORT.phase === 'power') { t = L('Soltar!', 'Release!'); cls = 'hot'; }
-      else if (PORT.phase === 'roll') { t = L('Abrir!', 'Open!'); cls = 'hot'; dis = !!(P3.roll && P3.roll.pressed); }
-      else if (PORT.phase === 'gate') { t = L('Jogar carta', 'Place card'); dis = true; }
+      if (PORT.phase === 'aim') { t = L('Lançar', 'Throw'); dis = !fieldSlots().length || !tray('p').length; cls = 'aim'; }
+      else if (PORT.phase === 'power') { t = L('Soltar!', 'Release!'); cls = 'hot pw'; }
+      else if (PORT.phase === 'roll') { t = L('Abrir!', 'Open!'); cls = 'hot open'; dis = !!(P3.roll && P3.roll.pressed); }
+      else if (PORT.phase === 'gate') { t = L('Carta', 'Card'); dis = true; }
       else { t = '…'; dis = true; }
-      act.textContent = t; act.disabled = dis || PORT.turn !== 'p'; act.className = 'px-act ' + cls;
+      const u0 = PORT.units.p[PORT.sel], ec = u0 ? ELC[(CARD()[u0.cid].el || [])[0]] || '#5ef0ff' : '#5ef0ff';
+      act.innerHTML = `<span class="px-aball" style="--ec:${ec}"></span><b>${t}</b>`;
+      act.disabled = dis || PORT.turn !== 'p'; act.className = 'px-act ' + cls;
+      act.style.setProperty('--pw', PORT.phase === 'power' ? PORT.meter : 0);
     }
     hudGauge();
   }
@@ -578,20 +848,30 @@
       el.innerHTML = `<div class="px-spin"><span>${L('Efeito', 'Spin')}</span><div><i id="pxSpinI" style="width:${Math.round(P3.roll.spin / SPIN * 100)}%"></i></div><small>← →</small></div>`;
       return;
     }
-    const A = m => Math.PI - m * Math.PI;
+    // arco de 200°: da esquerda-baixo até a direita-baixo, enche de verde até vermelho
+    const A0 = Math.PI * 1.06, SW = Math.PI * 1.12, A = m => A0 - m * SW;
     const sol = PORT.sol, S = SHOTS[PORT.shot];
-    let zone = '';
+    const m = PORT.phase === 'power' ? PORT.meter : 0;
+    const act = $('#pxAct'); if (act) act.style.setProperty('--pw', m);
+    let zone = '', zs = '';
     if (sol) {
       const zw = S.zw * (0.8 + 0.08 * bStats(PORT.units.p[PORT.sel].cid).ctl);
       const z0 = clamp(sol.p - zw, 0, 1), z1 = clamp(sol.p + zw, 0, 1);
-      zone = `<path d="${arcPath(60, 58, 44, A(z0), A(z1))}" class="z"/>`;
+      const inZ = PORT.phase === 'power' && m >= z0 && m <= z1;
+      zone = `<path d="${arcPath(70, 66, 58, A(z0), A(z1))}" class="z ${inZ ? 'in' : ''}"/>`;
+      const zc = A(sol.p);
+      zs = `<text x="${70 + Math.cos(zc) * 73}" y="${66 - Math.sin(zc) * 73 + 4}" class="zs">★</text>`;
     }
-    const m = PORT.phase === 'power' ? PORT.meter : 0;
-    const segs = [];
-    for (let i = 0; i < 16; i++) { const a0 = A(i / 16 + 0.006), a1 = A((i + 1) / 16 - 0.006); segs.push(`<path d="${arcPath(60, 58, 44, a0, a1)}" class="s ${m >= (i + 1) / 16 ? 'f' : ''}"/>`); }
-    el.innerHTML = `<svg viewBox="0 0 120 70">${segs.join('')}${zone}<path d="${arcPath(60, 58, 44, Math.PI, A(Math.max(0.001, m)))}" class="m"/>
-      <line x1="60" y1="58" x2="${60 + Math.cos(A(m)) * 50}" y2="${58 - Math.sin(A(m)) * 50}" class="n"/></svg>
-      <span>${PORT.phase === 'power' ? Math.round(m * 100) + '%' : L('Força', 'Power')}</span>`;
+    const N = 22, segs = [];
+    for (let i = 0; i < N; i++) {
+      const a0 = A(i / N + 0.008), a1 = A((i + 1) / N - 0.008), on = m >= (i + 0.5) / N;
+      const hue = Math.round(130 - 130 * (i / (N - 1)));
+      segs.push(`<path d="${arcPath(70, 66, 46, a0, a1)}" class="s" style="stroke:${on ? `hsl(${hue} 95% 56%)` : `hsl(${hue} 45% 22%)`}${on ? `;filter:drop-shadow(0 0 3px hsl(${hue} 95% 56%))` : ''}"/>`);
+    }
+    const pct = Math.round(m * 100);
+    el.innerHTML = `<svg viewBox="0 0 140 96"><path d="${arcPath(70, 66, 46, A0 + 0.04, A0 - SW - 0.04)}" class="bg"/>${segs.join('')}${zone}${zs}
+      <line x1="70" y1="66" x2="${70 + Math.cos(A(m)) * 40}" y2="${66 - Math.sin(A(m)) * 40}" class="n"/><circle cx="70" cy="66" r="5" class="nc"/></svg>
+      <span class="${PORT.phase === 'power' ? 'on' : ''}">${PORT.phase === 'power' ? `<b>${pct}</b>%` : L('FORÇA', 'POWER')}</span>`;
   }
   function hudKeys() {
     const k = $('#pxKeys'); if (!k) return;
@@ -615,7 +895,7 @@
     if (!u) { el.innerHTML = gateLine; el.className = 'px-tgt only'; el.hidden = !gateLine; return; }
     const c = CARD()[u.cid], st = bStats(u.cid);
     el.className = 'px-tgt ' + u.side;
-    el.innerHTML = `<div class="px-tg-h"><b>${esc(c.n)}</b><span>${u.side === 'a' ? L('RIVAL', 'RIVAL') : L('SUA', 'YOURS')}</span></div>
+    el.innerHTML = `<div class="px-tg-h"><b>${esc(c.n)}</b><span>${u.side === 'a' ? L('RIVAL', 'RIVAL') : L('SUA', 'YOURS')}</span></div><div class="px-tg-el">${elChips(u.cid, true)}</div>
       <div class="px-tg-m"><img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'"><strong>${uG(u)}</strong></div>
       ${Object.keys(STAT_N).map(k => `<div class="px-tg-s"><span>${esc(L(...STAT_N[k]))}</span><i><u style="width:${st[k] * 20}%"></u></i><b>${st[k]}</b></div>`).join('')}
       ${(foes.length + mine.length > 1) ? `<div class="px-tg-x">+${foes.length + mine.length - 1} ${L('no portal', 'on portal')}</div>` : ''}
@@ -802,6 +1082,12 @@
       x.fillStyle = '#fff'; x.font = '800 28px "Chakra Petch",sans-serif';
       x.fillText(String(uG(u)), 22, 56);
       if (u.bonus) { x.fillStyle = '#7dffa8'; x.font = '700 18px "Chakra Petch",sans-serif'; x.fillText('+' + u.bonus, 22 + x.measureText(String(uG(u))).width * 1.6, 57); }
+      (c.el || []).slice(0, 2).forEach((e, i) => {
+        const cx = w - 34 - i * 40, cy = 54;
+        x.fillStyle = ELC[e]; x.beginPath(); x.arc(cx, cy, 17, 0, Math.PI * 2); x.fill();
+        x.lineWidth = 3; x.strokeStyle = '#0b1430'; x.stroke();
+        x.fillStyle = '#0b1430'; x.strokeStyle = '#0b1430'; elIcon(x, e, cx, cy + 1, 10);
+      });
     });
   }
 
@@ -966,6 +1252,7 @@
     fit();
     // cria as criaturas uma vez e compila os materiais agora (evita travadas no meio da partida)
     P3.glowTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+    try { buildDeco(sc); } catch (e) { console.warn('portal deco', e); }
     try {
       const warm = [];
       for (const s of ['p', 'a']) for (const u of PORT.units[s]) { const md = monFor(u); md.root.position.set(0, 0, 0); sc.add(md.root); warm.push(md.root); }
@@ -989,8 +1276,241 @@
     kick();
     bindStage();
     PORT.phase = 'wait';
+    try { gemsFill(GEM_MAX); } catch (e) { console.warn('portal gems', e); }
     hudAll();
     return true;
+  }
+
+  /* ============ cenário extra: cristais, pilares dos elementos, rochas flutuantes ============ */
+  function buildDeco(sc) {
+    const T = window.THREE, D = P3.deco = [];
+    const rand = (a, b) => a + Math.random() * (b - a);
+    // borda brilhante do campo (mostra o limite onde a esfera quica)
+    const rv = (WALL + 0.25) / Math.cos(Math.PI / 8), rv2 = (WALL + 0.5) / Math.cos(Math.PI / 8);
+    const edgeM = new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const edge = new T.Mesh(new T.RingGeometry(rv, rv2, 8, 1, Math.PI / 8), edgeM);
+    edge.rotation.x = -Math.PI / 2; edge.position.y = 0.03; sc.add(edge);
+    D.push(t => { edgeM.opacity = 0.55 + Math.sin(t * 2.2) * 0.25; });
+    // pilares dos 4 elementos nas diagonais
+    const stone = new T.MeshStandardMaterial({ color: 0x2b2840, roughness: 0.75, metalness: 0.25, flatShading: true });
+    const els = ['fogo', 'agua', 'terra', 'ar'];
+    els.forEach((el, i) => {
+      const a = Math.PI / 4 + i * Math.PI / 2, R = RA + 3.4, x = Math.sin(a) * R, z = Math.cos(a) * R;
+      const col = new T.Color(ELC[el]);
+      const g = new T.Group(); g.position.set(x, 0, z);
+      const p1 = new T.Mesh(new T.CylinderGeometry(0.75, 1.15, 6.5, 6), stone); p1.position.y = 1.6; g.add(p1);
+      const p2 = new T.Mesh(new T.CylinderGeometry(1.3, 1.3, 0.35, 6), stone); p2.position.y = 4.95; g.add(p2);
+      const orbM = new T.MeshBasicMaterial({ color: col, fog: false });
+      const orb = new T.Mesh(new T.IcosahedronGeometry(0.62, 1), orbM); orb.position.y = 6.0; g.add(orb);
+      const glow = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+      glow.scale.set(4.2, 4.2, 1); glow.position.y = 6.0; g.add(glow);
+      const beamM = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+      const beam = new T.Mesh(new T.CylinderGeometry(0.28, 0.5, 46, 10, 1, true), beamM); beam.position.y = 29; g.add(beam);
+      const embT = canvasTex(128, 128, (x2) => { x2.fillStyle = 'rgba(8,10,30,.85)'; x2.beginPath(); x2.arc(64, 64, 58, 0, Math.PI * 2); x2.fill(); x2.lineWidth = 7; x2.strokeStyle = ELC[el]; x2.stroke(); x2.fillStyle = ELC[el]; x2.strokeStyle = ELC[el]; elIcon(x2, el, 64, 66, 34); });
+      const emb = new T.Sprite(new T.SpriteMaterial({ map: embT, transparent: true, depthWrite: false, fog: false }));
+      emb.scale.set(2.3, 2.3, 1); emb.position.y = 8.2; g.add(emb);
+      const crM = new T.MeshStandardMaterial({ color: col, emissive: col.clone().multiplyScalar(0.55), roughness: 0.25, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
+      for (let k = 0; k < 6; k++) {
+        const h = rand(1.2, 3.2), c = new T.Mesh(new T.ConeGeometry(rand(0.25, 0.5), h, 5), crM);
+        const ca = rand(0, Math.PI * 2), cr = rand(1.1, 2.2);
+        c.position.set(Math.cos(ca) * cr, h / 2 - 0.3, Math.sin(ca) * cr); c.rotation.set(rand(-0.35, 0.35), rand(0, 3), rand(-0.35, 0.35)); g.add(c);
+      }
+      sc.add(g);
+      const ph = i * 1.7;
+      D.push(t => { const s = 1 + Math.sin(t * 2.4 + ph) * 0.1; orb.scale.setScalar(s); glow.scale.set(4.2 * s, 4.2 * s, 1); emb.position.y = 8.2 + Math.sin(t * 1.3 + ph) * 0.25; orb.rotation.y = t; beamM.opacity = 0.14 + Math.sin(t * 3 + ph) * 0.06; });
+    });
+    // aglomerados de cristais em volta da arena
+    const pal = [0xff3d8b, 0xb04dff, 0x5ef0ff, 0xff5fbf, 0x7a5cff];
+    const crMs = pal.map(c => new T.MeshStandardMaterial({ color: c, emissive: new T.Color(c).multiplyScalar(0.45), roughness: 0.3, flatShading: true }));
+    const coneG = new T.ConeGeometry(1, 1, 5);
+    for (let i = 0; i < 16; i++) {
+      let a = rand(0, Math.PI * 2);
+      if (Math.abs(Math.cos(a)) > 0.93) a += 0.5; // deixa livre a frente dos duelistas
+      const R = rand(16.5, 27), g = new T.Group();
+      g.position.set(Math.sin(a) * R, -0.6, Math.cos(a) * R);
+      const m = crMs[i % crMs.length], n = 3 + (i % 3);
+      for (let k = 0; k < n; k++) {
+        const c = new T.Mesh(coneG, m), h = rand(2, 7.5), r = rand(0.4, 1.1);
+        c.scale.set(r, h, r); c.position.set(rand(-1.6, 1.6), h / 2, rand(-1.6, 1.6));
+        c.rotation.set(rand(-0.4, 0.4), rand(0, 3), rand(-0.4, 0.4)); g.add(c);
+      }
+      sc.add(g);
+    }
+    // rochas e cristais flutuando no céu
+    const rockM = new T.MeshStandardMaterial({ color: 0x3a3452, roughness: 0.85, flatShading: true, emissive: 0x120a24 });
+    const rockG = new T.DodecahedronGeometry(1, 0);
+    for (let i = 0; i < 12; i++) {
+      const o = new T.Mesh(rockG, rockM), s = rand(0.7, 2.2);
+      o.scale.set(s, s * rand(0.6, 1), s * rand(0.7, 1.1));
+      const a0 = rand(0, Math.PI * 2), R = rand(20, 34), y0 = rand(3, 13), sp = rand(0.01, 0.03) * (i % 2 ? 1 : -1), rs = rand(0.1, 0.4);
+      sc.add(o);
+      D.push(t => { const a = a0 + t * sp; o.position.set(Math.sin(a) * R, y0 + Math.sin(t * 0.6 + a0) * 0.6, Math.cos(a) * R); o.rotation.set(t * rs, t * rs * 0.7, 0); });
+    }
+    const fcG = new T.OctahedronGeometry(1, 0);
+    for (let i = 0; i < 9; i++) {
+      const c = pal[i % pal.length];
+      const m = new T.MeshStandardMaterial({ color: c, emissive: new T.Color(c).multiplyScalar(0.6), roughness: 0.2, flatShading: true, transparent: true, opacity: 0.85 });
+      const o = new T.Mesh(fcG, m), s = rand(0.5, 1.1);
+      o.scale.set(s, s * 1.4, s);
+      let a0 = rand(0, Math.PI * 2); if (Math.abs(Math.cos(a0)) > 0.9) a0 += 0.6;
+      const R = rand(14.5, 19), y0 = rand(3.5, 8), ph = rand(0, 6);
+      o.position.set(Math.sin(a0) * R, y0, Math.cos(a0) * R);
+      sc.add(o);
+      D.push(t => { o.position.y = y0 + Math.sin(t * 1.1 + ph) * 0.5; o.rotation.y = t * 0.8 + ph; o.rotation.z = Math.sin(t * 0.7 + ph) * 0.3; });
+    }
+  }
+  function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); }
+
+  /* ============ esferas de Poder no campo (+10 para quem passar por cima) ============ */
+  function gemAssets() {
+    if (P3.gemA) return P3.gemA;
+    const T = window.THREE;
+    const lab = canvasTex(128, 64, (x, w, h) => { x.font = '900 44px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#3a1d00'; x.strokeText('+' + GEM_V, w / 2, h / 2 + 2); x.fillStyle = '#ffd84a'; x.fillText('+' + GEM_V, w / 2, h / 2 + 2); });
+    P3.gemA = {
+      geo: new T.OctahedronGeometry(0.24, 0),
+      mat: new T.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc88a00, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.25, flatShading: true }),
+      ringG: new T.RingGeometry(0.34, 0.46, 24),
+      ringM: new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
+      labM: new T.SpriteMaterial({ map: lab, transparent: true, depthWrite: false }),
+    };
+    return P3.gemA;
+  }
+  function gemsFill(n) {
+    if (!P3.sc) return;
+    const T = window.THREE, A = gemAssets();
+    P3.gems = (P3.gems || []).filter(G => !G.gone);
+    const busy = (x, z) => P3.gems.some(G => Math.hypot(G.x - x, G.z - z) < 1) ||
+      ['p', 'a'].some(s => PORT.units[s].some(u => u.state === 'field' && u.pos && Math.hypot(u.pos.x - x, u.pos.z - z) < 1.3));
+    const free = shuffle(GEM_SPOTS).filter(([x, z]) => !busy(x, z));
+    let add = Math.min(n, GEM_MAX - P3.gems.length);
+    for (const [x, z] of free) {
+      if (add-- <= 0) break;
+      const g = new T.Group();
+      const core = new T.Mesh(A.geo, A.mat); core.position.y = 0.55; core.castShadow = true;
+      const ring = new T.Mesh(A.ringG, A.ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+      const lab = new T.Sprite(A.labM); lab.scale.set(0.95, 0.48, 1); lab.position.y = 1.08;
+      g.add(core, ring, lab); g.position.set(x, 0, z); g.scale.setScalar(0.01);
+      P3.sc.add(g);
+      P3.gems.push({ g, core, x, z, ph: Math.random() * 6, born: 0, dead: 0, gone: false });
+    }
+  }
+  function gemsFrame(dt) {
+    if (!P3.gems || !P3.gems.length) return;
+    for (const G of P3.gems) {
+      if (G.gone) continue;
+      if (G.dead) {
+        G.dead += dt; const q = Math.min(1, G.dead / 0.45);
+        G.g.position.y = q * 2.2; G.g.scale.setScalar(Math.max(0.01, 1.4 * (1 - q)));
+        if (q >= 1) { G.gone = true; P3.sc.remove(G.g); }
+        continue;
+      }
+      G.born = Math.min(1, G.born + dt * 2.5);
+      G.g.scale.setScalar(Math.max(0.01, back(G.born)));
+      G.core.rotation.y += dt * 2.6;
+      G.core.position.y = 0.55 + Math.sin(P3.t * 3 + G.ph) * 0.09;
+    }
+  }
+  function gemCheck(R) {
+    if (!P3.gems) return;
+    for (const G of P3.gems) {
+      if (G.dead || G.gone || Math.hypot(G.x - R.b.x, G.z - R.b.z) > 0.66) continue;
+      G.dead = 0.0001;
+      R.gem = (R.gem || 0) + GEM_V;
+      const at = new window.THREE.Vector3(G.x, 0.6, G.z);
+      P3.parts.emit(at, '#ffd23f', 16, 3, 0.5, { g: 3, life: 1.3 });
+      P3.parts.emit(at, '#ffffff', 6, 2);
+      popAt('+' + GEM_V, at, 'up gem');
+      sfx('holo');
+      const c = $('#pxGemC');
+      if (c) { c.querySelector('b').textContent = '+' + R.gem; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    }
+  }
+
+  /* ============ esfera na mão + anel de seleção ============ */
+  function handPos(side, out) {
+    const T = window.THREE, h = P3.hum[side];
+    out = out || new T.Vector3();
+    if (!h || !h.root) { const D = DUEL[side]; return out.set(D.x, 1.1, D.z); }
+    const m = h.mount && h.mount !== h.body && h.glb ? h.mount : null;
+    if (m) {
+      m.getWorldPosition(out);
+      const a = h.root.rotation.y; out.x += Math.sin(a) * 0.16; out.z += Math.cos(a) * 0.16; out.y += 0.05;
+      return out;
+    }
+    h.root.getWorldPosition(out);
+    const a = h.root.rotation.y; out.x += Math.sin(a) * 0.45 - Math.cos(a) * 0.3; out.z += Math.cos(a) * 0.45 + Math.sin(a) * 0.3; out.y += 1.05;
+    return out;
+  }
+  function mkSelRing(col) {
+    const T = window.THREE, g = new T.Group();
+    const m1 = new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: T.DoubleSide });
+    const m2 = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: T.DoubleSide });
+    const r1 = new T.Mesh(new T.RingGeometry(0.3, 0.335, 40), m1);
+    const spin = new T.Group();
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      spin.add(new T.Mesh(new T.RingGeometry(0.4, 0.43, 10, 1, a + 0.22, Math.PI / 2 - 0.44), m2));
+      const tri = new T.Mesh(new T.CircleGeometry(0.055, 3), m1);
+      tri.position.set(Math.cos(a + Math.PI / 4) * 0.415, Math.sin(a + Math.PI / 4) * 0.415, 0); tri.rotation.z = a + Math.PI / 4 + Math.PI;
+      spin.add(tri);
+    }
+    g.add(r1, spin); g.userData.spin = spin;
+    g.traverse(o => { o.renderOrder = 12; });
+    return g;
+  }
+  function heldFrame(dt) {
+    if (!P3.sc || P3.thr) return;
+    const T = window.THREE;
+    let side = null, u = null;
+    if (PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'power')) { const x = PORT.units.p[PORT.sel]; if (x && x.state === 'tray') { side = 'p'; u = x; } }
+    else if (P3.aiHold && P3.aiHold.state === 'tray') { side = 'a'; u = P3.aiHold; }
+    let H = P3.held;
+    const key = u ? side + ':' + u.cid + ':' + (side === 'p' ? ballPref().c : '') : '';
+    if (H && H.key !== key) {
+      P3.sc.remove(H.g); P3.sc.remove(H.ring);
+      if (u && H.g.position) P3.parts.emit(H.g.position, '#ffffff', 10, 1.6);
+      P3.held = H = null;
+    }
+    if (!u) return;
+    const col = ELC[(CARD()[u.cid].el || [])[0]] || '#9ef';
+    if (!H) {
+      const g = mkSphere(u.cid, side); g.scale.setScalar(0.01);
+      const ring = mkSelRing(col);
+      P3.sc.add(g); P3.sc.add(ring);
+      H = P3.held = { g, ring, key, side, cid: u.cid, t: 0, col, p: new T.Vector3() };
+    }
+    H.t += dt;
+    const pos = handPos(side, H.p);
+    H.g.position.copy(pos);
+    const pw = side === 'p' && PORT.phase === 'power' ? PORT.meter : 0;
+    const sIn = eo(Math.min(1, H.t * 4));
+    H.g.scale.setScalar(Math.max(0.01, HELD_S * sIn * (1 + pw * 0.18)));
+    H.g.userData.spin.rotation.y += dt * (1.2 + pw * 16);
+    H.ring.visible = side === 'p';
+    H.ring.position.copy(pos); H.ring.quaternion.copy(P3.cam.quaternion);
+    H.ring.userData.spin.rotation.z -= dt * (1.6 + pw * 13);
+    H.ring.scale.setScalar(Math.max(0.01, sIn * (1 + pw * 0.4)));
+    if (pw > 0.05 && Math.random() < 0.35 + pw) P3.parts.emit(pos, col, 1, 0.5 + pw * 1.5, 0.25, { g: -1.5, life: 0.9 });
+  }
+  // corpo do duelista: inclina para trás ao carregar a força e lança para a frente
+  function windupFrame(dt) {
+    for (const s of ['p', 'a']) {
+      const h = P3.hum[s]; if (!h || !h.body) continue;
+      let tx = 0, ty = 0, k = Math.min(1, dt * 9);
+      if (P3.thr && P3.thr.side === s) { tx = P3.thr.bx; ty = P3.thr.by; k = 1; }
+      else if (s === 'p' && PORT.turn === 'p' && PORT.phase === 'power') { const m = PORT.meter; tx = -0.15 * m; ty = -0.5 * m; }
+      if (Math.abs(h.body.rotation.x - tx) + Math.abs(h.body.rotation.y - ty) < 1e-4) continue;
+      h.body.rotation.x += (tx - h.body.rotation.x) * k;
+      h.body.rotation.y += (ty - h.body.rotation.y) * k;
+    }
+  }
+  // botões ◀ ▶ (segurar) para mexer a esfera enquanto ela rola
+  function hudRoll() {
+    const R = P3.roll, mine = !!(R && R.side === 'p');
+    const ro = $('#pxRoll'); if (ro) { ro.hidden = !R; ro.className = 'px-roll ' + (R ? R.side : ''); }
+    const st = $('#pxSteer'); if (st) st.hidden = !(mine && R.spin > 0.02 && !R.b.stop);
+    const c = $('#pxGemC'); if (c && R) c.querySelector('b').textContent = '+' + (R.gem || 0);
+    const hn = $('#pxStHint'); if (hn && mine) { hn.classList.toggle('on', (P3.hint || 0) < 3); }
   }
 
   function mkParts(sc, size, N) {
@@ -1044,6 +1564,7 @@
     for (const t of P3.tws.splice(0)) { try { t.fn(1); } catch (e) {} t.res(); }
     for (const f of P3.fx.splice(0)) { try { if (f.done) f.done(); } catch (e) {} f.res(); }
     P3.sup = null; P3.shk = null; P3.hs = 0; P3.dragSteer = 0; P3.hold = null; P3.kHold = null;
+    P3.held = null; P3.aiHold = null; P3.thr = null; P3.gems = []; P3.deco = []; P3.btnSteer = 0; P3.gemA = null;
     try { lbox(false); } catch (e) {}
     if (P3.roll && P3.roll.res) { const r = P3.roll.res; P3.roll = null; r(null); }
     P3.meterRes = null; P3.backTex = null;
@@ -1132,7 +1653,8 @@
         R.r1.scale.setScalar(s); R.r2.scale.setScalar(PORT.lock >= 0 ? 1.4 : 1);
       }
     }
-    if (P3.camMode === 'aim' || P3.camMode === 'aimA') {
+    heldFrame(dt); windupFrame(dt); gemsFrame(dt); decoFrame(dt);
+    if ((P3.camMode === 'aim' || P3.camMode === 'aimA') && !P3.thr) {
       const s = P3.camMode === 'aim' ? 'p' : 'a', h = P3.hum[s], ap = aimPoint();
       if (h && h.root) {
         const want = Math.atan2(ap.x - DUEL[s].x, ap.z - DUEL[s].z);
@@ -1146,7 +1668,10 @@
     // pausa de impacto: tudo congela por um instante no golpe
     let mdt = dt;
     if (P3.hs > 0) { P3.hs -= dt; mdt = dt * 0.05; }
-    for (const md of P3.mons) if (md.ctl && md.ctl.update) try { md.ctl.update(mdt); } catch (e) {}
+    for (const md of P3.mons) {
+      if (md.ctl && md.ctl.update) try { md.ctl.update(mdt); } catch (e) {}
+      if (md.aura) for (let i = 0; i < md.aura.length; i++) { const a = md.aura[i]; if (a.isSprite) a.material.opacity = 0.35 + Math.sin(P3.t * 3) * 0.15; else { a.rotation.z += dt * (i ? -0.8 : 0.8); a.material.opacity = 0.6 + Math.sin(P3.t * 4 + i) * 0.25; } }
+    }
     for (const s of ['p', 'a']) { const h = P3.hum[s]; if (h && h.ctl && h.ctl.update) try { h.ctl.update(dt); } catch (e) {} }
     if (P3.fx.length) fxTick(mdt);
     if (P3.parts) P3.parts.update(mdt);
@@ -1391,7 +1916,18 @@
     const held = performance.now() - P3.hold; P3.hold = null;
     if (held > 260 && P3.on && PORT.phase === 'power') { P3.eat = performance.now(); release(); }
   }, true);
-  window.addEventListener('blur', () => { P3.keys = {}; });
+  window.addEventListener('blur', () => { P3.keys = {}; P3.btnSteer = 0; });
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('[data-steer]');
+    if (!b || !P3.on) return;
+    e.preventDefault();
+    P3.btnSteer = +b.dataset.steer; P3.steerBtn = b; b.classList.add('on');
+    const hn = $('#pxStHint'); if (hn) hn.classList.remove('on');
+    P3.hint = 9;
+  }, true);
+  const steerOff = () => { if (P3.steerBtn) { P3.steerBtn.classList.remove('on'); P3.steerBtn = null; } P3.btnSteer = 0; };
+  document.addEventListener('pointerup', steerOff, true);
+  document.addEventListener('pointercancel', steerOff, true);
 
   function selBall(i) {
     const u = PORT.units.p[i];
@@ -1425,6 +1961,7 @@
       return startTurn(other(side));
     }
     hudTop();
+    if (side === 'p') { try { gemsFill(2); } catch (e) {} }
     if (side === 'p') {
       if (PORT.units.p[PORT.sel].state !== 'tray') PORT.sel = PORT.units.p.findIndex(u => u.state === 'tray');
       if (PORT.lock < 0) {
@@ -1599,6 +2136,16 @@
     const fit = Math.min(1, CARD_H / Math.max(0.3, h), CARD_W / Math.max(0.3, w));
     md.fit = fit * (u.scale || 1);
     md.hw = h * md.fit; // altura no mundo
+    try {
+      const els = c.el || [], k = 1 / md.fit;
+      md.aura = els.slice(0, 2).map((e, i) => {
+        const m = new T.Mesh(new T.RingGeometry(0.5 + i * 0.2, 0.64 + i * 0.2, 36), new T.MeshBasicMaterial({ color: new T.Color(ELC[e] || '#fff'), transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.04 * k; m.scale.setScalar(k * (u.scale || 1)); m.renderOrder = 3;
+        md.root.add(m); return m;
+      });
+      const g2 = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: new T.Color(col), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+      g2.scale.set(2.2 * k, 2.2 * k, 1); g2.position.y = 0.2 * k; md.root.add(g2); md.aura.push(g2);
+    } catch (e) {}
     u.keep = md;
     return md;
   }
@@ -1672,27 +2219,51 @@
     const k = kin(u.cid, S);
     PORT.lastThrow = side;
     const h = P3.hum[side];
-    try { if (h && h.ctl) h.ctl.once('cast'); } catch (e) {}
     if (h && h.root) { const a = Math.atan2(Math.sin(th), Math.cos(th)); h.root.rotation.y = a; }
-    await wait(120);
     if (P3.ball) { P3.sc.remove(P3.ball); P3.ball = null; }
-    const ball = mkSphere(u.cid, side);
-    P3.sc.add(ball); P3.ball = ball;
+    // a esfera que está na mão vira a esfera lançada
+    let ball = null;
+    const H = P3.held;
+    if (H && H.side === side && H.cid === u.cid) { ball = H.g; P3.sc.remove(H.ring); P3.held = null; }
+    else {
+      if (H) { P3.sc.remove(H.g); P3.sc.remove(H.ring); P3.held = null; }
+      ball = mkSphere(u.cid, side); ball.scale.setScalar(HELD_S); ball.position.copy(handPos(side)); P3.sc.add(ball);
+    }
+    P3.aiHold = null;
+    P3.ball = ball;
     u.state = 'roll';
     hudBot();
+    const col = ELC[(CARD()[u.cid].el || [])[0]] || '#9ef';
+    // animação do duelista: puxa o braço para trás e lança
+    P3.thr = { side, th, bx: -0.18, by: -0.55 };
+    P3.camMode = side === 'p' ? 'aim' : 'aimA';
+    if (h && h.ctl) { try { h.ctl.once(h.ctl.has && h.ctl.has('1H_Melee_Attack_Stab') ? '1H_Melee_Attack_Stab' : 'cast', { speed: 1.55 }); } catch (e) {} }
+    const hp = new T.Vector3();
+    if (h && h.root) {
+      await tw(210, q => { const e = eo(q); P3.thr.bx = -0.18 + 0.42 * e; P3.thr.by = -0.55 + 0.8 * e; handPos(side, hp); ball.position.lerp(hp, 0.65); ball.userData.spin.rotation.x -= 0.25; });
+    }
     sfx('launch');
-    const hx = D.x + Math.sin(th) * 0.5, hz = D.z + Math.cos(th) * 0.5;
-    P3.camMode = 'follow'; P3.fdir = { x: Math.sin(th), z: Math.cos(th) };
-    await tw(270, q => {
-      ball.position.set(hx + (st.x - hx) * q, 1.5 * (1 - q) + Math.sin(q * Math.PI) * 0.9 + (BR + 0.45) * q, hz + (st.z - hz) * q);
+    const p0 = ball.position.clone();
+    P3.parts.emit(p0, col, 18, 3.4, 0.4, { g: 2, life: 1.2 });
+    P3.parts.emit(p0, '#ffffff', 8, 2.2);
+    shake(0.04, 0.18);
+    P3.fdir = { x: Math.sin(th), z: Math.cos(th) };
+    await tw(300, q => {
+      ball.position.set(p0.x + (st.x - p0.x) * q, p0.y * (1 - q) + Math.sin(q * Math.PI) * 0.8 + (BR + 0.45) * q, p0.z + (st.z - p0.z) * q);
+      ball.scale.setScalar(HELD_S + (1 - HELD_S) * q);
       ball.userData.spin.rotation.x -= 0.3;
+      if (P3.thr) { P3.thr.bx = 0.24 * (1 - q); P3.thr.by = 0.25 * (1 - q); }
+      if (q > 0.3) P3.camMode = 'follow';
     });
+    P3.thr = null;
+    P3.camMode = 'follow';
     sfx('move');
     const b = mkBallState(k, st, th, p * k.vmax);
     const res = await new Promise(r => {
-      P3.roll = { b, k, side, u, res: r, pressed: false, q: 0, ringOn: false, ringS: 2.4, impact: !!S.impact, hits: 0, y: BR + 0.45, vy: -3.2, bn: 0, spin: side === 'p' ? SPIN : 0, tr: 0 };
-      P3.dragSteer = 0;
-      if (side === 'p') hudGauge();
+      P3.roll = { b, k, side, u, res: r, pressed: false, q: 0, ringOn: false, ringS: 2.4, impact: !!S.impact, hits: 0, y: BR + 0.45, vy: -3.2, bn: 0, spin: side === 'p' ? SPIN : 0, tr: 0, gem: 0, v0: Math.max(0.1, p * k.vmax) };
+      P3.dragSteer = 0; P3.btnSteer = 0;
+      if (side === 'p') { hudGauge(); P3.hint = (P3.hint || 0) + 1; }
+      hudRoll();
     });
     if (!res || !P3.on) return;
     await afterRoll(res);
@@ -1705,12 +2276,13 @@
     R.b.steer = 0;
     if (R.side === 'p' && R.spin > 0 && !R.b.stop) {
       const k = P3.keys;
-      const inp = clamp((k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0) + (P3.dragSteer || 0), -1, 1);
+      const inp = clamp((k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0) + (P3.dragSteer || 0) + (P3.btnSteer || 0), -1, 1);
       if (Math.abs(inp) > 0.08) {
         R.b.steer = inp * STEER;
         R.spin = Math.max(0, R.spin - dt * Math.abs(inp));
         if (Math.random() < 0.7) P3.parts.emit(ball.position, inp > 0 ? '#ffd166' : '#5ef0ff', 1, 1.3, 0.5, { g: -1, life: 1.6 });
         const si = $('#pxSpinI'); if (si) si.style.width = Math.round(R.spin / SPIN * 100) + '%';
+        if (R.spin <= 0) hudRoll();
       }
     }
     P3.dragSteer = (P3.dragSteer || 0) * Math.pow(0.004, dt);
@@ -1737,6 +2309,8 @@
       } else R.vy = 0;
     }
     ball.position.set(R.b.x, R.y, R.b.z);
+    gemCheck(R);
+    const sb = $('#pxSpdI'); if (sb) sb.style.width = Math.round(clamp(sp / R.v0, 0, 1) * 100) + '%';
     // rastro na cor do elemento
     if (sp > 0.7) { R.tr += dt; if (R.tr > 0.025) { R.tr = 0; P3.parts.emit(new T.Vector3(R.b.x, 0.12, R.b.z), ball.userData.top.material.color, 1, 0.25, 0.2, { g: -0.4, life: 2.2 }); } }
     if (sp > 0.01) {
@@ -1763,6 +2337,8 @@
     if (R.b.stop) {
       P3.ring.g.visible = false;
       const r = R.res; P3.roll = null;
+      P3.btnSteer = 0;
+      hudRoll();
       r(R);
     }
   }
@@ -1780,7 +2356,7 @@
       return endThrow(side);
     }
     if (!R.pressed) { R.q = 0; banner(L('ABRIU SOZINHA', 'AUTO OPEN'), 'bad', '#c9d3ff'); }
-    u.bonus = (R.q === 2 ? 50 : R.q === 1 ? 20 : 0) + (R.impact ? 30 + 6 * R.k.st.vel : 0);
+    u.bonus = (R.q === 2 ? 50 : R.q === 1 ? 20 : 0) + (R.impact ? 30 + 6 * R.k.st.vel : 0) + (R.gem || 0);
     u.state = 'field'; u.slot = slot;
     P3.landC = SLOTS[slot]; P3.landS = side; P3.camMode = 'land';
     await openSphere(u, ball);
@@ -2560,7 +3136,7 @@
       const us = B.u[s];
       return `<div class="px-bc ${s}">
         <div class="px-bi">${us.map(u => `<img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'">`).join('')}</div>
-        <div class="px-bn"><b>${esc(us.map(u => CARD()[u.cid].n).join(' + '))}</b><strong id="pxG${s}">${us.reduce((a, u) => a + uG(u), 0)}</strong></div>
+        <div class="px-bn"><b>${esc(us.map(u => CARD()[u.cid].n).join(' + '))}</b><span class="px-bel2">${[...new Set(us.flatMap(u => CARD()[u.cid].el || []))].map(e => `<span class="px-elc" style="--ec:${ELC[e]}">${elSvg(e)}<b>${esc(elN(e))}</b></span>`).join('')}</span><strong id="pxG${s}">${us.reduce((a, u) => a + uG(u), 0)}</strong></div>
       </div>`;
     };
     el.innerHTML = card('p') + `<div class="px-vs">VS</div>` + card('a') + `<div class="px-bg" id="pxBGate" style="--cc:${gateColor(B.gate.gid)}"><b>${esc(gateName(B.gate.gid))}</b><small>${esc(gateText(B.gate.gid))}</small></div><div class="px-bl" id="pxBLog"></div>`;
@@ -2736,6 +3312,7 @@
     })();
     hudMsg(L('O rival mira com ', 'The rival aims with ') + CARD()[plan.u.cid].n + ' (' + L(...shot.n) + ')…');
     const ax0 = PORT.aim.x, az0 = PORT.aim.z;
+    if (PORT.heroes.a) P3.aiHold = plan.u;
     await tw(560, p => { PORT.aim.x = ax0 + (S.x - ax0) * p; PORT.aim.z = az0 + (S.z - az0) * p; }, eio);
     PORT.lock = plan.slot;
     await wait(220);
@@ -2795,6 +3372,7 @@
   function onAction(a, v, el) {
     switch (a) {
       case 'pick': togglePick(v); break;
+      case 'focus': pvFocus(v); break;
       case 'tocards':
         if (PORT.team.length !== 3) return;
         if (PORT.gatesSel.length !== 3) PORT.gatesSel = suggestGates(PORT.team);
@@ -2889,6 +3467,7 @@
     if (b.dataset.a === 'portal') { e.stopImmediatePropagation(); e.preventDefault(); try { if (DH().closeModal) DH().closeModal(); } catch (er) {} openPortalMode(); }
     else if (b.dataset.a === 'menu' && PORT.custom) { endCustom('quit', true); }
     else if (b.dataset.a === 'menu' && $('#pxArena')) { p3dispose(); }
+    else if (b.dataset.a && b.dataset.a !== 'portal' && PV.r) { pvDispose(); }
   }, true);
 
   /* ============ estilos ============ */
@@ -2897,6 +3476,144 @@
     const st = document.createElement('style'); st.id = 'pxCSS';
     st.textContent = `
 body.px-live #tbar,body.px-live #tabbar{display:none!important}
+body[data-scr=portal] #tabbar{display:none!important}
+.px-bot.rolling .px-mid{visibility:hidden}
+.px-trl{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#5ef0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
+.px-tray{position:relative}
+.px-ball{background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 7%,transparent 16%),radial-gradient(circle at 50% 45%,var(--ec) 0 42%,color-mix(in srgb,var(--ec) 45%,#000) 78%)!important;border-color:color-mix(in srgb,var(--ec) 60%,#fff 40%)!important;overflow:visible}
+.px-ball::before{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:5px;margin-top:-2.5px;background:#5ef0ff;box-shadow:0 0 8px #5ef0ff;border-radius:3px;z-index:0}
+.px-ball span{inset:9px!important;z-index:1;background:radial-gradient(circle,#1a2a50,#050a1c);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px rgba(0,0,0,.4)!important}
+.px-ball span img{object-fit:contain!important;transform:scale(1.15)}
+.px-bel{position:absolute;top:-6px;right:-8px;display:flex;gap:1px;z-index:3}
+.px-bel u{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ec);color:#0b1430;border:2px solid #0b1430;box-shadow:0 0 8px var(--ec)}
+.px-bel u .px-eli{width:12px;height:12px;filter:none}
+.px-ball b{z-index:3}
+.px-ball.on{transform:translateY(-8px) scale(1.14)!important;box-shadow:0 0 0 3px #fff,0 0 22px var(--ec)!important}
+.px-ball.on::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px dashed #fff;animation:pxSel 2.4s linear infinite;pointer-events:none}
+@keyframes pxSel{to{transform:rotate(360deg)}}
+.px-gauge{width:150px!important;height:104px!important;opacity:.55!important}
+.px-gauge.vis{opacity:1!important}
+.px-gauge .bg{fill:none;stroke:rgba(5,10,30,.75);stroke-width:24;stroke-linecap:round}
+.px-gauge .s{fill:none;stroke-width:16!important;transition:stroke .05s}
+.px-gauge .z{fill:none;stroke:#fff!important;stroke-width:4!important;opacity:.95!important;stroke-linecap:round}
+.px-gauge .z.in{stroke:#7dffa8!important;stroke-width:6!important;filter:drop-shadow(0 0 4px #7dffa8)}
+.px-gauge .zs{fill:#fff;font:900 13px sans-serif;text-anchor:middle;filter:drop-shadow(0 1px 1px #000)}
+.px-gauge .n{stroke:#fff;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 1px 2px #000)}
+.px-gauge .nc{fill:#fff;stroke:#0b1430;stroke-width:2}
+.px-gauge span{bottom:4px!important;font:900 12px "Chakra Petch",sans-serif!important;letter-spacing:.1em;color:#cfeaff}
+.px-gauge span.on{bottom:-2px!important;font:900 15px "Lilita One","Chakra Petch",sans-serif!important;color:#fff}
+.px-gauge span b{font-size:24px}
+.px-act{position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0!important;width:96px;height:96px;padding:0!important;border-radius:50%!important;border:4px solid #0b1430!important;background:conic-gradient(from -90deg,#ffd23f calc(var(--pw,0)*360deg),rgba(255,255,255,.18) 0) !important;box-shadow:0 5px 0 #0b1430,0 10px 22px rgba(0,0,0,.4)!important}
+.px-act::before{content:"";position:absolute;inset:7px;border-radius:50%;background:linear-gradient(180deg,#ff9a3a,#d2402a);z-index:0}
+.px-act.aim::before{background:linear-gradient(180deg,#5fd0ff,#2763d8)}
+.px-act.open::before{background:linear-gradient(180deg,#7dff9a,#1f9e52)}
+.px-act b{position:relative;z-index:1;font:900 15px "Lilita One","Chakra Petch",sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.px-aball{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 12%,var(--ec) 32%,color-mix(in srgb,var(--ec) 40%,#000) 90%);box-shadow:0 0 10px var(--ec),inset 0 -2px 0 rgba(0,0,0,.3)}
+.px-aball::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:3px;margin-top:-1.5px;background:#5ef0ff;border-radius:2px}
+.px-act.pw .px-aball{animation:pxSpin .35s linear infinite}
+@keyframes pxSpin{to{transform:rotate(360deg)}}
+.px-roll{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top,0px)) + 112px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;pointer-events:none;z-index:3}
+.px-roll[hidden]{display:none}
+.px-spd{display:flex;flex-direction:column;align-items:center;gap:3px}
+.px-spd span{font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 1px 2px #000}
+.px-spd div{width:min(46vw,220px);height:14px;border-radius:8px;background:rgba(5,10,30,.7);border:2px solid #fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.px-spd i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dff9a,#ffd23f 55%,#ff5a3a);transition:width .06s linear}
+.px-roll.a .px-spd i{background:linear-gradient(90deg,#ff9ab8,#ff4a7a)}
+.px-gemc{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 6px;border-radius:20px;background:rgba(5,10,30,.75);border:2px solid #ffd23f;color:#ffd23f;font:900 18px "Lilita One","Chakra Petch",sans-serif;box-shadow:0 0 12px rgba(255,210,63,.4)}
+.px-gemc i{width:16px;height:16px;background:#ffd23f;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:0 0 8px #ffd23f}
+.px-gemc small{font:700 10px "Chakra Petch",sans-serif;color:#ffe9a0}
+.px-gemc.bump{animation:pxBump .35s ease}
+@keyframes pxBump{40%{transform:scale(1.3)}}
+.px-roll.a .px-gemc{border-color:#ff5c8a}
+.px-steer{position:absolute;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + 205px);display:flex;align-items:center;justify-content:space-between;padding:0 max(10px,env(safe-area-inset-left,0px));pointer-events:none;z-index:4}
+.px-steer[hidden]{display:none}
+.px-steer button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 40% 35%,rgba(94,240,255,.55),rgba(20,60,120,.55));color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:none;box-shadow:0 0 0 3px rgba(5,10,30,.45),0 0 20px rgba(94,240,255,.5);animation:pxStB 1s ease-in-out infinite alternate;-webkit-user-select:none;user-select:none}
+.px-steer button svg{width:38px;height:38px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.px-steer button.on{background:radial-gradient(circle,#ffd23f,#ff9a3a);transform:scale(.92);animation:none}
+@keyframes pxStB{to{box-shadow:0 0 0 3px rgba(5,10,30,.45),0 0 34px rgba(94,240,255,.95)}}
+.px-sthint{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s;text-align:center;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-radius:12px;background:rgba(5,10,30,.72);border:2px solid #5ef0ff;max-width:46vw}
+.px-sthint.on{opacity:1;transform:none;animation:pxHint 0.8s ease-in-out infinite alternate}
+.px-sthint b{font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#fff;text-shadow:0 0 10px #5ef0ff}
+.px-sthint small{font:600 10.5px "Chakra Petch",sans-serif;color:#cfeaff}
+@keyframes pxHint{to{transform:scale(1.05)}}
+.px-p.gem{color:#ffd23f!important;font-size:26px!important;text-shadow:0 2px 0 #5a3a00,0 0 12px #ffd23f!important}
+.px-tg-el{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}
+.px-tg-el .px-elc{height:19px}.px-tg-el .px-elc b{font-size:10px}
+.px-bel2{display:flex;justify-content:center;gap:4px;margin:2px 0}
+.px-bel2 .px-elc{height:19px}.px-bel2 .px-elc b{font-size:10px}
+.px-tm{border-left:4px solid var(--ec,#5ef0ff)!important}
+@media (max-width:640px){
+ .px-act{width:84px!important;height:84px!important}.px-act b{font-size:13px}
+ .px-gauge{width:128px!important;height:88px!important}
+ .px-steer button{width:66px;height:66px}
+ .px-ball{width:52px!important;height:52px!important}
+ .px-ball span{inset:8px!important}
+}
+body[data-scr=portal]{padding-bottom:0!important}
+.pv-pick{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+.px-cards{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+.pv-show{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:stretch;border-radius:22px;overflow:hidden;padding:10px;margin:4px 0 10px;background:radial-gradient(90% 80% at 30% 70%,color-mix(in srgb,var(--ec) 38%,transparent),transparent 70%),radial-gradient(60% 60% at 85% 10%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#10183a,#070b1e);border:2px solid color-mix(in srgb,var(--ec) 70%,#fff 10%);box-shadow:0 0 0 3px rgba(5,10,30,.5),0 12px 30px rgba(0,0,0,.45),inset 0 0 40px color-mix(in srgb,var(--ec) 25%,transparent);transition:background .4s,border-color .4s}
+.pv-stage{position:relative;min-height:260px;border-radius:16px;overflow:hidden;background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 22px)}
+.pv-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab}
+.pv-load{position:absolute;inset:0;display:grid;place-items:center;font:700 13px "Chakra Petch",sans-serif;color:#cfeaff;opacity:.85;animation:pvBlink 1s infinite alternate}
+@keyframes pvBlink{to{opacity:.35}}
+.pv-hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:600 11px "Chakra Petch",sans-serif;color:#fff;opacity:.7;text-shadow:0 1px 2px #000;pointer-events:none}
+.pv-flat{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain}
+.pv-info{display:flex;flex-direction:column;gap:7px;min-width:0;padding:4px 2px}
+.pv-nm b{display:block;font:900 22px/1.05 "Lilita One","Chakra Petch",sans-serif;color:#fff;text-shadow:0 2px 0 #0b1430,0 0 18px var(--ec)}
+.pv-nm small{display:inline-block;margin-top:3px;font:700 11px "Chakra Petch",sans-serif;color:var(--tc);text-transform:uppercase;letter-spacing:.05em}
+.pv-elrow{display:flex;flex-wrap:wrap;gap:5px}
+.px-elc{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px 0 4px;border-radius:12px;background:color-mix(in srgb,var(--ec) 30%,#0a1024);border:1.5px solid var(--ec);color:var(--ec);box-shadow:0 0 10px color-mix(in srgb,var(--ec) 55%,transparent)}
+.px-elc b{font:800 11px "Chakra Petch",sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.03em}
+.px-eli{width:15px;height:15px;flex:0 0 auto;filter:drop-shadow(0 0 3px currentColor)}
+.pv-pw{display:flex;align-items:baseline;gap:5px}
+.pv-pw strong{font:900 28px/1 "Lilita One","Chakra Petch",sans-serif;color:#ffd166;text-shadow:0 2px 0 #5a3a00}
+.pv-pw span{font:700 12px "Chakra Petch",sans-serif;color:#ffd166;opacity:.85}
+.pv-st{display:grid;gap:4px}
+.pv-st div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;font:600 10.5px "Chakra Petch",sans-serif;color:#cfe0ff}
+.pv-st i{height:7px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+.pv-st u{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--ec),var(--ec2))}
+.pv-sup{font:700 11px "Chakra Petch",sans-serif;color:#ffe08a;opacity:.95}
+.pv-add{margin-top:auto;appearance:none;border:3px solid #0b1430;border-radius:14px;padding:10px 8px;font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#fff;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:0 4px 0 #0b1430}
+.pv-add.go{background:linear-gradient(180deg,#7dff9a,#22b85a);animation:pvGo 1s infinite alternate}
+.pv-add.rm{background:linear-gradient(180deg,#ff8a8a,#d23a4a)}
+.pv-add.full{background:#3a4566;opacity:.7}
+@keyframes pvGo{to{transform:scale(1.04);box-shadow:0 4px 0 #0b1430,0 0 18px #7dff9a}}
+.pv-team{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
+.pv-slot{appearance:none;position:relative;height:74px;border-radius:16px;border:2px solid color-mix(in srgb,var(--ec,#5ef0ff) 80%,#fff 0%);background:radial-gradient(circle at 50% 80%,color-mix(in srgb,var(--ec,#5ef0ff) 45%,transparent),transparent 70%),#0b1430;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;cursor:pointer;padding:0}
+.pv-slot img{position:absolute;inset:-4px 0 14px;width:100%;height:calc(100% - 10px);object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.pv-slot span{position:relative;z-index:1;width:100%;font:800 11px "Chakra Petch",sans-serif;color:#fff;background:rgba(5,10,30,.7);padding:2px 0}
+.pv-slot.fo{box-shadow:0 0 0 3px #fff,0 0 16px var(--ec)}
+.pv-slot.empty{border:2px dashed rgba(255,255,255,.25);background:rgba(10,18,40,.6);cursor:default;align-items:center}
+.pv-slot.empty i{font:900 24px "Lilita One",sans-serif;color:rgba(255,255,255,.25);font-style:normal}
+.pv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pv-card{appearance:none;position:relative;border-radius:18px;padding:8px 8px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;border:2px solid color-mix(in srgb,var(--ec) 55%,#1a2550);background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 42%,transparent),transparent 62%),radial-gradient(80% 50% at 90% 0%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#121b3e,#0a0f26);box-shadow:0 4px 0 rgba(5,10,30,.6);transition:transform .12s,box-shadow .12s}
+.pv-card:active{transform:scale(.97)}
+.pv-card.fo{border-color:#fff;box-shadow:0 0 0 3px var(--ec),0 0 22px color-mix(in srgb,var(--ec) 70%,transparent)}
+.pv-card.on{background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 60%,transparent),transparent 62%),linear-gradient(180deg,#173058,#0a1630)}
+.pv-pic{width:100%;height:112px;display:block;position:relative}
+.pv-pic::after{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:12px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ec) 70%,transparent),transparent);z-index:0}
+.pv-pic img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
+.pv-els{display:flex;gap:4px;position:absolute;top:8px;left:8px}
+.pv-els.in{position:static;margin-top:3px}
+.pv-els .px-elc{height:24px;padding:0 4px}
+.pv-mn{font:800 15px "Chakra Petch",sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.pv-chk{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:900 14px "Lilita One",sans-serif;font-style:normal;color:#0b1430;background:linear-gradient(180deg,#7dff9a,#2bc46a);border:2px solid #0b1430}
+.pv-dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:linear-gradient(0deg,rgba(6,10,30,.98),rgba(10,16,40,.92));border-top:2px solid rgba(94,240,255,.35);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+.pv-dock span{font:700 14px "Chakra Petch",sans-serif;color:#cfeaff;white-space:nowrap}.pv-dock b{color:#ffd166;font-size:17px}
+.pv-dock .btn{flex:1 1 auto;max-width:320px;min-width:0;margin:0}
+body.px-live .pv-dock{display:none}
+@media (max-width:640px){
+ .pv-show{grid-template-columns:1fr;padding:8px;gap:6px}
+ .pv-stage{min-height:min(46vh,330px)}
+ .pv-info{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center}
+ .pv-nm{grid-column:1}.pv-pw{grid-column:2;grid-row:1;justify-self:end}
+ .pv-elrow{grid-column:1/-1}.pv-st{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:4px 10px}
+ .pv-st div{grid-template-columns:62px 1fr}
+ .pv-sup{grid-column:1/-1}.pv-add{grid-column:1/-1}
+ .pv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .pv-pic{height:100px}
+}
 body.px-live{padding:0!important;overflow:hidden}
 .px-gp{font:700 14px "Chakra Petch",sans-serif;color:#ffd166}.px-gp small{font-size:10px;opacity:.7;color:#cfe}
 .px-cards{max-width:1100px}

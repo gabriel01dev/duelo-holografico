@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pagamento · Holobeasts</title>
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="jogar/fonts/fonts.css">
+<style>
+:root{--bg:#0b1030;--card:#18205a;--ln:#2b3680;--fg:#f2f5ff;--mut:#a9b4e0;--cy:#3ee8ff;--go:#ffc233;--rd:#ff6a8a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 20%,rgba(60,40,160,.45),transparent 60%),var(--bg);color:var(--fg);font:16px/1.55 Nunito,system-ui,sans-serif}
+.card{width:min(460px,100%);padding:32px 24px 26px;border-radius:24px;background:var(--card);border:1px solid var(--ln);text-align:center}
+h1{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;font-size:34px;margin:8px 0 6px}
+p{margin:8px 0;color:var(--mut)}
+p b{color:var(--fg)}
+.gem{width:84px;height:84px;filter:drop-shadow(0 0 18px rgba(94,240,255,.6))}
+.err .gem{filter:grayscale(.7)}
+a.btn{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:14px;font:400 18px 'Lilita One',Nunito,sans-serif;color:#3a2100;background:linear-gradient(180deg,#ffd75a,#ffa61f);text-decoration:none}
+.sm{font-size:13.5px}
+</style>
+</head>
+<body>
+<main class="card" id="c">
+ <svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 6-9 12L3 9z" fill="#5ef0ff" stroke="#0b3a66" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 9h18M12 21 8.5 9 12 3l3.5 6z" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linejoin="round"/></svg>
+ <h1 id="t">Obrigado!</h1>
+ <p id="m"><b>Pode voltar para o jogo.</b> Os cristais chegam sozinhos em até 1 minuto depois que o pagamento for aprovado (Pix aprova na hora; cartão pode levar alguns minutos).</p>
+ <p class="sm">Se não chegarem, abra a Loja › Cristais e toque em <b>Já paguei: verificar agora</b>. Ainda com problema? Use <b>Enviar feedback</b> no jogo com o número do pagamento.</p>
+ <a class="btn" href="./jogar/">Voltar ao Holobeasts</a>
+</main>
+<script>
+if(/[?&]f=1/.test(location.search)){document.getElementById('c').classList.add('err');document.getElementById('t').textContent='Pagamento não concluído';document.getElementById('m').innerHTML='<b>Nada foi cobrado.</b> Você pode tentar de novo pela Loja do jogo quando quiser.'}
+</script>
+</body>
+</html>

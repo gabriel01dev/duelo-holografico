@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Holobeasts — jogo de cartas e feras 3D grátis</title>
+<meta name="description" content="Colecione 16 feras holográficas, monte seu deck e vença duelos táticos com combate 3D. Grátis para Android, Windows e navegador.">
+<meta property="og:title" content="Holobeasts">
+<meta property="og:description" content="Feras holográficas. Duelos táticos. Grátis para Android, Windows e navegador.">
+<meta property="og:image" content="img/capa.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0b1030">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="jogar/fonts/fonts.css">
+<style>
+:root{--bg:#0b1030;--bg2:#131a46;--card:#18205a;--ln:#2b3680;--fg:#f2f5ff;--mut:#a9b4e0;--cy:#3ee8ff;--vi:#9d7bff;--pk:#ff6ad5;--go:#ffc233;--gr:#2fd46a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+a{color:var(--cy)}
+img,video{max-width:100%;display:block}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+h1,h2,h3,.logo,.btn b{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;letter-spacing:.01em}
+/* topo */
+.top{position:sticky;top:0;z-index:20;background:rgba(11,16,48,.82);backdrop-filter:blur(10px);border-bottom:1px solid rgba(80,100,200,.25)}
+.top .wrap{display:flex;align-items:center;gap:12px;height:58px}
+.top .logo{font-size:24px;text-decoration:none;color:#fff}
+.logo b{font-weight:400;background:linear-gradient(100deg,var(--cy),var(--vi) 50%,var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent}
+.top nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+.top nav a{color:var(--mut);text-decoration:none;font-weight:800;font-size:14px;padding:6px 10px;border-radius:9px}
+.top nav a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.lang{border:1px solid var(--ln);background:transparent;color:#fff;font:800 13px Nunito,sans-serif;border-radius:9px;padding:6px 10px;cursor:pointer}
+@media (max-width:640px){.top nav a.hm{display:none}}
+/* herói */
+.hero{position:relative;padding:56px 0 40px;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:url(img/fundo.jpg) center/cover;opacity:.35;filter:blur(2px);transform:scale(1.05)}
+.hero:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(60,40,160,.35),transparent 60%),linear-gradient(180deg,rgba(11,16,48,.3),var(--bg) 95%)}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+@media (max-width:880px){.hero .wrap{grid-template-columns:1fr}.hero{padding-top:36px}}
+.hero h1{font-size:clamp(46px,9vw,92px);line-height:.95;margin:0;-webkit-text-stroke:2px #0b0f2a;paint-order:stroke fill;filter:drop-shadow(0 4px 0 #0b0f2a) drop-shadow(0 0 24px rgba(90,170,255,.45))}
+.tag{font-size:clamp(18px,2.6vw,24px);font-weight:900;color:#d8e4ff;margin:14px 0 6px}
+.sub{color:var(--mut);margin:0 0 22px;max-width:520px}
+.dl{display:grid;gap:10px;max-width:460px}
+.btn{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;border-radius:16px;padding:12px 18px;border:2px solid rgba(255,255,255,.12);transition:transform .12s,filter .12s;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:32px;height:32px;flex:none}
+.btn b{display:block;font-size:21px;line-height:1.1}
+.btn small{display:block;font-weight:800;font-size:13px;opacity:.85}
+.b-and{background:linear-gradient(180deg,#43e07f,#1fae55)}
+.b-win{background:linear-gradient(180deg,#4aa8ff,#2b6fe0)}
+.b-web{background:linear-gradient(180deg,#b07bff,#7446e6)}
+.btn.rec{outline:3px solid var(--go);outline-offset:2px}
+.btn .rk{margin-left:auto;font:900 11px Nunito,sans-serif;background:var(--go);color:#3a2500;border-radius:20px;padding:3px 8px;display:none}
+.btn.rec .rk{display:inline-block}
+.extra{font-size:14px;color:var(--mut);margin-top:6px}
+.vid{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--ln);box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 0 6px rgba(120,140,255,.08);background:#000;aspect-ratio:16/9}
+.vid video{width:100%;height:100%;object-fit:cover}
+/* seções */
+section{padding:44px 0}
+h2{font-size:clamp(28px,4.5vw,40px);margin:0 0 6px;text-align:center}
+.lead{color:var(--mut);text-align:center;margin:0 auto 26px;max-width:620px}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:880px){.feat{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:540px){.feat{grid-template-columns:1fr}}
+.f{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--ln);border-radius:16px;padding:18px}
+.f i{font-style:normal;font-size:28px;display:inline-grid;place-items:center;width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:8px}
+.f h3{font-size:21px;margin:0 0 4px}
+.f p{margin:0;color:var(--mut);font-size:15px}
+.shots{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 16px 14px;margin:0 -16px}
+.shots img{height:min(56vh,440px);width:auto;border-radius:14px;border:2px solid var(--ln);scroll-snap-align:center;flex:none;background:#111}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.how{grid-template-columns:1fr}}
+.how .f ol{margin:8px 0 0;padding-left:20px;color:var(--mut)}
+.how .f li{margin:4px 0}
+.news{max-width:720px;margin:0 auto;background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px 22px}
+.news h3{margin:0 0 8px;font-size:22px}
+.news ul{margin:0;padding-left:20px;color:#d7defa}
+.news li{margin:5px 0}
+footer{border-top:1px solid var(--ln);padding:26px 0 40px;color:var(--mut);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{color:var(--mut)}
+.cr{flex-basis:100%;font-size:12.5px;opacity:.85}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+ <a class="logo" href="#">HOLO<b>BEASTS</b></a>
+ <nav>
+  <a class="hm" href="#recursos" data-i="nav1">Recursos</a>
+  <a class="hm" href="#instalar" data-i="nav2">Como instalar</a>
+  <a href="jogar/" data-i="nav3">Jogar</a>
+  <button class="lang" id="lang" aria-label="Idioma / Language">EN</button>
+ </nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+ <div>
+  <h1 class="logo">HOLO<b>BEASTS</b></h1>
+  <p class="tag" data-i="tag">Feras holográficas. Duelos táticos.</p>
+  <p class="sub" data-i="sub">Colecione feras, monte seu deck e vença duelos em um tabuleiro hexagonal com combates 3D, magias e Golpes Supremos. Grátis para jogar e sem anúncios.</p>
+  <div class="dl">
+   <a class="btn b-and" id="bAnd" href="https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts.apk">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+    <span><b data-i="and">Baixar para Android</b><small>APK · v47 · 104 MB</small></span><em class="rk" data-i="rec">Seu aparelho</em></a>
+   <a class="btn b-win" id="bWin" href="https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts.exe">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.6l8.2-1.1v7.9H2zm9.2-1.3L22 1.8v9.6H11.2zM2 12.4h8.2v7.9L2 19.2zm9.2 0H22V22l-10.8-1.5z"/></svg>
+    <span><b data-i="win">Baixar para Windows</b><small>EXE · v47 · 102 MB</small></span><em class="rk" data-i="rec">Seu aparelho</em></a>
+   <a class="btn b-web" href="jogar/">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>
+    <span><b data-i="web">Jogar no navegador</b><small data-i="webs">Sem instalar nada</small></span></a>
+  </div>
+  <p class="extra"><span data-i="zip">Prefere sem instalar?</span> <a href="https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts-Windows.zip" data-i="zipw">Windows (.zip)</a> · <a href="https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts-SemInstalar.zip" data-i="zipo">versão HTML (.zip)</a></p>
+ </div>
+ <div class="vid"><video id="trailer" controls playsinline preload="metadata" poster="img/capa.jpg"><source src="trailer-pt.mp4" type="video/mp4"></video></div>
+</div></div>
+
+<section id="recursos"><div class="wrap">
+ <h2 data-i="h_feat">O que tem no jogo</h2>
+ <p class="lead" data-i="l_feat">Partidas rápidas, cheias de estratégia — contra o computador, na Torre ou online com amigos.</p>
+ <div class="feat">
+  <div class="f"><i>🐾</i><h3 data-i="f1t">16 feras para colecionar</h3><p data-i="f1">Cada fera tem modelo 3D próprio, elemento, raridade, nível e skins especiais.</p></div>
+  <div class="f"><i>⚔️</i><h3 data-i="f2t">Combate 3D</h3><p data-i="f2">Escolha o golpe certo: Fogo, Ar, Terra e Água dão vantagem — ou desvantagem.</p></div>
+  <div class="f"><i>⬡</i><h3 data-i="f3t">Tabuleiro hexagonal</h3><p data-i="f3">Posicione suas feras, use o terreno e escolha a hora certa de desafiar o rival.</p></div>
+  <div class="f"><i>✨</i><h3 data-i="f4t">Magias e Golpe Supremo</h3><p data-i="f4">Envenene, cegue e enfraqueça o rival. Encha a fúria e solte um golpe devastador.</p></div>
+  <div class="f"><i>🎁</i><h3 data-i="f5t">Caixas e passe</h3><p data-i="f5">Abra caixas comuns, raras e lendárias, complete missões e evolua suas cartas.</p></div>
+  <div class="f"><i>🏆</i><h3 data-i="f6t">Online com ligas</h3><p data-i="f6">Desafie amigos pelo código, ganhe troféus e suba do Bronze até a Lenda.</p></div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <h2 data-i="h_shots">Imagens</h2>
+ <div class="shots">
+  <img src="img/s1.jpg" alt="" loading="lazy"><img src="img/s2.jpg" alt="" loading="lazy"><img src="img/s3.jpg" alt="" loading="lazy"><img src="img/s4.jpg" alt="" loading="lazy"><img src="img/s5.jpg" alt="" loading="lazy"><img src="img/s6.jpg" alt="" loading="lazy">
+ </div>
+</div></section>
+
+<section id="instalar"><div class="wrap">
+ <h2 data-i="h_how">Como instalar</h2>
+ <p class="lead" data-i="l_how">O jogo se atualiza sozinho: instale uma vez e as próximas versões chegam automaticamente.</p>
+ <div class="how">
+  <div class="f"><h3>Android</h3><ol>
+   <li data-i="a1">Toque em <b>Baixar para Android</b> e abra o arquivo <b>Holobeasts.apk</b>.</li>
+   <li data-i="a2">Se o Android pedir, permita <b>instalar apps desta fonte</b> (navegador ou gerenciador de arquivos).</li>
+   <li data-i="a3">Toque em <b>Instalar</b> e depois em <b>Abrir</b>. Pronto!</li></ol></div>
+  <div class="f"><h3>Windows</h3><ol>
+   <li data-i="w1">Clique em <b>Baixar para Windows</b> e abra o <b>Holobeasts.exe</b>.</li>
+   <li data-i="w2">Se aparecer “O Windows protegeu o computador”, clique em <b>Mais informações</b> › <b>Executar assim mesmo</b> (o jogo é novo e ainda não tem assinatura digital).</li>
+   <li data-i="w3">O jogo abre numa janela própria — não precisa instalar nada além disso.</li></ol></div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <div class="news"><h3><span data-i="h_news">Novidades da versão</span> 47</h3><ul><li>O código do modo hexagonal antigo foi apagado: o jogo ficou mais leve e abre mais rápido</li><li>Texturas das arenas antigas removidas: cerca de 63 MB a menos nos arquivos do jogo</li><li>A Ajuda agora mostra as regras do Campo de Portais (esferas)</li></ul></div>
+</div></section>
+
+<footer><div class="wrap">
+ <span>© Holobeasts · v47</span>
+ <nav>
+  <a href="privacidade.html" data-i="ft1">Política de privacidade</a>
+  <a href="https://github.com/gabriel01dev/duelo-holografico/issues/new/choose" data-i="ft2">Relatar um problema</a>
+  <a href="https://github.com/gabriel01dev/duelo-holografico/releases" data-i="ft3">Todas as versões</a>
+ </nav>
+ <span class="cr" data-i="cr">Música do trailer: “Colossal Boss Battle Theme” — Matthew Pablo (CC BY 3.0). Créditos completos em Configurações › Créditos no jogo.</span>
+</div></footer>
+
+<script>
+const EN={nav1:'Features',nav2:'How to install',nav3:'Play',tag:'Holographic beasts. Tactical duels.',
+ sub:'Collect beasts, build your deck and win duels on a hex board with 3D battles, spells and Supreme Strikes. Free to play, no ads.',
+ and:'Download for Android',win:'Download for Windows',web:'Play in your browser',webs:'Nothing to install',rec:'Your device',
+ zip:'Prefer no install?',zipw:'Windows (.zip)',zipo:'HTML version (.zip)',
+ h_feat:'What’s inside',l_feat:'Quick, strategic matches — against the computer, in the Tower or online with friends.',
+ f1t:'16 beasts to collect',f1:'Each beast has its own 3D model, element, rarity, level and special skins.',
+ f2t:'3D battles',f2:'Pick the right attack: Fire, Air, Earth and Water give you the edge — or not.',
+ f3t:'Hexagonal board',f3:'Position your beasts, use the terrain and choose the right moment to strike.',
+ f4t:'Spells & Supreme Strike',f4:'Poison, blind and weaken your rival. Fill your fury and unleash a devastating blow.',
+ f5t:'Chests & pass',f5:'Open common, rare and legendary chests, complete missions and level up your cards.',
+ f6t:'Online leagues',f6:'Challenge friends by code, earn trophies and climb from Bronze to Legend.',
+ h_shots:'Screenshots',h_how:'How to install',l_how:'The game updates itself: install once and new versions arrive automatically.',
+ a1:'Tap <b>Download for Android</b> and open <b>Holobeasts.apk</b>.',a2:'If Android asks, allow <b>install apps from this source</b> (browser or file manager).',a3:'Tap <b>Install</b>, then <b>Open</b>. Done!',
+ w1:'Click <b>Download for Windows</b> and open <b>Holobeasts.exe</b>.',w2:'If you see “Windows protected your PC”, click <b>More info</b> › <b>Run anyway</b> (the game is new and not digitally signed yet).',w3:'The game opens in its own window — nothing else to install.',
+ h_news:'What’s new in version',ft1:'Privacy policy',ft2:'Report a problem',ft3:'All versions',
+ cr:'Trailer music: “Colossal Boss Battle Theme” — Matthew Pablo (CC BY 3.0). Full credits in Settings › Credits in the game. The game is currently in Portuguese.'};
+const PT={};document.querySelectorAll('[data-i]').forEach(e=>PT[e.dataset.i]=e.innerHTML);
+function setLang(l){const D=l==='en'?EN:PT;document.querySelectorAll('[data-i]').forEach(e=>{const v=D[e.dataset.i];if(v!=null)e.innerHTML=v});
+ document.documentElement.lang=l==='en'?'en':'pt-BR';document.getElementById('lang').textContent=l==='en'?'PT':'EN';
+ const v=document.getElementById('trailer'),src=l==='en'?'trailer-en.mp4':'trailer-pt.mp4';if(!v.currentSrc.endsWith(src)){v.querySelector('source').src=src;v.load()}
+ try{localStorage.setItem('hb-site-lang',l)}catch(e){}window.LANG=l}
+let l0='pt';try{l0=localStorage.getItem('hb-site-lang')||((navigator.language||'pt').toLowerCase().startsWith('pt')?'pt':'en')}catch(e){}
+setLang(l0);document.getElementById('lang').onclick=()=>setLang(window.LANG==='en'?'pt':'en');
+const ua=navigator.userAgent;document.getElementById(/Android/i.test(ua)?'bAnd':/Windows/i.test(ua)?'bWin':'x')?.classList.add('rec');
+</script>
+</body>
+</html>

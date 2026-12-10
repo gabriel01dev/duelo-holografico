@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel Holobeasts</title>
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="jogar/fonts/fonts.css">
+<style>
+:root{--bg:#0b1030;--card:#18205a;--card2:#1e2768;--ln:#2b3680;--fg:#f2f5ff;--mut:#a9b4e0;--cy:#3ee8ff;--go:#ffc233;--rd:#ff5c8a;--gr:#2fd46a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;margin:0}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{font-size:28px}
+.top a{color:var(--mut);font-weight:800;text-decoration:none;font-size:14px}
+.top .sp{flex:1}
+button,input,select{font:inherit;color:inherit}
+.btn{border:0;border-radius:11px;padding:9px 14px;font-weight:900;cursor:pointer;background:var(--card2);border:1px solid var(--ln)}
+.btn:hover{border-color:var(--cy)}
+.btn.pri{background:linear-gradient(180deg,#ffd75a,#ffa61f);color:#3a2100;border:0}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:9px}
+.btn.del:hover{border-color:var(--rd);color:#ffb3c7}
+.login{max-width:380px;margin:12vh auto 0;padding:24px;border-radius:20px;background:var(--card);border:1px solid var(--ln);display:flex;flex-direction:column;gap:12px}
+.login input{padding:11px 12px;border-radius:11px;border:1px solid var(--ln);background:#0e1440}
+.err{color:#ffb3c7;font-weight:800;min-height:1.2em;margin:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.chip{border:1px solid var(--ln);background:transparent;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px;cursor:pointer;color:var(--mut)}
+.chip.on{background:var(--cy);border-color:var(--cy);color:#04202a}
+.stats{color:var(--mut);font-size:13px;font-weight:700}
+.list{display:flex;flex-direction:column;gap:10px}
+.it{padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--ln);border-left:5px solid var(--cy)}
+.it.bug{border-left-color:var(--rd)}.it.ideia{border-left-color:var(--go)}
+.it.lido{opacity:.55}
+.it .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut);font-weight:700}
+.tag{padding:2px 8px;border-radius:7px;font-weight:900;font-size:11.5px;background:rgba(62,232,255,.18);color:#bff7ff}
+.bug .tag{background:rgba(255,92,138,.2);color:#ffc2d2}.ideia .tag{background:rgba(255,194,51,.2);color:#ffe3a1}
+.new{padding:2px 7px;border-radius:7px;background:var(--gr);color:#032a12;font-weight:900;font-size:11px}
+.it p{margin:8px 0;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.it .ct{font-size:13px;color:#c9d4ff}
+.it .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.empty{padding:40px;text-align:center;color:var(--mut);border:1px dashed var(--ln);border-radius:16px}
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tab{border:1px solid var(--ln);background:var(--card);border-radius:12px;padding:9px 16px;font-weight:900;cursor:pointer;color:var(--mut)}
+.tab.on{background:var(--cy);border-color:var(--cy);color:#04202a}
+.tab .nb{margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--rd);color:#fff;font-size:12px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.k{padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--ln)}
+.k b{display:block;font-family:'Lilita One',Nunito,sans-serif;font-weight:400;font-size:32px;line-height:1.1}
+.k span{color:var(--mut);font-size:13px;font-weight:800}
+.k.live b{color:var(--gr)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr);margin-right:6px;vertical-align:1px}
+.dot.off{background:#56609a;box-shadow:none}
+.sec{margin:20px 0 10px;font-size:20px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:14px 12px 0;border-radius:16px;background:var(--card);border:1px solid var(--ln)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.chart .c i{display:block;width:100%;max-width:34px;border-radius:6px 6px 0 0;background:var(--cy);min-height:2px}
+.chart .c em{font-style:normal;font-size:12px;font-weight:900}
+.chart .c small{font-size:10.5px;color:var(--mut);white-space:nowrap;padding-bottom:6px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--ln);border-radius:16px;overflow:hidden;font-size:14px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--ln)}
+th{color:var(--mut);font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.03em}
+tr:last-child td{border-bottom:0}
+td.mu{color:var(--mut);font-size:13px}
+.tw{overflow-x:auto;border-radius:16px}
+.pill{padding:1px 7px;border-radius:7px;font-size:11px;font-weight:900;background:rgba(255,194,51,.2);color:#ffe3a1;margin-left:6px}
+.pill.ac{background:rgba(62,232,255,.18);color:#bff7ff}
+.nt{color:var(--mut);font-size:13px;margin-top:14px}
+@media(max-width:600px){.hide-m{display:none}.chart{gap:3px;padding:12px 8px 0}.chart .c:nth-child(even) small{visibility:hidden}.k b{font-size:28px}}
+.pill{white-space:nowrap}
+@media(max-width:600px){.tab{padding:8px 10px;font-size:14px}}
+.chart .c i{flex-shrink:0}
+.chart.gold .c i{background:linear-gradient(180deg,#ffd75a,#ffa61f)}
+.k.money b{color:var(--go)}
+.k small{display:block;color:var(--mut);font-size:12px;font-weight:700;margin-top:2px}
+.st{padding:1px 8px;border-radius:7px;font-size:11.5px;font-weight:900;white-space:nowrap}
+.st.aprovado{background:rgba(47,212,106,.2);color:#a8f5c4}.st.pendente{background:rgba(255,194,51,.2);color:#ffe3a1}.st.estornado{background:rgba(255,92,138,.2);color:#ffc2d2}
+.ty{padding:1px 7px;border-radius:7px;font-size:11px;font-weight:900;background:rgba(62,232,255,.14);color:#bff7ff;margin-right:6px;white-space:nowrap}
+.ty.m{background:linear-gradient(90deg,rgba(255,92,138,.3),rgba(140,90,255,.3));color:#ffe0f0}
+.cr{color:#8ff3ff;font-weight:900;white-space:nowrap}
+td.num,th.num{text-align:right}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;padding:9px 16px;border-radius:12px;font-weight:800;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><h1>Painel Holobeasts</h1><span class="sp"></span><a href="./">← Site</a></div>
+ <form class="login" id="login" hidden>
+  <h2>Entrar no painel</h2>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Senha do painel" required>
+  <button class="btn pri" type="submit">Entrar</button>
+  <p class="err" id="err"></p>
+ </form>
+ <div id="app" hidden>
+ <div class="tabs"><button class="tab on" data-t="jog">👥 Jogadores</button><button class="tab" data-t="loja">🛒 Loja</button><button class="tab" data-t="fb">💬 Feedback<span class="nb" id="fbn" hidden></span></button><span style="flex:1"></span><button class="btn sm" id="out">Sair</button></div>
+ <div id="vjog">
+  <div class="bar"><span class="stats" id="jst">Carregando…</span><span style="flex:1"></span><button class="btn sm" id="ntf">🔔 Avisar quando alguém entrar</button><button class="btn sm" id="jrf">Atualizar</button></div>
+  <div class="kp" id="kp"></div>
+  <h2 class="sec">Jogadores novos por dia</h2>
+  <div class="chart" id="ch"></div>
+  <h2 class="sec">Quem volta</h2>
+  <div class="kp" id="rkp"></div>
+  <div class="tw"><table><thead><tr><th>Entrou em</th><th class="num">Novos</th><th class="num">Voltou no dia seguinte</th><th class="num">Voltou depois de 7 dias</th></tr></thead><tbody id="rtb"></tbody></table></div>
+  <p class="nt">Conta quem abriu o jogo de novo. Jogos que dão certo costumam ter uns 30–40% voltando no dia seguinte e 10–15% depois de 7 dias. Os dias de antes de 07/12 são aproximados (só sabemos o dia em que entrou e o último dia em que foi visto).</p>
+  <h2 class="sec">Quem jogou por último</h2>
+  <div class="tw"><table><thead><tr><th>Jogador</th><th>Nível</th><th class="hide-m">Troféus</th><th class="hide-m">Clã</th><th>Último acesso</th><th class="hide-m">Entrou em</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="nt">A lista atualiza sozinha a cada 30 segundos enquanto esta página está aberta. "Jogando agora" = abriu o jogo ou fez alguma ação online nos últimos 10 minutos.</p>
+ </div>
+ <div id="vloja" hidden>
+  <div class="bar"><span class="stats" id="lst">Carregando…</span><span style="flex:1"></span><button class="btn sm" id="lrf">Atualizar</button></div>
+  <h2 class="sec" style="margin-top:0">💰 Vendas com dinheiro</h2>
+  <div class="kp" id="lkp"></div>
+  <h2 class="sec">Faturamento por dia</h2>
+  <div class="chart gold" id="lch"></div>
+  <h2 class="sec">Pacotes de cristais</h2>
+  <div class="tw"><table><thead><tr><th>Pacote</th><th class="num">Preço</th><th class="num">Vendas</th><th class="num">Total</th></tr></thead><tbody id="lpk"></tbody></table></div>
+  <h2 class="sec">Últimos pagamentos</h2>
+  <div class="tw"><table><thead><tr><th>Jogador</th><th>Pacote</th><th class="num">Valor</th><th>Situação</th><th class="hide-m">Quando</th></tr></thead><tbody id="lpg"></tbody></table></div>
+  <h2 class="sec">💎 Loja de cristais (dentro do jogo)</h2>
+  <div class="kp" id="lkc"></div>
+  <h2 class="sec">Mais vendidos</h2>
+  <div class="tw"><table><thead><tr><th>Item</th><th class="num">Vendas</th><th class="num">Cristais</th></tr></thead><tbody id="lit"></tbody></table></div>
+  <h2 class="sec">Últimas compras na loja</h2>
+  <div class="tw"><table><thead><tr><th>Jogador</th><th>Item</th><th class="num">Preço</th><th class="hide-m">Quando</th></tr></thead><tbody id="lul"></tbody></table></div>
+  <p class="nt">"Aprovado" = o Mercado Pago confirmou e os cristais já entraram na conta do jogador. "Pendente" = pagamento recebido mas ainda não creditado. Pedidos sem pagamento são quem abriu a tela de pagar e desistiu.</p>
+ </div>
+ <div id="vfb" hidden>
+  <div class="bar" id="flt">
+   <button class="chip on" data-f="todos">Todos</button>
+   <button class="chip" data-f="nao">Não lidos</button>
+   <button class="chip" data-f="bug">🐞 Problemas</button>
+   <button class="chip" data-f="ideia">💡 Ideias</button>
+   <button class="chip" data-f="outro">💬 Outros</button>
+   <span class="sp" style="flex:1"></span>
+   <button class="btn sm" id="cpAll" title="Copia os não lidos para colar no Claude">Copiar não lidos</button>
+   <button class="btn sm" id="rf">Atualizar</button>
+  </div>
+  <div class="stats" id="st"></div>
+  <div class="list" id="ls"></div>
+ </div>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const API='/api/feedback';
+const CAT={bug:'🐞 Problema',ideia:'💡 Ideia',outro:'💬 Outro'};
+const $=s=>document.querySelector(s);
+let KEY='',ITEMS=[],F='todos';
+try{KEY=sessionStorage.getItem('hb-painel')||''}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1800)}
+async function call(method,q=''){const r=await fetch(API+q,{method,headers:{'x-painel':KEY}});const j=await r.json().catch(()=>({ok:false,e:'rede'}));if(r.status===401){logout('Senha incorreta.');throw new Error('senha')}if(!j.ok)throw new Error(j.e||'erro');return j}
+function logout(msg){KEY='';clearInterval(JT);SEEN=null;try{sessionStorage.removeItem('hb-painel')}catch(e){}$('#app').hidden=true;$('#login').hidden=false;$('#err').textContent=msg||''}
+async function load(){$('#st').textContent='Carregando…';try{const j=await call('GET');ITEMS=j.items;render()}catch(e){if(e.message!=='senha')$('#st').textContent='Erro ao carregar: '+e.message}}
+/* ---- jogadores ---- */
+let JT=null,SEEN=null,NTF=false;
+const ago=(t,now)=>{if(!t)return '—';const s=Math.max(0,(now-t)/1000);if(s<90)return 'agora';const m=s/60;if(m<60)return Math.round(m)+' min atrás';const h=m/60;if(h<24)return Math.round(h)+' h atrás';const d=h/24;return d<2?'ontem':Math.round(d)+' dias atrás'};
+const dshort=ts=>new Date(ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'});
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function beep(){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.35);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
+async function loadJog(first){
+ try{
+  const r=await fetch('/api/v1/adm/stats',{headers:{'x-painel':KEY}});const j=await r.json().catch(()=>({ok:false,e:'rede'}));
+  if(r.status===401){logout('Senha incorreta.');return false}
+  if(!j.ok){$('#jst').textContent=j.e==='limite'?'Muitas tentativas. Espere 15 minutos.':'Erro: '+j.e;if(j.e==='limite')logout('Muitas tentativas. Espere 15 minutos.');return false}
+  $('#login').hidden=true;$('#app').hidden=false;renderJog(j);return true
+ }catch(e){$('#jst').textContent='Sem conexão. Tentando de novo…';return !first}
+}
+function bars(a){const mx=Math.max(1,...a.map(x=>x.n));return a.map(x=>`<div class="c" title="${esc(dshort(x.d))}: ${esc(x.t||x.l)}"><em>${esc(x.l)}</em><i style="height:${Math.round(x.n/mx*92)}px"></i><small>${esc(dshort(x.d))}</small></div>`).join('')}
+/* ---- loja ---- */
+const CRN={c1:'Barkling',c2:'Buzzle',c3:'Sporo',c4:'Bramblor',c5:'Ashskull',c6:'Duskhood',c7:'Gnawbone',c8:'Hexie',c9:'Flitwing',c10:'Stingeye',c11:'Dunehorn',c12:'Chilimp',c13:'Dewby',c14:'Snapclaw',c15:'Voltfin',c16:'Inkmaw'};
+const DUN={rafa:'Bran Garra-de-Urso',iara:'Mirela das Brumas',dante:'Sir Aldric',yumi:'Lyra Flecha-Verde',kael:'Fen Sombraviva'};
+const SKN={eclipse:'Eclipse',glacial:'Glacial',magma:'Magma',cristal:'Cristal',holo:'Holográfica',ouro:'Dourada',inferno:'Inferno Eterno',galaxia:'Galáxia Viva',tempestade:'Fúria da Tempestade',espectral:'Rei Espectral',sakura:'Flor de Sakura',abissal:'Abismo Bioluminescente',solar:'Sol Divino',glitch:'Glitch Neon'};
+const MYK=['inferno','galaxia','tempestade','espectral','sakura','abissal','solar','glitch'];
+const BXN={comum:'Baú comum',rara:'Baú raro',lendaria:'Baú lendário'};
+function itemName(k){const q=String(k).split(':');const my=MYK.includes(q[2])?' m':'';
+ if(q[0]==='hs')return `<span class="ty${my}">${my?'✦ Mítica · ':''}Duelista</span>Skin ${esc(SKN[q[2]]||q[2])} · ${esc(DUN[q[1]]||q[1])}`;
+ if(q[0]==='cs')return `<span class="ty${my}">${my?'✦ Mítica · ':''}Criatura</span>Skin ${esc(SKN[q[2]]||q[2])} · ${esc(CRN[q[1]]||q[1])}`;
+ if(q[0]==='ch')return `<span class="ty">Baú</span>${esc(BXN[q[1]]||q[1])}`;
+ if(q[0]==='pr')return '<span class="ty">Passe</span>Passe premium';
+ return esc(k)}
+const crf=v=>`<span class="cr">💎 ${Number(v).toLocaleString('pt-BR')}</span>`;
+const num=v=>Number(v).toLocaleString('pt-BR');
+async function loadLoja(){
+ $('#lst').textContent='Carregando…';
+ try{const r=await fetch('/api/v1/adm/loja',{headers:{'x-painel':KEY}});const j=await r.json().catch(()=>({ok:false,e:'rede'}));
+  if(r.status===401){logout('Senha incorreta.');return}
+  if(!j.ok){$('#lst').textContent='Erro: '+j.e;return}
+  renderLoja(j)}catch(e){$('#lst').textContent='Sem conexão.'}
+}
+function renderLoja(j){
+ const d=j.din,c=j.cris,now=j.agora;
+ const K=(v,t,cl,sm)=>`<div class="k${cl?' '+cl:''}"><b>${esc(v)}</b><span>${t}</span>${sm?`<small>${sm}</small>`:''}</div>`;
+ $('#lkp').innerHTML=K(brl(d.v),'faturamento total','money',`${num(d.n)} compra${d.n===1?'':'s'} aprovada${d.n===1?'':'s'}`)+K(brl(d.vh),'hoje','money',`${num(d.nh)} compra${d.nh===1?'':'s'}`)+K(brl(d.v7),'últimos 7 dias','money')+K(brl(d.v30),'últimos 30 dias','money')
+  +K(num(d.quem),'jogadores que compraram')+K(brl(d.n?d.v/d.n:0),'valor médio por compra')+K(num(d.pend),'pedidos sem pagamento','','nos últimos 7 dias')+K(num(d.est),'estornos',d.est?'':'',d.est?brl(d.vest)+' devolvidos':'');
+ $('#lch').innerHTML=bars(j.serie.map(x=>({d:x.dia,n:x.v,l:x.v?'R$'+Math.round(x.v):'',t:brl(x.v)+' · '+x.n+' compra(s)'})));
+ $('#lpk').innerHTML=j.pacotes.map(p=>`<tr><td>💎 ${esc(p.nome)}</td><td class="num mu">${brl(p.preco)}</td><td class="num">${num(p.n)}</td><td class="num"><b>${brl(p.v)}</b></td></tr>`).join('');
+ $('#lpg').innerHTML=j.pagos.length?j.pagos.map(p=>`<tr><td>${esc(p.nick||'Duelista')}</td><td>${esc(p.pack)}</td><td class="num"><b>${brl(p.v)}</b></td><td><span class="st ${esc(p.st)}">${esc(p.st)}</span></td><td class="hide-m mu">${esc(ago(p.ts,now))}</td></tr>`).join(''):'<tr><td colspan="5" class="mu">Nenhum pagamento ainda.</td></tr>';
+ $('#lkc').innerHTML=K(num(c.n),'itens comprados com cristais','',`${num(c.nh)} hoje`)+K(num(c.cr),'cristais gastos na loja')+K(num(c.quem),'jogadores que compraram')+K(num(c.guardados),'cristais guardados pelos jogadores','','ainda não gastos');
+ $('#lit').innerHTML=j.itens.length?j.itens.map(i=>`<tr><td>${itemName(i.k)}</td><td class="num">${num(i.n)}</td><td class="num">${crf(i.cr)}</td></tr>`).join(''):'<tr><td colspan="3" class="mu">Ninguém comprou nada na loja ainda.</td></tr>';
+ $('#lul').innerHTML=j.loja.length?j.loja.map(i=>`<tr><td>${esc(i.nick||'Duelista')}</td><td>${itemName(i.k)}</td><td class="num">${crf(i.cr)}</td><td class="hide-m mu">${esc(ago(i.ts,now))}</td></tr>`).join(''):'<tr><td colspan="4" class="mu">Nenhuma compra ainda.</td></tr>';
+ $('#lst').textContent='Atualizado às '+new Date(now).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+$('#lrf').onclick=()=>loadLoja();
+function renderRet(L){
+ const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+ const e1=L.filter(r=>r.ok1),e7=L.filter(r=>r.ok7),s=(A,k)=>A.reduce((a,r)=>a+r[k],0);
+ const K=(v,t,sm)=>`<div class="k"><b>${esc(v)}</b><span>${t}</span>${sm?`<small>${sm}</small>`:''}</div>`;
+ $('#rkp').innerHTML=K(pct(s(e1,'d1'),s(e1,'n')),'voltaram no dia seguinte',`${s(e1,'d1')} de ${s(e1,'n')} jogadores`)+K(pct(s(e7,'d7'),s(e7,'n')),'voltaram depois de 7 dias',e7.length?`${s(e7,'d7')} de ${s(e7,'n')} jogadores`:'ainda sem dados (precisa de 7 dias)');
+ $('#rtb').innerHTML=L.length?L.slice().reverse().map(r=>`<tr><td>${esc(dshort(r.dia))}</td><td class="num">${r.n}</td><td class="num">${r.ok1?`${r.d1} <span class="mu">(${pct(r.d1,r.n)})</span>`:'<span class="mu">amanhã</span>'}</td><td class="num">${r.ok7?`${r.d7} <span class="mu">(${pct(r.d7,r.n)})</span>`:'<span class="mu">ainda não</span>'}</td></tr>`).join(''):'<tr><td colspan="4" class="mu">Sem dados ainda.</td></tr>';
+}
+function renderJog(j){
+ const R=j.res,now=j.agora;
+ const K=(v,t,c)=>`<div class="k${c?' '+c:''}"><b>${esc(v)}</b><span>${t}</span></div>`;
+ $('#kp').innerHTML=K(R.on10,'<span class="dot"></span>jogando agora','live')+K(R.nhoje,'novos hoje')+K(R.a24,'jogaram nas últimas 24 h')+K(R.a7,'jogaram nos últimos 7 dias')+K(R.total,'jogadores no total')+K(R.n7,'novos nos últimos 7 dias')+K(`${R.fd}/${R.fdMax}`,'Fundadores')+K(R.contas,'com conta salva')+K(R.clas,'clãs')+K(R.conv||0,'amigos convidados que jogaram')+K(R.evn||0,'no evento desta semana')+K(brl(R.valor),`${R.compras} compra${R.compras===1?'':'s'} aprovada${R.compras===1?'':'s'}`);
+ $('#ch').innerHTML=bars(j.serie.map(x=>({d:x.dia,n:x.n,l:x.n||''})));
+ $('#tb').innerHTML=j.recentes.length?j.recentes.map(p=>{const on=now-p.seen<600000;return `<tr><td><span class="dot${on?'':' off'}"></span>${esc(p.nick||'Duelista')}${p.fd?`<span class="pill">Fundador #${esc(p.fd)}</span>`:''}${p.acc?'<span class="pill ac">conta</span>':''}</td><td>${p.lv}</td><td class="hide-m">${p.tr}</td><td class="hide-m mu">${esc(p.clan||'—')}</td><td class="mu">${esc(ago(p.seen,now))}</td><td class="hide-m mu">${esc(fmt(p.created))}</td></tr>`}).join(''):'<tr><td colspan="6" class="mu">Ninguém jogou ainda.</td></tr>';
+ renderRet(j.ret||[]);
+ $('#jst').textContent='Atualizado às '+new Date(now).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ // avisa jogadores novos desde a última atualização
+ const ids=j.novos.map(p=>p.created+'|'+p.nick);
+ if(SEEN){const nv=j.novos.filter(p=>!SEEN.has(p.created+'|'+p.nick));
+  if(nv.length){const t=nv.length===1?`Novo jogador: ${nv[0].nick||'Duelista'}`:`${nv.length} jogadores novos`;toast('🎉 '+t);beep();
+   if(NTF&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Holobeasts',{body:t,icon:'img/icone.png'})}catch(e){}}}}
+ SEEN=new Set(ids);
+ document.title=(R.on10?`(${R.on10}) `:'')+'Painel Holobeasts';
+}
+function tab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));$('#vjog').hidden=t!=='jog';$('#vfb').hidden=t!=='fb';$('#vloja').hidden=t!=='loja';if(t==='fb')load();if(t==='loja')loadLoja()}
+async function start(){if(!(await loadJog(true)))return;clearInterval(JT);JT=setInterval(()=>{if(KEY)loadJog()},30000);
+ try{const j=await call('GET');ITEMS=j.items;const nl=ITEMS.filter(i=>!i.lido).length;$('#fbn').hidden=!nl;$('#fbn').textContent=nl;render()}catch(e){}}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)tab(b.dataset.t)});
+$('#jrf').onclick=()=>loadJog();
+$('#ntf').onclick=async()=>{if(!('Notification' in window)){toast('Este navegador não mostra notificações');return}
+ const p=Notification.permission==='granted'?'granted':await Notification.requestPermission();NTF=p==='granted';
+ $('#ntf').textContent=NTF?'🔔 Avisos ligados':'🔔 Avisar quando alguém entrar';toast(NTF?'Você vai ser avisado enquanto esta página estiver aberta':'Notificações bloqueadas no navegador')};
+const fmt=ts=>new Date(ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+function txt(i){return `[${CAT[i.cat]||i.cat}] ${fmt(i.ts)} · ${i.n||'sem apelido'} · v${i.v||'?'} ${i.pl||''}${i.sc?' '+i.sc:''}\n${i.t}${i.ct?`\n(contato: ${i.ct})`:''}`}
+function render(){
+ const L=ITEMS.filter(i=>F==='todos'||(F==='nao'?!i.lido:i.cat===F));
+ const nl=ITEMS.filter(i=>!i.lido).length;
+ $('#st').textContent=`${ITEMS.length} feedback(s) · ${nl} não lido(s)`;
+ $('#ls').innerHTML=L.length?L.map(i=>`<div class="it ${esc(i.cat)}${i.lido?' lido':''}" data-id="${esc(i.id)}">
+  <div class="hd"><span class="tag">${CAT[i.cat]||esc(i.cat)}</span>${i.lido?'':'<span class="new">NOVO</span>'}<span>${esc(fmt(i.ts))}</span><span>· ${esc(i.n||'sem apelido')}</span><span>· v${esc(i.v||'?')} ${esc(i.pl||'')} ${esc(i.sc||'')}</span></div>
+  <p>${esc(i.t)}</p>${i.ct?`<div class="ct">Contato: ${esc(i.ct)}</div>`:''}
+  <div class="ac"><button class="btn sm" data-a="lido">${i.lido?'Marcar como não lido':'Marcar como lido'}</button><button class="btn sm" data-a="cp">Copiar</button><button class="btn sm del" data-a="del">Apagar</button></div></div>`).join(''):'<div class="empty">Nenhum feedback aqui ainda.</div>';
+}
+$('#login').addEventListener('submit',e=>{e.preventDefault();KEY=$('#pw').value.trim();try{sessionStorage.setItem('hb-painel',KEY)}catch(x){}$('#err').textContent='';start()});
+$('#flt').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;F=c.dataset.f;document.querySelectorAll('#flt .chip').forEach(x=>x.classList.toggle('on',x===c));render()});
+$('#rf').onclick=load;$('#out').onclick=()=>logout('');
+$('#cpAll').onclick=async()=>{const L=ITEMS.filter(i=>!i.lido);if(!L.length)return toast('Nada novo para copiar');await navigator.clipboard.writeText('Feedback dos jogadores do Holobeasts:\n\n'+L.map(txt).join('\n\n---\n\n'));toast(L.length+' copiado(s)')};
+$('#ls').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const el=b.closest('.it'),id=el.dataset.id,i=ITEMS.find(x=>x.id===id);if(!i)return;
+ try{if(b.dataset.a==='cp'){await navigator.clipboard.writeText(txt(i));toast('Copiado')}
+ else if(b.dataset.a==='lido'){await call('PATCH','?id='+encodeURIComponent(id)+'&lido='+(i.lido?0:1));i.lido=!i.lido;render()}
+ else if(b.dataset.a==='del'){if(!confirm('Apagar este feedback?'))return;await call('DELETE','?id='+encodeURIComponent(id));ITEMS=ITEMS.filter(x=>x.id!==id);render();toast('Apagado')}}catch(x){if(x.message!=='senha')toast('Erro: '+x.message)}});
+if(KEY)start();else $('#login').hidden=false;
+</script>
+</body>
+</html>

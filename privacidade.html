@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de privacidade · Holobeasts</title>
+<style>
+:root{--bg:#f4f6fb;--fg:#1a2033;--mut:#5a6380;--card:#fff;--ln:#dfe3ee;--ac:#2f6fe0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1426;--fg:#e8edf8;--mut:#9aa6c4;--card:#16203a;--ln:#26324f;--ac:#7cb0ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 16px 64px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:24px 22px}
+h1{font-size:28px;margin:0 0 4px} h4{font-size:18px;margin:26px 0 6px}
+.upd{color:var(--mut);margin-top:0} code{background:color-mix(in srgb,var(--ac) 12%,transparent);padding:1px 5px;border-radius:5px;font-size:.92em;word-break:break-all}
+a{color:var(--ac)} ul{padding-left:22px} nav{margin-bottom:16px}
+</style></head><body><main>
+<nav><a href="./">← Jogar Holobeasts</a></nav>
+<div class="card"><h1>Política de privacidade</h1>
+
+ <p class="upd">Última atualização: 6 de dezembro de 2026, v30</p>
+ <p>Este texto explica, de forma simples, quais dados o Holobeasts usa. O jogo não tem anúncios, não usa rastreadores e não pede seu nome real, e-mail ou telefone. Existem compras opcionais de cristais (a moeda do jogo), feitas pelo Mercado Pago.</p>
+ <h4>1. O que fica no seu aparelho</h4>
+ <p>Seu progresso é guardado só no armazenamento local deste aparelho (navegador ou app):</p>
+ <ul><li>perfil: apelido, cor do avatar, código de amigo, experiência e estatísticas;</li><li>coleção de cartas, decks salvos, passe de batalha, progresso da Torre, fundo e skins escolhidos;</li><li>lista de amigos (códigos de amigo);</li><li>configurações de áudio, gráficos e tutorial.</li></ul>
+ <p>Na conta de convidado, esses dados ficam só no aparelho: se você apagar os dados do navegador ou desinstalar o app, esse progresso é perdido. Se você entrar com o Google ou criar um usuário e senha, uma cópia desse progresso fica salva no servidor (veja abaixo) e volta quando você entra em outro aparelho.</p>
+ <h4>2. Jogar online</h4>
+ <p>As partidas online usam a biblioteca PeerJS. Um servidor de sinalização (o público do PeerJS, <code>0.peerjs.com</code>, ou um servidor próprio do projeto) apresenta os aparelhos um ao outro, e depois eles se conectam diretamente (WebRTC). Servidores STUN/TURN (por exemplo do Google e da Cloudflare) ajudam na conexão e, quando a conexão direta não é possível, podem repassar os dados da partida. O jogo baixa do GitHub a lista desses servidores (<code>net.json</code>).</p>
+ <p>Quando você está online, o jogo envia aos outros jogadores e ao saguão: apelido, cor do avatar, código de amigo, nível, duelista escolhido, poder do deck, seu status (livre, na fila ou em partida), convites e até 40 códigos de amigo. Durante uma partida são enviados o seu deck e as suas jogadas.</p>
+ <p>Como em qualquer conexão direta pela internet, o <b>endereço IP</b> do seu aparelho pode ser visto pelo outro jogador e pelos servidores de conexão. O jogo não guarda IPs. Se não quiser compartilhar esses dados, jogue só contra o computador e na Torre.</p>
+ <h4>3. Atualizações e arquivos</h4>
+ <p>As versões para Windows e Android consultam o GitHub (<code>raw.githubusercontent.com</code>) para baixar atualizações. A versão para navegador fica hospedada no Cloudflare Pages (<code>holobeasts.pages.dev</code>) e no GitHub Pages (<code>gabriel01dev.github.io</code>) e carrega fontes do Google Fonts e bibliotecas do jsDelivr. Esses serviços recebem o seu IP como em qualquer acesso à internet e seguem as próprias políticas de privacidade.</p>
+ <h4>Feedback</h4>
+ <p>Se você usar <b>Enviar feedback</b>, o jogo envia o texto que você escreveu, o tipo (problema, ideia ou outro), seu apelido, a versão do jogo, o tipo de aparelho (Windows, Android ou navegador), o tamanho da tela e, se você preencher, o contato para resposta. Isso fica guardado no Cloudflare (serviço que hospeda o site) e só o criador do jogo lê. O endereço IP não é guardado (só é usado por 1 minuto para evitar envios em massa). Os feedbacks são apagados depois de analisados, ou em até 12 meses. Para pedir a remoção de um feedback, envie outro feedback pedindo isso.</p>
+ <h4>Conta do jogo, Fundadores e clãs</h4>
+ <p>Para o selo de Fundador, os clãs e a entrega de compras, o jogo cria uma conta simples no servidor do Holobeasts (Cloudflare, em <code>holobeasts.pages.dev</code>), sem e-mail nem senha. Ficam guardados: código de amigo, uma versão protegida (hash) da chave secreta criada pelo aparelho, apelido, cor do avatar, nível, troféus, número de Fundador, clã, data de entrada e hora do último acesso aos recursos online (usadas só para estatísticas do jogo e para mostrar quem está online no clã). Para evitar abuso do Pacote Fundador, guardamos também um código derivado do seu IP (hash), nunca o IP em si.</p>
+ <p>As mensagens do chat do clã ficam guardadas no servidor (as 200 mais recentes de cada clã) e são vistas pelos membros do clã. O autor e o líder podem apagá-las. Links são removidos e palavras ofensivas são escondidas. Mensagens denunciadas são enviadas ao criador do jogo pelo feedback. Clãs sem membros são apagados com as mensagens.</p>
+ <h4>Compras</h4>
+ <p>As compras de cristais são processadas pelo Mercado Pago (Pix ou cartão), que segue a própria política de privacidade. O jogo não recebe os dados do cartão nem do pagador: guarda só o número do pagamento, o pacote comprado, o valor, o código de amigo e a data, para entregar os cristais e resolver problemas, pelo tempo exigido por lei.</p>
+ <p>A sua carteira fica na conta do servidor: saldo de cristais, skins compradas, Passe Premium e resgates do passe, contadores diários de cristais grátis e um histórico das entradas e saídas de cristais (motivo, quantidade e data), usado para resolver problemas e evitar fraudes. Se um pagamento for reembolsado ou contestado, os cristais dele são retirados.</p>
+ <h4>Login com Google ou usuário e senha</h4>
+ <p>O login é opcional. Com o <b>Google</b>, o jogo recebe do Google um token assinado e guarda só o número de identificação da sua conta Google: não guardamos e-mail, nome nem foto. Com <b>usuário e senha</b>, guardamos o nome de usuário e uma versão protegida da senha (calculada no seu aparelho e protegida de novo no servidor); a senha em si nunca é enviada. Para cada aparelho conectado, guardamos uma chave protegida (hash). Com login, uma cópia do progresso do jogo (coleção, decks, perfil, passe, Torre, amigos e cosméticos escolhidos) fica salva no servidor para você jogar em outros aparelhos.</p>
+ <h4>4. Crianças</h4>
+ <p>O jogo não pede dados pessoais. Recomendamos que crianças e adolescentes joguem online e usem o chat do clã com a orientação de um responsável, e não usem o nome real como apelido. Compras devem ser feitas por um responsável. Os baús vendidos na loja mostram tudo o que vem dentro antes da compra.</p>
+ <h4>5. Seus direitos (LGPD)</h4>
+ <p>Os dados do aparelho ficam sob o seu controle: você pode ver, mudar o apelido a qualquer momento e apagar tudo pelo botão em Configurações › Privacidade. Para apagar a sua conta do servidor (login, progresso salvo, carteira com cristais e itens comprados e lugar no clã), use <b>Configurações › Perfil › Opções avançadas › Apagar minha conta do servidor</b>. Os registros de pagamento são mantidos pelo tempo exigido por lei. Dúvidas sobre privacidade podem ser enviadas pela página do projeto no GitHub (<code>github.com/gabriel01dev/duelo-holografico</code>). Relatos de problemas enviados por lá são públicos: não inclua dados pessoais.</p>
+ <p>Esta política também está publicada em <code>gabriel01dev.github.io/duelo-holografico/privacidade.html</code>.</p>
+ <h4>6. Mudanças</h4>
+ <p>Se esta política mudar, a data acima será atualizada e a novidade aparecerá no jogo.</p>
+ 
+<h4>Contato</h4><p>Projeto no GitHub: <a href="https://github.com/gabriel01dev/duelo-holografico">github.com/gabriel01dev/duelo-holografico</a> (aba Issues).</p>
+</div></main></body></html>

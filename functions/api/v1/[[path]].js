@@ -45,7 +45,18 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS ids_code ON ids(code)`,
   `CREATE TABLE IF NOT EXISTS saves(code TEXT PRIMARY KEY, d TEXT, ts INTEGER)`,
   `CREATE TABLE IF NOT EXISTS lses(tok TEXT PRIMARY KEY, code TEXT, st TEXT, nc TEXT, nk TEXT, ts INTEGER)`,
+  // v35: dias em que cada jogador abriu o jogo (para medir quem volta), convites e evento semanal
+  `CREATE TABLE IF NOT EXISTS act(code TEXT NOT NULL, d INTEGER NOT NULL, PRIMARY KEY(code, d))`,
+  `CREATE TABLE IF NOT EXISTS refs(code TEXT PRIMARY KEY, by TEXT NOT NULL, ts INTEGER, ok INTEGER DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS refs_by ON refs(by, ok)`,
+  `CREATE TABLE IF NOT EXISTS evt(code TEXT NOT NULL, wk INTEGER NOT NULL, pts INTEGER DEFAULT 0, got TEXT DEFAULT '', up INTEGER, PRIMARY KEY(code, wk))`,
+  `CREATE INDEX IF NOT EXISTS evt_top ON evt(wk, pts DESC)`,
+  // histórico aproximado para quem já existia: o dia em que entrou e o último dia em que foi visto
+  `INSERT OR IGNORE INTO act(code,d) SELECT code, CAST((created-10800000)/86400000 AS INTEGER) FROM players WHERE created>0`,
+  `INSERT OR IGNORE INTO act(code,d) SELECT code, CAST((seen-10800000)/86400000 AS INTEGER) FROM players WHERE seen>0`,
 ];
+const dayIdx = (t = Date.now()) => Math.floor((t - 10800000) / 86400000); // dia no horário de Brasília
+const markAct = (db, code) => db.prepare('INSERT OR IGNORE INTO act(code,d) VALUES(?,?)').bind(code, dayIdx()).run();
 let READY = false;
 async function ensure(db) {
   if (READY) return;
@@ -114,6 +125,7 @@ async function auth(req, db) {
   const t = now();
   if (t - (Number(p.seen) || 0) > 60000) {
     await db.prepare('UPDATE players SET seen=? WHERE code=?').bind(t, code).run();
+    await markAct(db, code);
     p.seen = t;
   }
   return p;
@@ -179,7 +191,116 @@ async function reg(req, env, db) {
     }
   }
   const left = Math.max(0, FOUNDERS - ((await db.prepare('SELECT COUNT(*) c FROM players WHERE fd>0').first()).c | 0));
-  return J({ ok: true, fd: fd || null, clan: p.clan || null, left });
+  await markAct(db, code);
+  // convite: o prêmio sai quando o amigo convidado joga a primeira partida
+  const rf = jogou ? await refPay(db, code) : 0;
+  return J({ ok: true, fd: fd || null, clan: p.clan || null, left, rf });
+}
+
+// ---------- convidar amigos ----------
+// O amigo usa o código de quem convidou nos primeiros dias; quando ele joga a primeira partida,
+// ele ganha REF_NEW cristais e quem convidou ganha REF_BY (até REF_MAX amigos).
+const REF_NEW = 100, REF_BY = 150, REF_MAX = 10, REF_DAYS = 3;
+async function refPay(db, code) {
+  const r = await db.prepare('SELECT by FROM refs WHERE code=? AND ok=0').bind(code).first();
+  if (!r) return 0;
+  const u = await db.prepare('UPDATE refs SET ok=1 WHERE code=? AND ok=0').bind(code).run();
+  if (!(u.meta && u.meta.changes)) return 0;
+  const n = (await db.prepare('SELECT COUNT(*) c FROM refs WHERE by=? AND ok=1').bind(r.by).first()).c | 0;
+  const t = now();
+  const L = [
+    db.prepare('INSERT INTO wal(code,up) VALUES(?,?) ON CONFLICT(code) DO NOTHING').bind(code, t),
+    db.prepare('UPDATE wal SET cr=cr+?, v=v+1, up=? WHERE code=?').bind(REF_NEW, t, code),
+    db.prepare('INSERT INTO txl(code,d,why,ts) VALUES(?,?,?,?)').bind(code, REF_NEW, 'convite aceito', t),
+  ];
+  if (n <= REF_MAX)
+    L.push(
+      db.prepare('INSERT INTO wal(code,up) VALUES(?,?) ON CONFLICT(code) DO NOTHING').bind(r.by, t),
+      db.prepare('UPDATE wal SET cr=cr+?, v=v+1, up=? WHERE code=?').bind(REF_BY, t, r.by),
+      db.prepare('INSERT INTO txl(code,d,why,ts) VALUES(?,?,?,?)').bind(r.by, REF_BY, 'amigo convidado ' + code, t),
+    );
+  await db.batch(L);
+  return REF_NEW;
+}
+async function refRoute(req, db, p) {
+  if (!(await limit(db, 'rf:' + p.code, 30, 60000))) return J({ ok: false, e: 'limite' }, 429);
+  const b = await body(req);
+  let e = null, got = 0;
+  if (b.c != null) {
+    const c = String(b.c || '').toUpperCase().trim();
+    const ja = await db.prepare('SELECT 1 FROM refs WHERE code=?').bind(p.code).first();
+    const dono = /^DH-[A-Z0-9]{6}$/.test(c) ? await db.prepare("SELECT code,created FROM players WHERE code=? AND kh<>'apagado'").bind(c).first() : null;
+    if (ja) e = 'ja';
+    else if (!dono) e = 'codigo';
+    else if (c === p.code) e = 'proprio';
+    else if (now() - (Number(p.created) || 0) > REF_DAYS * 86400000) e = 'antigo';
+    else if ((Number(dono.created) || 0) > (Number(p.created) || 0)) e = 'codigo';
+    else if (!(await limit(db, 'rfip:' + (await sha('ip:' + ipOf(req))), 3, 30 * 86400000))) e = 'limite';
+    else {
+      await db.prepare('INSERT INTO refs(code,by,ts,ok) VALUES(?,?,?,0) ON CONFLICT(code) DO NOTHING').bind(p.code, c, now()).run();
+      if ((Number(b.pm) || 0) >= 1 || (p.lv | 0) >= 2) got = await refPay(db, p.code);
+    }
+  }
+  const [mine, list] = await db.batch([
+    db.prepare('SELECT r.ok, q.nick FROM refs r LEFT JOIN players q ON q.code=r.by WHERE r.code=?').bind(p.code),
+    db.prepare('SELECT r.ok, r.ts, q.nick, q.lv FROM refs r LEFT JOIN players q ON q.code=r.code WHERE r.by=? ORDER BY r.ts DESC LIMIT 30').bind(p.code),
+  ]);
+  const m = (mine.results || [])[0];
+  const L = (list.results || []).map((r) => ({ nick: r.nick || 'Duelista', ok: !!r.ok, ts: Number(r.ts) || 0 }));
+  return J({
+    ok: !e, e, got,
+    por: m ? { nick: m.nick || 'Duelista', ok: !!m.ok } : null,
+    pode: !m && now() - (Number(p.created) || 0) <= REF_DAYS * 86400000,
+    amigos: L, pagos: L.filter((x) => x.ok).length, max: REF_MAX, novo: REF_NEW, por1: REF_BY,
+    w: walOut(await walGet(db, p.code)),
+  });
+}
+
+// ---------- evento semanal ----------
+// Os pontos vêm do jogo; o servidor limita quanto pode subir por chamada e por semana,
+// guarda o ranking e paga os cristais de cada faixa uma vez por semana.
+const EVT_TIERS = [{ p: 15, cr: 50 }, { p: 40, cr: 0 }, { p: 80, cr: 150 }];
+const EVT_MAX = 1500;
+const weekIdx = (t = now()) => Math.floor((dayIdx(t) + 3) / 7);
+async function evtRoute(req, db, p) {
+  if (!(await limit(db, 'ev:' + p.code, 40, 60000))) return J({ ok: false, e: 'limite' }, 429);
+  const b = await body(req);
+  const wk = weekIdx(), t = now();
+  await db.prepare('INSERT INTO evt(code,wk,pts,got,up) VALUES(?,?,0,\'\',?) ON CONFLICT(code,wk) DO NOTHING').bind(p.code, wk, t).run();
+  let r = await db.prepare('SELECT pts,got,up FROM evt WHERE code=? AND wk=?').bind(p.code, wk).first();
+  const want = Math.max(0, Math.min(EVT_MAX, Number(b.pts) | 0));
+  if (Number(b.wk) === wk && want > r.pts) {
+    // no máximo 60 pontos por minuto desde a última atualização (mais que isso não dá para fazer jogando)
+    const cap = r.pts + Math.max(60, Math.floor(((t - (Number(r.up) || t)) / 60000) * 60));
+    const np = Math.min(want, cap, EVT_MAX);
+    await db.prepare('UPDATE evt SET pts=?, up=? WHERE code=? AND wk=?').bind(np, t, p.code, wk).run();
+    r = { ...r, pts: np };
+  }
+  let got = String(r.got || '').split(',').filter(Boolean).map(Number);
+  let cr = 0;
+  const tier = Number(b.claim) | 0;
+  if (tier >= 1 && tier <= EVT_TIERS.length && !got.includes(tier) && r.pts >= EVT_TIERS[tier - 1].p) {
+    const u = await db.prepare('UPDATE evt SET got=? WHERE code=? AND wk=? AND got=?').bind([...got, tier].join(','), p.code, wk, r.got || '').run();
+    if (u.meta && u.meta.changes) {
+      got = [...got, tier];
+      cr = EVT_TIERS[tier - 1].cr;
+      if (cr)
+        await db.batch([
+          db.prepare('INSERT INTO wal(code,up) VALUES(?,?) ON CONFLICT(code) DO NOTHING').bind(p.code, t),
+          db.prepare('UPDATE wal SET cr=cr+?, v=v+1, up=? WHERE code=?').bind(cr, t, p.code),
+          db.prepare('INSERT INTO txl(code,d,why,ts) VALUES(?,?,?,?)').bind(p.code, cr, 'evento faixa ' + tier, t),
+        ]);
+    }
+  }
+  const [top, pos] = await db.batch([
+    db.prepare("SELECT e.pts, q.nick, q.col, q.code=? me FROM evt e JOIN players q ON q.code=e.code WHERE e.wk=? AND e.pts>0 AND q.kh<>'apagado' ORDER BY e.pts DESC, e.up ASC LIMIT 20").bind(p.code, wk),
+    db.prepare('SELECT COUNT(*)+1 r FROM evt WHERE wk=? AND pts>?').bind(wk, r.pts),
+  ]);
+  return J({
+    ok: true, wk, pts: r.pts, got, cr, rank: r.pts > 0 ? ((pos.results || [])[0] || {}).r | 0 : null,
+    top: (top.results || []).map((x) => ({ nick: x.nick || 'Duelista', col: x.col | 0, pts: x.pts | 0, me: !!x.me })),
+    w: cr ? walOut(await walGet(db, p.code)) : undefined,
+  });
 }
 
 // ---------- clãs ----------
@@ -921,14 +1042,25 @@ async function admRoute(path, req, env, db) {
     db.prepare(`SELECT COUNT(*) total,
       SUM(seen>?) on10, SUM(seen>?) a24, SUM(seen>?) a7,
       SUM(created>=?) nhoje, SUM(created>?) n7, SUM(fd>0) fd,
-      (SELECT COUNT(DISTINCT code) FROM ids) contas, (SELECT COUNT(*) FROM clans) clas
-      FROM players WHERE ${V}`).bind(t - 600000, t - D, t - 7 * D, hoje, t - 7 * D),
+      (SELECT COUNT(DISTINCT code) FROM ids) contas, (SELECT COUNT(*) FROM clans) clas,
+      (SELECT COUNT(*) FROM refs WHERE ok=1) conv, (SELECT COUNT(*) FROM evt WHERE wk=? AND pts>0) evn
+      FROM players WHERE ${V}`).bind(t - 600000, t - D, t - 7 * D, hoje, t - 7 * D, weekIdx(t)),
     db.prepare(`SELECT p.nick, p.lv, p.tr, p.fd, p.created, p.seen, c.name clan, (SELECT COUNT(*) FROM ids i WHERE i.code=p.code) acc
       FROM players p LEFT JOIN clans c ON c.id=p.clan WHERE ${V} ORDER BY p.seen DESC LIMIT 60`),
     db.prepare(`SELECT nick, lv, fd, created, seen FROM players WHERE ${V} ORDER BY created DESC LIMIT 30`),
     db.prepare(`SELECT CAST((created-?)/? AS INTEGER) d, COUNT(*) n FROM players WHERE ${V} AND created>=? GROUP BY d`).bind(OFF, D, hoje - 13 * D),
     db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(amount),0) v FROM pays WHERE cred=1 AND rv=0`),
   ]);
+  // quem volta: para cada dia de entrada, quantos abriram o jogo no dia seguinte (D1) e 7+ dias depois (D7)
+  const hojeI = dayIdx(t);
+  const rt = await db
+    .prepare(`SELECT CAST((p.created-?)/? AS INTEGER) c, COUNT(*) n,
+      SUM(EXISTS(SELECT 1 FROM act a WHERE a.code=p.code AND a.d=CAST((p.created-?)/? AS INTEGER)+1)) d1,
+      SUM(EXISTS(SELECT 1 FROM act a WHERE a.code=p.code AND a.d>=CAST((p.created-?)/? AS INTEGER)+7)) d7
+      FROM players p WHERE ${V} AND created>=? GROUP BY c ORDER BY c`)
+    .bind(OFF, D, OFF, D, OFF, D, hoje - 27 * D)
+    .all();
+  const ret = (rt.results || []).map((r) => ({ dia: r.c * D + OFF, n: r.n | 0, d1: r.d1 | 0, d7: r.d7 | 0, ok1: r.c + 1 < hojeI || r.c + 1 === hojeI, ok7: r.c + 7 <= hojeI }));
   const x = (tot.results || [])[0] || {};
   const base = Math.floor((hoje - OFF) / D);
   const dm = Object.fromEntries((dias.results || []).map((r) => [r.d, r.n]));
@@ -938,8 +1070,9 @@ async function admRoute(path, req, env, db) {
   const n = (v) => Number(v) || 0;
   return J({
     ok: true, agora: t,
-    res: { total: n(x.total), on10: n(x.on10), a24: n(x.a24), a7: n(x.a7), nhoje: n(x.nhoje), n7: n(x.n7), fd: n(x.fd), fdMax: FOUNDERS, contas: n(x.contas), clas: n(x.clas), compras: n(pr.n), valor: n(pr.v) },
+    res: { total: n(x.total), on10: n(x.on10), a24: n(x.a24), a7: n(x.a7), nhoje: n(x.nhoje), n7: n(x.n7), fd: n(x.fd), fdMax: FOUNDERS, contas: n(x.contas), clas: n(x.clas), conv: n(x.conv), evn: n(x.evn), compras: n(pr.n), valor: n(pr.v) },
     serie,
+    ret,
     recentes: (rec.results || []).map((r) => ({ nick: r.nick, lv: n(r.lv), tr: n(r.tr), fd: r.fd > 0 ? r.fd : null, clan: r.clan || null, acc: n(r.acc) > 0, created: n(r.created), seen: n(r.seen) })),
     novos: (nov.results || []).map((r) => ({ nick: r.nick, lv: n(r.lv), fd: r.fd > 0 ? r.fd : null, created: n(r.created), seen: n(r.seen) })),
   });
@@ -967,6 +1100,12 @@ export async function onRequest(ctx) {
       const p = await auth(req, db);
       if (!p) return J({ ok: false, e: 'conta' }, 401);
       return await walRoute(path, req, db, p);
+    }
+    if (path === 'ref' || path === 'evt') {
+      if (req.method !== 'POST') return J({ ok: false, e: 'metodo' }, 405);
+      const p = await auth(req, db);
+      if (!p) return J({ ok: false, e: 'conta' }, 401);
+      return path === 'ref' ? await refRoute(req, db, p) : await evtRoute(req, db, p);
     }
     if (path === 'clans' || path.startsWith('clan')) {
       const p = await auth(req, db);

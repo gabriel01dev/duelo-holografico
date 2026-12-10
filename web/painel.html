@@ -102,6 +102,10 @@ td.num,th.num{text-align:right}
   <div class="kp" id="kp"></div>
   <h2 class="sec">Jogadores novos por dia</h2>
   <div class="chart" id="ch"></div>
+  <h2 class="sec">Quem volta</h2>
+  <div class="kp" id="rkp"></div>
+  <div class="tw"><table><thead><tr><th>Entrou em</th><th class="num">Novos</th><th class="num">Voltou no dia seguinte</th><th class="num">Voltou depois de 7 dias</th></tr></thead><tbody id="rtb"></tbody></table></div>
+  <p class="nt">Conta quem abriu o jogo de novo. Jogos que dão certo costumam ter uns 30–40% voltando no dia seguinte e 10–15% depois de 7 dias. Os dias de antes de 07/12 são aproximados (só sabemos o dia em que entrou e o último dia em que foi visto).</p>
   <h2 class="sec">Quem jogou por último</h2>
   <div class="tw"><table><thead><tr><th>Jogador</th><th>Nível</th><th class="hide-m">Troféus</th><th class="hide-m">Clã</th><th>Último acesso</th><th class="hide-m">Entrou em</th></tr></thead><tbody id="tb"></tbody></table></div>
   <p class="nt">A lista atualiza sozinha a cada 30 segundos enquanto esta página está aberta. "Jogando agora" = abriu o jogo ou fez alguma ação online nos últimos 10 minutos.</p>
@@ -202,12 +206,20 @@ function renderLoja(j){
  $('#lst').textContent='Atualizado às '+new Date(now).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 }
 $('#lrf').onclick=()=>loadLoja();
+function renderRet(L){
+ const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+ const e1=L.filter(r=>r.ok1),e7=L.filter(r=>r.ok7),s=(A,k)=>A.reduce((a,r)=>a+r[k],0);
+ const K=(v,t,sm)=>`<div class="k"><b>${esc(v)}</b><span>${t}</span>${sm?`<small>${sm}</small>`:''}</div>`;
+ $('#rkp').innerHTML=K(pct(s(e1,'d1'),s(e1,'n')),'voltaram no dia seguinte',`${s(e1,'d1')} de ${s(e1,'n')} jogadores`)+K(pct(s(e7,'d7'),s(e7,'n')),'voltaram depois de 7 dias',e7.length?`${s(e7,'d7')} de ${s(e7,'n')} jogadores`:'ainda sem dados (precisa de 7 dias)');
+ $('#rtb').innerHTML=L.length?L.slice().reverse().map(r=>`<tr><td>${esc(dshort(r.dia))}</td><td class="num">${r.n}</td><td class="num">${r.ok1?`${r.d1} <span class="mu">(${pct(r.d1,r.n)})</span>`:'<span class="mu">amanhã</span>'}</td><td class="num">${r.ok7?`${r.d7} <span class="mu">(${pct(r.d7,r.n)})</span>`:'<span class="mu">ainda não</span>'}</td></tr>`).join(''):'<tr><td colspan="4" class="mu">Sem dados ainda.</td></tr>';
+}
 function renderJog(j){
  const R=j.res,now=j.agora;
  const K=(v,t,c)=>`<div class="k${c?' '+c:''}"><b>${esc(v)}</b><span>${t}</span></div>`;
- $('#kp').innerHTML=K(R.on10,'<span class="dot"></span>jogando agora','live')+K(R.nhoje,'novos hoje')+K(R.a24,'jogaram nas últimas 24 h')+K(R.a7,'jogaram nos últimos 7 dias')+K(R.total,'jogadores no total')+K(R.n7,'novos nos últimos 7 dias')+K(`${R.fd}/${R.fdMax}`,'Fundadores')+K(R.contas,'com conta salva')+K(R.clas,'clãs')+K(brl(R.valor),`${R.compras} compra${R.compras===1?'':'s'} aprovada${R.compras===1?'':'s'}`);
+ $('#kp').innerHTML=K(R.on10,'<span class="dot"></span>jogando agora','live')+K(R.nhoje,'novos hoje')+K(R.a24,'jogaram nas últimas 24 h')+K(R.a7,'jogaram nos últimos 7 dias')+K(R.total,'jogadores no total')+K(R.n7,'novos nos últimos 7 dias')+K(`${R.fd}/${R.fdMax}`,'Fundadores')+K(R.contas,'com conta salva')+K(R.clas,'clãs')+K(R.conv||0,'amigos convidados que jogaram')+K(R.evn||0,'no evento desta semana')+K(brl(R.valor),`${R.compras} compra${R.compras===1?'':'s'} aprovada${R.compras===1?'':'s'}`);
  $('#ch').innerHTML=bars(j.serie.map(x=>({d:x.dia,n:x.n,l:x.n||''})));
  $('#tb').innerHTML=j.recentes.length?j.recentes.map(p=>{const on=now-p.seen<600000;return `<tr><td><span class="dot${on?'':' off'}"></span>${esc(p.nick||'Duelista')}${p.fd?`<span class="pill">Fundador #${esc(p.fd)}</span>`:''}${p.acc?'<span class="pill ac">conta</span>':''}</td><td>${p.lv}</td><td class="hide-m">${p.tr}</td><td class="hide-m mu">${esc(p.clan||'—')}</td><td class="mu">${esc(ago(p.seen,now))}</td><td class="hide-m mu">${esc(fmt(p.created))}</td></tr>`}).join(''):'<tr><td colspan="6" class="mu">Ninguém jogou ainda.</td></tr>';
+ renderRet(j.ret||[]);
  $('#jst').textContent='Atualizado às '+new Date(now).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
  // avisa jogadores novos desde a última atualização
  const ids=j.novos.map(p=>p.created+'|'+p.nick);

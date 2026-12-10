@@ -3508,9 +3508,25 @@
       }
     }
     if (!plan) { await wait(250); return startTurn('p'); }
+    // às vezes o rival sobe no Dragão Titã: a cabeça joga a esfera perto do portal mais próximo da saída (+Poder)
+    let ride = false;
+    if (P3.titan && !PORT.forceNoRide) {
+      let land = -1, bd = 1e9;
+      for (const i of fieldSlots()) { const d = Math.hypot(SLOTS[i].x - TIT.L.x, SLOTS[i].z - TIT.L.z); if (d < bd) { bd = d; land = i; } }
+      if (land >= 0) {
+        let rp = null;
+        for (const u of avail) { const s = evalTarget(land, u) + 35; if (!rp || s > rp.s) rp = { s, slot: land, u }; }
+        const want = PORT.forceRide || (rp.s >= plan.s - 12 && Math.random() < (PORT.custom ? 0.3 : 0.38));
+        if (rp && want && rp.s > 0) {
+          const so = solve(rp.u.cid, SHOTS[0], START.a, TIT.aim);
+          const e = simulate(so.k, START.a, so.th, so.p * so.k.vmax, obstacles());
+          if (e.rode) { ride = true; plan = rp; }
+        }
+      }
+    }
     // mira
-    const S = SLOTS[plan.slot];
-    const shot = (() => {
+    const S = ride ? TIT.aim : SLOTS[plan.slot];
+    const shot = ride ? SHOTS[0] : (() => {
       // se houver criatura no caminho, tenta curva
       const k = kin(plan.u.cid, SHOTS[0]);
       const sol = solve(plan.u.cid, SHOTS[0], START.a, S);
@@ -3523,19 +3539,22 @@
       }
       return SHOTS[1];
     })();
-    hudMsg(L('O rival mira com ', 'The rival aims with ') + CARD()[plan.u.cid].n + ' (' + L(...shot.n) + ')…');
+    hudMsg(ride ? L('O rival mira no Dragão Titã com ', 'The rival aims at the Titan Dragon with ') + CARD()[plan.u.cid].n + '!'
+      : L('O rival mira com ', 'The rival aims with ') + CARD()[plan.u.cid].n + ' (' + L(...shot.n) + ')…');
+    if (ride) banner(L('RIVAL VAI NO TITÃ!', 'RIVAL GOES FOR THE TITAN!'), 'turn', '#ff5fe0');
     const ax0 = PORT.aim.x, az0 = PORT.aim.z;
     if (PORT.heroes.a) P3.aiHold = plan.u;
-    await tw(560, p => { PORT.aim.x = ax0 + (S.x - ax0) * p; PORT.aim.z = az0 + (S.z - az0) * p; }, eio);
-    PORT.lock = plan.slot;
-    await wait(220);
+    PORT.ride = ride;
+    await tw(ride ? 700 : 560, p => { PORT.aim.x = ax0 + (S.x - ax0) * p; PORT.aim.z = az0 + (S.z - az0) * p; }, eio);
+    if (!ride) PORT.lock = plan.slot;
+    await wait(ride ? 320 : 220);
     const sol = solve(plan.u.cid, shot, START.a, S);
-    const noise = (Math.random() + Math.random() + Math.random() - 1.5) * 0.06;
+    const noise = (Math.random() + Math.random() + Math.random() - 1.5) * (ride ? 0.025 : 0.06);
     const p = clamp(sol.p + noise, 0.05, 1);
-    PORT.lock = -1;
+    PORT.lock = -1; PORT.ride = false;
     PORT.phase = 'roll'; PORT.aimSide = null;
     hudBot();
-    const thr = doThrow('a', plan.u, sol.th + (Math.random() - 0.5) * 0.03, p, shot);
+    const thr = doThrow('a', plan.u, sol.th + (Math.random() - 0.5) * (ride ? 0.012 : 0.03), p, shot);
     // tempo de abertura da IA
     const r = Math.random();
     const aiAt = r < 0.45 ? 1.0 : r < 0.8 ? 1.0 + (Math.random() < 0.5 ? -1 : 1) * 0.33 : 0.3;

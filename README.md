@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **43**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **44**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,12 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 44
+
+- O rival agora mira no Dragão Titã de propósito (cerca de 1 em cada 3 jogadas, quando a queda perto do portal compensa), com o aviso "RIVAL VAI NO TITÃ!"
+- A câmera mostra o rival mirando no arco; nas costas do dragão ele tenta pegar as esferas +10
+- Vale também para os treinadores e chefes da História
 
 ## Novidades da versão 43
 

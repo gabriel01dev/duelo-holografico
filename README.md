@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **37**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **38**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,11 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 38
+- Campo de Portais novo: arena 3D com câmera atrás do duelista, Cartas Portal no campo e esferas que rolam até elas
+- Mira com trava no portal, 4 tipos de arremesso (Normal, Forte, Curva ← e Curva →), medidor de força e anel para abrir no tempo certo
+- Batalha de Poder: o portal se abre, cada lado usa uma habilidade e quem tiver mais Poder captura o portal; capture 3 para vencer
 
 ## Novidades da versão 37
 - Correção: arena 3D do modo Portais não aparecia

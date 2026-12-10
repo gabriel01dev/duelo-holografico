@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **39**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **40**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,13 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 40
+
+- Golpe especial no Campo de Portais: a criatura que vence a batalha solta um golpe com efeitos, câmera de cinema, retrato na tela, tremor e clarão
+- Cada uma das 16 criaturas tem o seu golpe (raízes, enxame, chuva de esporos, muralha de espinhos, salto vulcânico, lâminas das sombras, mordida, maldição, onda sônica, raio do olho, tempestade de areia, sopro de fogo com meteoro, maremoto, pinça com gêiser, trovões e abismo)
+- Arremesso melhor: segure o botão (ou Espaço) para carregar a força e solte para jogar; um alvo no chão mostra onde a esfera vai parar
+- Física da esfera: quica ao cair, deixa rastro na cor do elemento, solta faíscas na parede, é puxada de leve para o centro do portal quando está devagar, e dá para dar efeito com ←/→ ou arrastando enquanto ela rola
 
 ## Novidades da versão 39
 

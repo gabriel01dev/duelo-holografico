@@ -145,6 +145,7 @@
   const DUEL = { p: { x: -0.9, z: 12.6 }, a: { x: 0.9, z: -12.6 } };
   const START = { p: { x: -0.6, z: 10.5 }, a: { x: 0.6, z: -10.5 } };
   const BASE_DEC = 3.1, DMAX = 24, CURV = 1.9;
+  const MAG_V = 1.7, MAG_W = 5, STEER = 1.6, SPIN = 0.9; // atração do portal e efeito na esfera
   const CARD_H = 1.4, CARD_W = 1.8;          // tamanho máximo da criatura em cima da carta
 
   /* ============ estado ============ */
@@ -161,6 +162,7 @@
     look: null, camMode: 'aim', camAt: null, t: 0, cards: [], mons: new Set(), hum: {},
     ball: null, roll: null, ring: null, ringT: null, reticle: null, path: null, parts: null,
     vortex: null, clouds: [], tws: [], keys: {}, battleC: null, ctr: null,
+    fx: [], fxTex: null, big: null, sup: null, shk: null, hs: 0, ghost: null, dragSteer: 0,
   };
 
   /* ============ tweens próprios (rodam no laço da arena) ============ */
@@ -196,6 +198,23 @@
       const vx = b.vx * c - b.vz * s, vz = b.vx * s + b.vz * c;
       b.vx = vx; b.vz = vz;
     }
+    if (b.steer) {
+      const w = b.steer * dt, c = Math.cos(w), s = Math.sin(w);
+      const vx = b.vx * c - b.vz * s, vz = b.vx * s + b.vz * c;
+      b.vx = vx; b.vz = vz;
+    }
+    // atração do portal: esfera lenta em cima de uma carta é puxada para o centro dela
+    if (sp < MAG_V) {
+      const si = slotAt(b.x, b.z, 0);
+      if (si >= 0) {
+        const S = SLOTS[si], tx = S.x - b.x, tz = S.z - b.z;
+        if (tx * tx + tz * tz > 0.01) {
+          const cur = Math.atan2(b.vx, b.vz), want = Math.atan2(tx, tz);
+          const na = cur + clamp(wrapA(want - cur), -1, 1) * MAG_W * (1 - sp / MAG_V) * dt;
+          b.vx = Math.sin(na) * sp; b.vz = Math.cos(na) * sp;
+        }
+      }
+    }
     const ns = Math.max(0, sp - b.k.dec * dt);
     b.vx *= ns / sp; b.vz *= ns / sp;
     b.x += b.vx * dt; b.z += b.vz * dt;
@@ -229,16 +248,14 @@
     const k = kin(cid, shot);
     const ta = Math.atan2(target.x - start.x, target.z - start.z);
     const dist = Math.hypot(target.x - start.x, target.z - start.z);
-    let th = ta, v = Math.sqrt(2 * k.dec * dist);
-    if (k.curve) {
-      th = ta - k.curve * 0.35;
-      for (let i = 0; i < 12; i++) {
-        const e = simulate(k, start, th, v, null);
-        const ea = Math.atan2(e.x - start.x, e.z - start.z);
-        th += wrapA(ta - ea) * 0.9;
-        const de = Math.hypot(e.x - start.x, e.z - start.z);
-        v *= Math.pow(dist / Math.max(0.2, de), 0.6);
-      }
+    let th = ta - (k.curve ? k.curve * 0.35 : 0), v = Math.sqrt(2 * k.dec * dist);
+    // ajuste iterativo (curva, atração dos portais e paredes)
+    for (let i = 0, n = k.curve ? 12 : 4; i < n; i++) {
+      const e = simulate(k, start, th, v, null);
+      const ea = Math.atan2(e.x - start.x, e.z - start.z);
+      th += wrapA(ta - ea) * 0.9;
+      const de = Math.hypot(e.x - start.x, e.z - start.z);
+      v *= Math.pow(dist / Math.max(0.2, de), 0.6);
     }
     return { th, p: clamp(v / k.vmax, 0.05, 1), k };
   }
@@ -458,6 +475,8 @@
   function buildArenaDOM(root) {
     root.innerHTML = `<div class="px-arena" id="pxArena">
       <div class="px-stage" id="pfStage"></div>
+      <div class="px-lbox" id="pxLbox"></div>
+      <div class="px-flash" id="pxFlash"></div>
       <div class="px-hud">
         <div class="px-top">
           <div class="px-pl p" id="pxPlP"></div>
@@ -468,6 +487,7 @@
         <div class="px-msg" id="pxMsg"></div>
         <div class="px-tgt" id="pxTgt" hidden></div>
         <div class="px-battle" id="pxBattle" hidden></div>
+        <div class="px-cut" id="pxCut"></div>
         <div class="px-banner" id="pxBanner"></div>
         <div class="px-pop" id="pxPop"></div>
         <div class="px-bot" id="pxBot">
@@ -545,9 +565,14 @@
   }
   function hudGauge() {
     const el = $('#pxGauge'); if (!el) return;
-    const show = PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'power');
+    const rollP = PORT.turn === 'p' && PORT.phase === 'roll' && P3.roll && P3.roll.side === 'p';
+    const show = PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'power') || !!rollP;
     el.classList.toggle('vis', show);
     if (!show) return;
+    if (rollP) {
+      el.innerHTML = `<div class="px-spin"><span>${L('Efeito', 'Spin')}</span><div><i id="pxSpinI" style="width:${Math.round(P3.roll.spin / SPIN * 100)}%"></i></div><small>← →</small></div>`;
+      return;
+    }
     const A = m => Math.PI - m * Math.PI;
     const sol = PORT.sol, S = SHOTS[PORT.shot];
     let zone = '';
@@ -566,9 +591,9 @@
   function hudKeys() {
     const k = $('#pxKeys'); if (!k) return;
     const t = {
-      aim: L('Arraste ou ←↑→↓ mirar · Toque num portal para travar · 1-3 esfera · Q/E arremesso · G carta · Espaço arremessar', 'Drag or ←↑→↓ aim · Tap a portal to lock · 1-3 sphere · Q/E shot · G card · Space throw'),
-      power: L('Espaço / toque: soltar na faixa verde · Esc: voltar', 'Space / tap: release in the green zone · Esc: back'),
-      roll: L('Espaço / toque quando o anel encostar na esfera', 'Space / tap when the ring meets the sphere'),
+      aim: L('Arraste ou ←↑→↓ mirar · Toque num portal para travar · 1-3 esfera · Q/E arremesso · G carta · Segure Espaço ou o botão para carregar', 'Drag or ←↑→↓ aim · Tap a portal to lock · 1-3 sphere · Q/E shot · G card · Hold Space or the button to charge'),
+      power: L('Solte na faixa verde · o alvo no chão mostra onde a esfera vai parar · Esc: voltar', 'Let go in the green zone · the floor marker shows where the sphere will stop · Esc: back'),
+      roll: L('←/→ ou arraste: efeito na esfera · Espaço / toque quando o anel encostar', '←/→ or drag: spin the sphere · Space / tap when the ring meets the sphere'),
       gate: L('Toque numa casa livre e depois numa carta da mão · Esc: cancelar', 'Tap a free spot, then a card in your hand · Esc: cancel'),
     }[PORT.phase];
     k.textContent = PORT.turn === 'p' && t ? t : '';
@@ -894,6 +919,17 @@
     sc.add(ring); P3.ring = { g: ring, rr, rt };
     // partículas
     P3.parts = mkParts(sc);
+    P3.big = mkParts(sc, 0.75, 240);
+    P3.fxTex = fxTextures();
+    // alvo-fantasma: onde a esfera vai parar com a força atual
+    {
+      const gh = new T.Group();
+      const g1 = new T.Mesh(new T.RingGeometry(0.3, 0.42, 32), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false }));
+      const g2 = new T.Mesh(new T.CircleGeometry(0.13, 20), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false }));
+      g1.rotation.x = g2.rotation.x = -Math.PI / 2;
+      gh.add(g1, g2); gh.visible = false; gh.renderOrder = 4; sc.add(gh);
+      P3.ghost = { g: gh, m1: g1.material, m2: g2.material, t: 1, x: 0, z: 0 };
+    }
 
     // câmera
     P3.cam = new T.PerspectiveCamera(50, 1, 0.1, 400);
@@ -930,6 +966,13 @@
       for (const s of ['p', 'a']) for (const u of PORT.units[s]) { const md = monFor(u); md.root.position.set(0, 0, 0); sc.add(md.root); warm.push(md.root); }
       for (const s of ['p', 'a']) { const b = mkSphere(PORT.units[s][0].cid, s); sc.add(b); warm.push(b); }
       const gl = mkGlow('#ffffff'); sc.add(gl); warm.push(gl);
+      {
+        const a = new T.Mesh(new T.PlaneGeometry(1, 1), addMat('#ffffff', 0.5)), b = new T.Mesh(new T.PlaneGeometry(1, 1), addMat('#ffffff', 0.5, P3.fxTex.streak));
+        const c = new T.Mesh(new T.ConeGeometry(0.2, 1, 6), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x222222, flatShading: true, transparent: true }));
+        const d = new T.Sprite(new T.SpriteMaterial({ map: P3.fxTex.slash, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending }));
+        const e = new T.Mesh(new T.SphereGeometry(0.2, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+        for (const o of [a, b, c, d, e]) { o.position.set(0, -5, 0); sc.add(o); warm.push(o); }
+      }
       P3.r.compile(sc, P3.cam);
       P3.r.render(sc, P3.cam);
       for (const o of warm) sc.remove(o);
@@ -945,31 +988,43 @@
     return true;
   }
 
-  function mkParts(sc) {
-    const T = window.THREE, N = 500;
+  function mkParts(sc, size, N) {
+    const T = window.THREE; N = N || 500;
     const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), geo = new T.BufferGeometry();
     for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
     geo.setAttribute('color', new T.BufferAttribute(col, 3));
     const dot = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
-    const pts = new T.Points(geo, new T.PointsMaterial({ size: 0.28, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    const pts = new T.Points(geo, new T.PointsMaterial({ size: size || 0.28, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     pts.frustumCulled = false; sc.add(pts);
     const P = Array.from({ length: N }, () => ({ l: 0 })); let nx = 0; const tc = new T.Color();
     return {
-      emit(at, color, n, sp, up) {
-        tc.set(color);
+      // o: { dir, spread, g (gravidade), life, drag, floor }
+      emit(at, color, n, sp, up, o) {
+        tc.set(color); o = o || {};
+        const g = o.g == null ? 4 : o.g, dr = o.drag == null ? 0.98 : o.drag, lf = o.life || 1, fl = o.floor !== false;
         for (let j = 0; j < n; j++) {
           const p = P[nx]; nx = (nx + 1) % N;
-          const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2, s = (0.5 + Math.random()) * (sp || 3);
-          Object.assign(p, { x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * Math.cos(b) * s, vy: Math.abs(Math.sin(b)) * s * (up || 1), vz: Math.sin(a) * Math.cos(b) * s, l: 1, d: 0.7 + Math.random() * 0.8, r: tc.r, g: tc.g, b: tc.b });
+          const s = (0.5 + Math.random()) * (sp == null ? 3 : sp);
+          let vx, vy, vz;
+          if (o.dir) {
+            const q = o.spread == null ? 0.3 : o.spread;
+            vx = o.dir.x + (Math.random() - 0.5) * 2 * q; vy = o.dir.y + (Math.random() - 0.5) * 2 * q; vz = o.dir.z + (Math.random() - 0.5) * 2 * q;
+            const l = Math.hypot(vx, vy, vz) || 1; vx *= s / l; vy *= s / l; vz *= s / l;
+          } else {
+            const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2;
+            vx = Math.cos(a) * Math.cos(b) * s; vy = Math.abs(Math.sin(b)) * s * (up == null ? 1 : up); vz = Math.sin(a) * Math.cos(b) * s;
+          }
+          Object.assign(p, { x: at.x, y: at.y, z: at.z, vx, vy, vz, l: 1, d: (0.7 + Math.random() * 0.8) / lf, r: tc.r, g: tc.g, b: tc.b, gr: g, dr, fl });
         }
       },
       update(dt) {
         for (let i = 0; i < N; i++) {
           const p = P[i];
           if (p.l <= 0) { pos[i * 3 + 1] = -999; continue; }
-          p.l -= dt * p.d; p.vy -= 4 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.98; p.vz *= 0.98;
-          if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.4; }
+          const dk = Math.pow(p.dr, dt * 60);
+          p.l -= dt * p.d; p.vy -= p.gr * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= dk; p.vz *= dk; if (p.dr < 0.98) p.vy *= dk;
+          if (p.fl && p.y < 0.05) { p.y = 0.05; p.vy *= -0.4; }
           const l = Math.max(0, p.l);
           pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
           col[i * 3] = p.r * l; col[i * 3 + 1] = p.g * l; col[i * 3 + 2] = p.b * l;
@@ -982,6 +1037,9 @@
   function p3dispose(keepDom) {
     P3.on = false;
     for (const t of P3.tws.splice(0)) { try { t.fn(1); } catch (e) {} t.res(); }
+    for (const f of P3.fx.splice(0)) { try { if (f.done) f.done(); } catch (e) {} f.res(); }
+    P3.sup = null; P3.shk = null; P3.hs = 0; P3.dragSteer = 0; P3.hold = null; P3.kHold = null;
+    try { lbox(false); } catch (e) {}
     if (P3.roll && P3.roll.res) { const r = P3.roll.res; P3.roll = null; r(null); }
     P3.meterRes = null; P3.backTex = null;
     if (P3.choiceRes) { const r = P3.choiceRes; P3.choiceRes = null; r(null); }
@@ -992,7 +1050,7 @@
       try { P3.r.dispose(); P3.r.forceContextLoss(); } catch (e) {}
       if (P3.r.domElement && P3.r.domElement.parentNode) P3.r.domElement.parentNode.removeChild(P3.r.domElement);
     }
-    Object.assign(P3, { r: null, sc: null, cam: null, host: null, view: null, cards: [], ball: null, roll: null, reticle: null, path: null, ring: null, parts: null, vortex: null, clouds: [], hum: {} });
+    Object.assign(P3, { r: null, sc: null, cam: null, host: null, view: null, cards: [], ball: null, roll: null, reticle: null, path: null, ring: null, parts: null, big: null, ghost: null, fxTex: null, vortex: null, clouds: [], hum: {} });
     P3.mons = new Set();
     for (const s of ['p', 'a']) for (const u of PORT.units[s] || []) { u.md = null; u.label = null; u.keep = null; }
     if (!keepDom) {
@@ -1029,6 +1087,27 @@
       PORT.meter = ph < 1 ? ph : 2 - ph;
       hudGauge();
     }
+    // alvo-fantasma da força atual
+    if (P3.ghost) {
+      const G = P3.ghost, on = PORT.phase === 'power' && PORT.turn === 'p' && !!P3.meterRes && !!PORT.sol;
+      G.g.visible = on;
+      if (on) {
+        G.t += dt;
+        if (G.t > 0.04) {
+          G.t = 0;
+          const u = PORT.units.p[PORT.sel], S = SHOTS[P3.meterShot], sol = PORT.sol;
+          if (u) {
+            const a = assistPow(u, S, sol, clamp(PORT.meter, 0.04, 1));
+            const e = simulate(sol.k, START.p, sol.th, a.pf * sol.k.vmax, obstacles());
+            G.x = e.x; G.z = e.z;
+            const ok = a.err <= a.zw ? 0x7dffa8 : slotAt(e.x, e.z) >= 0 ? 0xffd166 : 0xff6a6a;
+            G.m1.color.setHex(ok); G.m2.color.setHex(ok);
+          }
+        }
+        G.g.position.set(G.x, 0.06, G.z);
+        G.g.scale.setScalar(1 + Math.sin(P3.t * 12) * 0.1);
+      }
+    }
     // esfera rolando
     if (P3.roll) rollFrame(dt);
     // retícula
@@ -1058,9 +1137,14 @@
     // cartas pulsando
     for (const c of P3.cards) if (c.edge) c.edge.material.opacity = 0.55 + Math.sin(P3.t * 3 + c.slot) * 0.25;
     // criaturas e duelistas
-    for (const md of P3.mons) if (md.ctl && md.ctl.update) try { md.ctl.update(dt); } catch (e) {}
+    // pausa de impacto: tudo congela por um instante no golpe
+    let mdt = dt;
+    if (P3.hs > 0) { P3.hs -= dt; mdt = dt * 0.05; }
+    for (const md of P3.mons) if (md.ctl && md.ctl.update) try { md.ctl.update(mdt); } catch (e) {}
     for (const s of ['p', 'a']) { const h = P3.hum[s]; if (h && h.ctl && h.ctl.update) try { h.ctl.update(dt); } catch (e) {} }
-    if (P3.parts) P3.parts.update(dt);
+    if (P3.fx.length) fxTick(mdt);
+    if (P3.parts) P3.parts.update(mdt);
+    if (P3.big) P3.big.update(mdt);
     if (P3.vortex) P3.vortex.rotateZ(dt * 0.12);
     for (const c of P3.clouds) { c.userData.a += dt * 0.004; c.position.x = Math.cos(c.userData.a) * c.userData.r; c.position.z = Math.sin(c.userData.a) * c.userData.r; }
     camFrame(dt);
@@ -1091,6 +1175,19 @@
       const big = P3.battleBig || 1, R = 5.6 * big;
       P.set(c.x + Math.sin(a) * R, 1.9 + 0.8 * big, c.z + Math.cos(a) * R);
       Lk.set(c.x, 0.75 + 0.3 * big, c.z);
+    } else if (m === 'super' && P3.sup) {
+      const S = P3.sup, d = S.dir, pp = S.perp, b = S.big * (P3.cam && P3.cam.aspect < 0.8 ? 1.45 : 1);
+      if (S.ph === 'att') {
+        P.set(S.A.x + d.x * 1.7 * b + pp.x * 2.8 * b, 0.8 + 0.5 * b, S.A.z + d.z * 1.7 * b + pp.z * 2.8 * b);
+        Lk.set(S.A.x, S.hw * 0.55, S.A.z);
+      } else if (S.ph === 'tgt') {
+        P.set(S.B.x - d.x * 1.5 * b + pp.x * 2.5 * b, 0.9 + 0.5 * b, S.B.z - d.z * 1.5 * b + pp.z * 2.5 * b);
+        Lk.set(S.B.x, 0.7 * b, S.B.z);
+      } else {
+        const sky = S.ph === 'sky', mx = (S.A.x + S.B.x) / 2, mz = (S.A.z + S.B.z) / 2;
+        P.set(mx + pp.x * 6 * b - d.x * (sky ? 1.5 : 0), sky ? 1.0 : 1.9 + 0.5 * b, mz + pp.z * 6 * b - d.z * (sky ? 1.5 : 0));
+        Lk.set(mx + d.x * (sky ? 0.8 : 0), sky ? 2.6 : 0.85, mz + d.z * (sky ? 0.8 : 0));
+      }
     } else if (m === 'land' && P3.landC) {
       const c = P3.landC, s = P3.landS === 'p' ? 1 : -1;
       P.set(c.x + 2.6 * s, 2.3, c.z + 4.3 * s);
@@ -1105,9 +1202,16 @@
   function camFrame(dt) {
     if (!P3.cam) return;
     const g = camGoal();
-    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 6 : 4));
+    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 6 : P3.camMode === 'super' ? 5 : 4));
     P3.camAt.p.lerp(g.P, k); P3.camAt.l.lerp(g.Lk, k);
     P3.cam.position.copy(P3.camAt.p);
+    // tremor de câmera
+    if (P3.shk) {
+      const s = P3.shk; s.t += dt;
+      const f = 1 - s.t / s.d;
+      if (f <= 0) P3.shk = null;
+      else { const a = s.a * f * f; P3.cam.position.x += (Math.random() - 0.5) * 2 * a; P3.cam.position.y += (Math.random() - 0.5) * 1.2 * a; P3.cam.position.z += (Math.random() - 0.5) * 2 * a; }
+    }
     P3.cam.lookAt(P3.camAt.l);
   }
   function camSnap() { const g = camGoal(); P3.camAt.p.copy(g.P); P3.camAt.l.copy(g.Lk); }
@@ -1185,6 +1289,8 @@
       if (down.moved > 8 && PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'gate')) {
         const k = 22 / Math.max(320, Math.min(cv.clientWidth, cv.clientHeight * 1.6));
         moveAim(dx * k, dy * k * 1.4);
+      } else if (down.moved > 8 && PORT.phase === 'roll' && P3.roll && P3.roll.side === 'p') {
+        P3.dragSteer = clamp((P3.dragSteer || 0) + dx * 0.045, -1, 1);
       }
     });
     const up = e => {
@@ -1216,8 +1322,9 @@
     P3.keys[e.code] = true;
     if (PORT.turn !== 'p') return;
     const k = e.code;
+    if (e.repeat && (k === 'Space' || k === 'Enter')) { e.preventDefault(); return; }
     if (PORT.phase === 'aim') {
-      if (k === 'Space' || k === 'Enter') { e.preventDefault(); startPower(); }
+      if (k === 'Space' || k === 'Enter') { e.preventDefault(); startPower(); if (PORT.phase === 'power') P3.kHold = performance.now(); }
       else if (k === 'KeyQ') cycleShot(-1);
       else if (k === 'KeyE') cycleShot(1);
       else if (k === 'KeyG') enterGate();
@@ -1234,7 +1341,26 @@
       if (k.startsWith('Arrow')) e.preventDefault();
     }
   });
-  window.addEventListener('keyup', e => { P3.keys[e.code] = false; });
+  window.addEventListener('keyup', e => {
+    P3.keys[e.code] = false;
+    // segurar para carregar: soltar a tecla arremessa
+    if ((e.code === 'Space' || e.code === 'Enter') && P3.kHold != null) {
+      const held = performance.now() - P3.kHold; P3.kHold = null;
+      if (held > 260 && P3.on && PORT.phase === 'power' && PORT.turn === 'p') release();
+    }
+  });
+  // segurar o botão de arremesso: apertar começa a força, soltar arremessa (toque-toque também funciona)
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('#pxAct');
+    if (!b || b.disabled || !P3.on || PORT.turn !== 'p' || PORT.phase !== 'aim') return;
+    startPower();
+    if (PORT.phase === 'power') { P3.hold = performance.now(); P3.eat = performance.now(); }
+  }, true);
+  document.addEventListener('pointerup', () => {
+    if (P3.hold == null) return;
+    const held = performance.now() - P3.hold; P3.hold = null;
+    if (held > 260 && P3.on && PORT.phase === 'power') { P3.eat = performance.now(); release(); }
+  }, true);
   window.addEventListener('blur', () => { P3.keys = {}; });
 
   function selBall(i) {
@@ -1393,14 +1519,18 @@
     const p = clamp(PORT.meter, 0.04, 1);
     const u = PORT.units.p[PORT.sel], S = SHOTS[PORT.shot];
     const sol = PORT.sol || solve(u.cid, S, START.p, aimPoint());
-    const zw = S.zw * (0.8 + 0.08 * bStats(u.cid).ctl);
-    const err = Math.abs(p - sol.p);
-    // dentro da faixa verde o arremesso sai com a força ideal (ajuda de mira)
-    const pf = err <= zw ? sol.p + (p - sol.p) * 0.25 : p;
+    const { pf, err, zw } = assistPow(u, S, sol, p);
+    if (P3.ghost) P3.ghost.g.visible = false;
     if (err <= zw * 0.4) banner(L('FORÇA PERFEITA', 'PERFECT POWER'), 'ok', '#7dffa8');
     else if (err <= zw) banner(L('BOA FORÇA', 'GOOD POWER'), 'ok', '#5ef0ff');
     PORT.phase = 'roll'; hudBot(); hudKeys(); hudTarget();
     await doThrow('p', u, sol.th, pf, S).catch(e => { if (P3.on) console.warn('portal', e); });
+  }
+  // dentro da faixa verde o arremesso sai com a força ideal (ajuda de mira)
+  function assistPow(u, S, sol, p) {
+    const zw = S.zw * (0.8 + 0.08 * bStats(u.cid).ctl);
+    const err = Math.abs(p - sol.p);
+    return { pf: err <= zw ? sol.p + (p - sol.p) * 0.25 : p, err, zw };
   }
   function openPress() {
     const R = P3.roll;
@@ -1480,13 +1610,15 @@
     const hx = D.x + Math.sin(th) * 0.5, hz = D.z + Math.cos(th) * 0.5;
     P3.camMode = 'follow'; P3.fdir = { x: Math.sin(th), z: Math.cos(th) };
     await tw(380, q => {
-      ball.position.set(hx + (st.x - hx) * q, 1.5 * (1 - q) + Math.sin(q * Math.PI) * 0.9 + BR * q, hz + (st.z - hz) * q);
+      ball.position.set(hx + (st.x - hx) * q, 1.5 * (1 - q) + Math.sin(q * Math.PI) * 0.9 + (BR + 0.45) * q, hz + (st.z - hz) * q);
       ball.userData.spin.rotation.x -= 0.3;
     });
     sfx('move');
     const b = mkBallState(k, st, th, p * k.vmax);
     const res = await new Promise(r => {
-      P3.roll = { b, k, side, u, res: r, pressed: false, q: 0, ringOn: false, ringS: 2.4, impact: !!S.impact, hits: 0 };
+      P3.roll = { b, k, side, u, res: r, pressed: false, q: 0, ringOn: false, ringS: 2.4, impact: !!S.impact, hits: 0, y: BR + 0.45, vy: -3.2, bn: 0, spin: side === 'p' ? SPIN : 0, tr: 0 };
+      P3.dragSteer = 0;
+      if (side === 'p') hudGauge();
     });
     if (!res || !P3.on) return;
     await afterRoll(res);
@@ -1495,12 +1627,44 @@
     const R = P3.roll, T = window.THREE, ball = P3.ball;
     if (!R || !ball) return;
     const obs = obstacles();
+    // efeito: o jogador desvia a esfera segurando ←/→ ou arrastando (reserva limitada)
+    R.b.steer = 0;
+    if (R.side === 'p' && R.spin > 0 && !R.b.stop) {
+      const k = P3.keys;
+      const inp = clamp((k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0) + (P3.dragSteer || 0), -1, 1);
+      if (Math.abs(inp) > 0.08) {
+        R.b.steer = inp * STEER;
+        R.spin = Math.max(0, R.spin - dt * Math.abs(inp));
+        if (Math.random() < 0.7) P3.parts.emit(ball.position, inp > 0 ? '#ffd166' : '#5ef0ff', 1, 1.3, 0.5, { g: -1, life: 1.6 });
+        const si = $('#pxSpinI'); if (si) si.style.width = Math.round(R.spin / SPIN * 100) + '%';
+      }
+    }
+    P3.dragSteer = (P3.dragSteer || 0) * Math.pow(0.004, dt);
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h0 = R.b.hit || 0;
     for (let i = 0; i < n && !R.b.stop; i++) stepBall(R.b, dt / n, obs);
-    if ((R.b.hit || 0) > h0) { sfx('hit'); P3.parts.emit(new T.Vector3(R.b.x, 0.3, R.b.z), '#ffffff', 8, 2); }
     const sp = Math.hypot(R.b.vx, R.b.vz);
-    ball.position.set(R.b.x, BR, R.b.z);
+    if ((R.b.hit || 0) > h0) {
+      sfx('hit');
+      const at = new T.Vector3(R.b.x, 0.3, R.b.z);
+      P3.parts.emit(at, '#ffffff', 8, 2);
+      P3.parts.emit(at, '#ffd27a', 12, 3 + sp * 0.35, 1.2, { g: 8, life: 1.5 });
+      R.vy = Math.max(R.vy, 1.3 + Math.min(sp, 7) * 0.3);
+      if (sp > 2.5) shake(Math.min(0.16, sp * 0.02), 0.25);
+    }
+    // quique (só visual: a física do chão continua 2D)
+    R.vy -= 22 * dt; R.y += R.vy * dt;
+    if (R.y <= BR) {
+      R.y = BR;
+      if (R.vy < -1.8) {
+        if (R.bn++ < 3) sfx('move');
+        P3.parts.emit(new T.Vector3(R.b.x, 0.08, R.b.z), '#e8e2ff', 5 + Math.round(-R.vy), 1 - R.vy * 0.25, 0.6, { g: 3, life: 1.3 });
+        R.vy = -R.vy * 0.42;
+      } else R.vy = 0;
+    }
+    ball.position.set(R.b.x, R.y, R.b.z);
+    // rastro na cor do elemento
+    if (sp > 0.7) { R.tr += dt; if (R.tr > 0.025) { R.tr = 0; P3.parts.emit(new T.Vector3(R.b.x, 0.12, R.b.z), ball.userData.col, 1, 0.25, 0.2, { g: -0.4, life: 2.2 }); } }
     if (sp > 0.01) {
       const ax = new T.Vector3(R.b.vz / sp, 0, -R.b.vx / sp);
       const q = new T.Quaternion().setFromAxisAngle(ax, sp * dt / BR);
@@ -1652,6 +1816,586 @@
     hudBot();
   }
 
+  /* ============ efeitos especiais (golpes especiais das criaturas) ============ */
+  // cada efeito roda no laço da arena; respeita a velocidade do jogo e o "hitstop"
+  function fxRun(ms, upd, done) {
+    return new Promise(res => {
+      if (!P3.on) { try { if (done) done(); } catch (e) {} res(); return; }
+      P3.fx.push({ t: 0, d: Math.max(1, ms * spd()), upd, done, res });
+      kick();
+    });
+  }
+  function fxTick(dt) {
+    for (let i = P3.fx.length - 1; i >= 0; i--) {
+      const f = P3.fx[i]; f.t += dt * 1000;
+      let p = Math.min(1, f.t / f.d);
+      try { if (f.upd) f.upd(p, dt); } catch (e) { console.warn(e); p = 1; }
+      if (p >= 1) { P3.fx.splice(i, 1); try { if (f.done) f.done(); } catch (e) {} f.res(); }
+    }
+  }
+  const V3 = (x, y, z) => new window.THREE.Vector3(x, y, z);
+  const env = (p, a, b) => (p < a ? p / a : p > b ? Math.max(0, 1 - (p - b) / (1 - b)) : 1);
+  const rr = (a, b) => a + Math.random() * (b - a);
+  function addMat(col, op, map) {
+    const T = window.THREE;
+    return new T.MeshBasicMaterial({ color: new T.Color(col), map: map || null, transparent: true, opacity: op == null ? 1 : op, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  }
+  function fxAdd(o) { if (P3.sc) P3.sc.add(o); return o; }
+  function rmObj(o) {
+    if (!o) return;
+    if (o.parent) o.parent.remove(o);
+    o.traverse(c => {
+      if (c.geometry && !c.isSprite) c.geometry.dispose();
+      if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m.dispose());
+    });
+  }
+  function fxTextures() {
+    const T = window.THREE;
+    const slash = canvasTex(256, 256, x => {
+      const g = x.createLinearGradient(40, 0, 250, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+      x.fillStyle = g; x.beginPath();
+      x.arc(128, 128, 118, -1.35, 1.35); x.arc(86, 128, 104, 1.2, -1.2, true); x.closePath(); x.fill();
+    });
+    const runeT = canvasTex(256, 256, x => {
+      x.strokeStyle = '#fff'; x.lineCap = 'round';
+      x.lineWidth = 6; x.beginPath(); x.arc(128, 128, 120, 0, Math.PI * 2); x.stroke();
+      x.lineWidth = 3; x.beginPath(); x.arc(128, 128, 98, 0, Math.PI * 2); x.stroke();
+      x.beginPath(); x.arc(128, 128, 52, 0, Math.PI * 2); x.stroke();
+      x.lineWidth = 3; x.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = (i + 2) / 6 * Math.PI * 2; x.moveTo(128 + Math.cos(a) * 98, 128 + Math.sin(a) * 98); x.lineTo(128 + Math.cos(b) * 98, 128 + Math.sin(b) * 98); }
+      x.stroke();
+      x.lineWidth = 4;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; rune(x, 128 + Math.cos(a) * 110, 128 + Math.sin(a) * 110, 14, 11 + i * 7); }
+    });
+    const streak = canvasTex(128, 128, x => {
+      for (let i = 0; i < 16; i++) {
+        x.strokeStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.6})`; x.lineWidth = 2 + Math.random() * 6;
+        const s = Math.random() * 128; x.beginPath(); x.moveTo(s, 128); x.lineTo(s + 60, 0); x.stroke();
+        x.beginPath(); x.moveTo(s - 128, 128); x.lineTo(s - 68, 0); x.stroke();
+      }
+    });
+    streak.wrapS = streak.wrapT = T.RepeatWrapping; streak.repeat.set(3, 1);
+    return { slash, rune: runeT, streak };
+  }
+
+  /* --- primitivas --- */
+  function fxGlow(at, col, s0, s1, ms, op) {
+    const g = fxAdd(mkGlow(col)); g.position.copy(at); op = op == null ? 1 : op;
+    return fxRun(ms, p => { g.scale.setScalar(s0 + (s1 - s0) * eo(p)); g.material.opacity = op * env(p, 0.15, 0.3); }, () => rmObj(g));
+  }
+  function fxRing(at, col, r0, r1, ms, op) {
+    const T = window.THREE; op = op == null ? 0.9 : op;
+    const m = fxAdd(new T.Mesh(new T.RingGeometry(0.8, 1, 48), addMat(col, op)));
+    m.rotation.x = -Math.PI / 2; m.position.set(at.x, Math.max(0.07, at.y), at.z);
+    return fxRun(ms, p => { m.scale.setScalar(Math.max(0.01, r0 + (r1 - r0) * eo(p))); m.material.opacity = op * (1 - p); }, () => rmObj(m));
+  }
+  // anel em pé que viaja (onda sonora)
+  function fxSonic(from, to, col, ms, r0, r1) {
+    const T = window.THREE;
+    const m = fxAdd(new T.Mesh(new T.TorusGeometry(1, 0.06, 6, 40), addMat(col, 0.95)));
+    m.lookAt(to.x - from.x + m.position.x, to.y - from.y + m.position.y, to.z - from.z + m.position.z);
+    const q = m.quaternion.clone(), tmp = new T.Vector3();
+    return fxRun(ms, p => {
+      tmp.copy(from).lerp(to, p); m.position.copy(tmp); m.quaternion.copy(q);
+      m.scale.setScalar(r0 + (r1 - r0) * p); m.material.opacity = 0.95 * env(p, 0.1, 0.7);
+    }, () => rmObj(m));
+  }
+  function fxPillar(at, col, rad, h, ms, op) {
+    const T = window.THREE, g = new T.Group(); op = op == null ? 0.8 : op;
+    const a = new T.Mesh(new T.CylinderGeometry(rad, rad * 1.25, h, 24, 1, true), addMat(col, op, P3.fxTex.streak));
+    const b = new T.Mesh(new T.CylinderGeometry(rad * 0.45, rad * 0.6, h, 16, 1, true), addMat('#ffffff', 0.6));
+    a.geometry.translate(0, h / 2, 0); b.geometry.translate(0, h / 2, 0);
+    g.add(a, b); g.position.set(at.x, 0, at.z); fxAdd(g);
+    return fxRun(ms, (p, dt) => {
+      const s = p < 0.18 ? eo(p / 0.18) : 1;
+      g.scale.set(1 + p * 0.35, Math.max(0.01, s), 1 + p * 0.35);
+      a.rotation.y += dt * 9;
+      a.material.opacity = op * env(p, 0.05, 0.5);
+      b.material.opacity = 0.6 * (1 - p); b.scale.set(1 - p * 0.7, 1, 1 - p * 0.7);
+    }, () => rmObj(g));
+  }
+  function fxOrb(from, to, col, ms, o) {
+    o = o || {};
+    const T = window.THREE, g = new T.Group(), r = o.r || 0.2;
+    const core = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    const gl = mkGlow(col); gl.material.opacity = 1; gl.scale.setScalar(r * 9);
+    g.add(core, gl); g.position.copy(from); fxAdd(g);
+    const tmp = new T.Vector3(); let acc = 0;
+    return fxRun(ms, (p, dt) => {
+      const q = o.ease ? o.ease(p) : p;
+      tmp.copy(from).lerp(to, q); tmp.y += Math.sin(q * Math.PI) * (o.arc || 0);
+      if (o.wob != null) { const w = (1 - q) * 0.35; tmp.x += Math.sin(q * 19 + o.wob) * w; tmp.z += Math.cos(q * 15 + o.wob) * w; }
+      g.position.copy(tmp);
+      acc += dt; if (acc > 0.018) { acc = 0; P3.parts.emit(tmp, col, o.trail || 2, 0.4, 0.2, { g: -0.4, life: 1.7 }); }
+    }, () => rmObj(g));
+  }
+  function fxBeam(from, to, col, ms, w) {
+    const T = window.THREE, g = new T.Group(), len = from.distanceTo(to);
+    const outer = new T.Mesh(new T.CylinderGeometry(w, w, len, 16, 1, true), addMat(col, 0.85, P3.fxTex.streak));
+    const inner = new T.Mesh(new T.CylinderGeometry(w * 0.4, w * 0.4, len, 12, 1, true), addMat('#ffffff', 0.95));
+    outer.geometry.translate(0, len / 2, 0); inner.geometry.translate(0, len / 2, 0);
+    g.add(outer, inner); g.position.copy(from);
+    g.quaternion.setFromUnitVectors(V3(0, 1, 0), to.clone().sub(from).normalize());
+    fxAdd(g);
+    const tip = fxAdd(mkGlow(col)); tip.position.copy(to);
+    return fxRun(ms, (p, dt) => {
+      const grow = clamp(p / 0.14, 0, 1), s = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1 + Math.sin(p * 70) * 0.1;
+      g.scale.set(Math.max(0.01, s), Math.max(0.01, grow), Math.max(0.01, s));
+      outer.rotation.y += dt * 14;
+      tip.material.opacity = grow >= 1 ? 0.9 * s : 0; tip.scale.setScalar(2 + Math.sin(p * 50) * 0.4);
+    }, () => { rmObj(g); rmObj(tip); });
+  }
+  function boltGeo(a, b, segs, jit, rad) {
+    const T = window.THREE, path = new T.CurvePath();
+    let prev = a.clone();
+    for (let i = 1; i <= segs; i++) {
+      const pt = a.clone().lerp(b, i / segs);
+      if (i < segs) { pt.x += rr(-jit, jit); pt.y += rr(-jit, jit) * 0.6; pt.z += rr(-jit, jit); }
+      path.add(new T.LineCurve3(prev, pt)); prev = pt;
+    }
+    return new T.TubeGeometry(path, segs * 2, rad, 4, false);
+  }
+  function fxBolt(a, b, col, ms) {
+    const T = window.THREE, seg = Math.max(5, Math.round(a.distanceTo(b) * 1.6)), j = Math.min(0.5, a.distanceTo(b) * 0.08);
+    const m = fxAdd(new T.Mesh(boltGeo(a, b, seg, j, 0.035), addMat('#ffffff', 1)));
+    const m2 = fxAdd(new T.Mesh(boltGeo(a, b, seg, j * 1.3, 0.09), addMat(col, 0.8)));
+    let acc = 0;
+    return fxRun(ms, (p, dt) => {
+      acc += dt;
+      if (acc > 0.055) { acc = 0; m.geometry.dispose(); m.geometry = boltGeo(a, b, seg, j, 0.035); m2.geometry.dispose(); m2.geometry = boltGeo(a, b, seg, j * 1.3, 0.09); }
+      const o = p < 0.65 ? (Math.random() < 0.2 ? 0.5 : 1) : 1 - (p - 0.65) / 0.35;
+      m.material.opacity = o; m2.material.opacity = o * 0.8;
+    }, () => { rmObj(m); rmObj(m2); });
+  }
+  // espinhos / raízes / tentáculos que brotam do chão
+  function fxSpikes(pts, col, h, ms, o) {
+    o = o || {};
+    const T = window.THREE, g = new T.Group(), geo = new T.ConeGeometry(o.w || 0.16, 1, 6);
+    geo.translate(0, 0.5, 0);
+    const mat = new T.MeshStandardMaterial({ color: new T.Color(col), emissive: new T.Color(o.glow || col), emissiveIntensity: 0.35, roughness: 0.6, flatShading: true, transparent: true });
+    const list = pts.map((pt, i) => {
+      const m = new T.Mesh(geo, mat);
+      m.position.set(pt.x, 0, pt.z);
+      if (o.center) { m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(o.center.x - pt.x, o.center.z - pt.z); m.rotation.x = o.lean || 0.45; }
+      else m.rotation.set(rr(-0.25, 0.25), rr(0, 6), rr(-0.25, 0.25));
+      m.userData = { d: (i / pts.length) * (o.stag == null ? 0.35 : o.stag), h: h * rr(0.7, 1.25), e: 0 };
+      m.scale.setScalar(0.001); m.castShadow = true; g.add(m);
+      return m;
+    });
+    fxAdd(g);
+    return fxRun(ms, p => {
+      const out = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+      for (const m of list) {
+        const q = clamp((p - m.userData.d) / 0.16, 0, 1);
+        if (q > 0 && !m.userData.e) { m.userData.e = 1; P3.parts.emit(m.position.clone().setY(0.15), o.dust || '#c9a27a', 5, 1.6, 1.2, { g: 6 }); }
+        const s = Math.max(0.001, back(q) * out);
+        m.scale.set(s * (o.fat || 1), Math.max(0.001, m.userData.h * s), s * (o.fat || 1));
+      }
+    }, () => { if (g.parent) g.parent.remove(g); geo.dispose(); mat.dispose(); });
+  }
+  function fxSlash(at, col, size, rot, ms) {
+    const T = window.THREE;
+    const sp = fxAdd(new T.Sprite(new T.SpriteMaterial({ map: P3.fxTex.slash, color: new T.Color(col), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, rotation: rot })));
+    sp.position.copy(at); sp.renderOrder = 15;
+    return fxRun(ms, p => {
+      const s = size * (0.55 + 0.65 * eo(p)); sp.scale.set(s, s, 1);
+      sp.material.opacity = env(p, 0.1, 0.35); sp.material.rotation = rot - p * 0.7;
+    }, () => rmObj(sp));
+  }
+  function fxTornado(at, col, h, ms, rad, to) {
+    const T = window.THREE, g = new T.Group(); rad = rad || 1.1;
+    const layers = [0, 1, 2].map(i => {
+      const hh = h * (1 - i * 0.12);
+      const m = new T.Mesh(new T.CylinderGeometry(rad * (1 - i * 0.2), rad * 0.2, hh, 20, 1, true), addMat(i === 1 ? '#ffffff' : col, i === 1 ? 0.3 : 0.6, P3.fxTex.streak));
+      m.geometry.translate(0, hh / 2, 0); g.add(m); return m;
+    });
+    g.position.set(at.x, 0, at.z); fxAdd(g);
+    let acc = 0;
+    return fxRun(ms, (p, dt) => {
+      if (to) { const q = eio(clamp(p / 0.7, 0, 1)); g.position.set(at.x + (to.x - at.x) * q, 0, at.z + (to.z - at.z) * q); }
+      layers.forEach((m, i) => { m.rotation.y += dt * (10 + i * 5) * (i % 2 ? -1 : 1); });
+      const s = p < 0.18 ? eo(p / 0.18) : p > 0.82 ? Math.max(0.01, 1 - (p - 0.82) / 0.18) : 1;
+      g.scale.set(s, Math.max(0.01, s), s);
+      acc += dt;
+      if (acc > 0.03) { acc = 0; const a = Math.random() * 6.28, y = Math.random() * h, rr = rad * (0.3 + 0.7 * y / h); P3.parts.emit(V3(g.position.x + Math.cos(a) * rr, y, g.position.z + Math.sin(a) * rr), col, 2, 1.4, 1, { g: -1.5 }); }
+    }, () => rmObj(g));
+  }
+  // onda (meio-tubo que avança e quebra)
+  function fxWave(from, to, col, ms, w) {
+    const T = window.THREE, g = new T.Group(), geo = new T.CylinderGeometry(1, 1, w || 2.6, 22, 1, true, 0, Math.PI);
+    const m = new T.Mesh(geo, addMat(col, 0.7, P3.fxTex.streak)), m2 = new T.Mesh(geo.clone(), addMat('#ffffff', 0.32));
+    m.rotation.z = m2.rotation.z = Math.PI / 2; m2.scale.setScalar(0.82);
+    g.add(m, m2); g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); fxAdd(g);
+    let acc = 0;
+    return fxRun(ms, (p, dt) => {
+      const q = eio(p);
+      g.position.set(from.x + (to.x - from.x) * q, 0, from.z + (to.z - from.z) * q);
+      const s = p < 0.25 ? eo(p / 0.25) : p > 0.8 ? Math.max(0.01, 1 - (p - 0.8) / 0.2) : 1;
+      g.scale.set(1, Math.max(0.01, s * 1.25), Math.max(0.01, s));
+      acc += dt;
+      if (acc > 0.025) { acc = 0; P3.parts.emit(g.position.clone().setY(rr(0.3, 1.3)), col, 3, 2.2, 1.3, { g: 8 }); P3.parts.emit(g.position.clone().setY(1.2), '#ffffff', 2, 1.8, 1.5, { g: 8 }); }
+    }, () => rmObj(g));
+  }
+  function fxRune(at, col, r, ms) {
+    const T = window.THREE;
+    const m = fxAdd(new T.Mesh(new T.PlaneGeometry(2, 2), addMat(col, 0.9, P3.fxTex.rune)));
+    m.rotation.x = -Math.PI / 2; m.position.set(at.x, 0.08, at.z);
+    return fxRun(ms, (p, dt) => {
+      m.rotation.z += dt * 1.8;
+      m.scale.setScalar(Math.max(0.01, r * (p < 0.2 ? back(p / 0.2) : 1)));
+      m.material.opacity = 0.9 * env(p, 0.08, 0.8);
+    }, () => rmObj(m));
+  }
+  function fxBurst(at, col, r, ms) {
+    const T = window.THREE;
+    const m = fxAdd(new T.Mesh(new T.SphereGeometry(1, 20, 14), addMat(col, 0.65)));
+    m.position.copy(at);
+    return fxRun(ms, p => { m.scale.setScalar(Math.max(0.01, r * eo(p))); m.material.opacity = 0.65 * (1 - p); }, () => rmObj(m));
+  }
+  // jato de partículas num cone (sopro, gêiser)
+  function fxStream(at, dir, col, col2, ms, sp, o) {
+    o = o || {};
+    let acc = 0;
+    return fxRun(ms, (p, dt) => {
+      acc += dt;
+      while (acc > 0.022) {
+        acc -= 0.022;
+        P3.big.emit(at, Math.random() < 0.6 ? col : col2, 1, sp, 0, { dir, spread: o.spread || 0.18, g: o.g == null ? -0.6 : o.g, life: o.life || 1.5, drag: 0.97, floor: o.floor });
+        P3.parts.emit(at, col2, 3, sp * 1.1, 0, { dir, spread: (o.spread || 0.18) * 1.4, g: o.g == null ? -0.8 : o.g, life: (o.life || 1.5) * 0.9 });
+      }
+    });
+  }
+
+  /* --- tela: clarão, faixas de cinema, tremor, pausa de impacto, corte com o retrato --- */
+  function flash(col, ms) {
+    const f = $('#pxFlash'); if (!f) return;
+    f.style.setProperty('--fc', col || '#fff');
+    f.style.animationDuration = Math.round((ms || 320) * spd()) + 'ms';
+    f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  }
+  function lbox(on) { const l = $('#pxLbox'); if (l) l.classList.toggle('on', !!on); }
+  function shake(a, s) { if (!P3.shk || P3.shk.a * (1 - P3.shk.t / P3.shk.d) < a) P3.shk = { a, t: 0, d: (s || 0.45) }; }
+  function hitstop(s) { P3.hs = Math.max(P3.hs || 0, s); }
+  function cutIn(u, name, col) {
+    const el = $('#pxCut'); if (!el) return;
+    const c = CARD()[u.cid];
+    el.style.setProperty('--cc', col);
+    el.style.setProperty('--cd', Math.round(1300 * spd()) + 'ms');
+    el.className = 'px-cut ' + u.side;
+    el.innerHTML = `<div class="bar"></div><img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'"><b>${esc(name)}<small>${esc(c.n)}</small></b>`;
+    void el.offsetWidth; el.classList.add('on');
+    clearTimeout(cutIn._h); cutIn._h = setTimeout(() => { el.className = 'px-cut'; el.innerHTML = ''; }, 1400 * spd());
+  }
+
+  /* --- golpe especial de cada criatura --- */
+  const SUPER = {
+    c1: { n: ['Raízes Ancestrais', 'Ancient Roots'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('terra'); x.charge(800, '#9ad35a');
+      fxRune(x.A, '#9ad35a', 1.5 * x.big, 1500);
+      await wait(650); x.ph('wide'); x.anim('atk');
+      const line = []; for (let i = 1; i <= 8; i++) line.push(x.A.clone().lerp(x.B, i / 8.5).addScaledVector(x.perp, rr(-0.25, 0.25)));
+      fxSpikes(line, '#7a4f2a', 0.9 * x.big, 1300, { glow: '#3a2a10', stag: 0.3 });
+      sfx('hit'); shake(0.12);
+      await wait(380); x.ph('tgt');
+      const ring = []; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; ring.push(x.B.clone().add(V3(Math.cos(a) * 0.75 * x.big, 0, Math.sin(a) * 0.75 * x.big))); }
+      fxSpikes(ring, '#5c8f3a', 1.8 * x.big, 1100, { center: x.B, lean: 0.35, stag: 0.15, glow: '#2f5a1a', w: 0.2 });
+      await wait(220);
+      x.hit({ col: '#9ad35a', shake: 0.4 }); fxRing(x.B, '#c8ff8a', 0.3, 3 * x.big, 700);
+      await wait(800);
+    } },
+    c2: { n: ['Enxame Ciclone', 'Cyclone Swarm'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('buzz'); x.charge(600, '#ffd23a');
+      await wait(480); x.ph('wide');
+      for (let i = 0; i < 8; i++) {
+        fxOrb(x.at(x.hw * 0.6).addScaledVector(x.perp, rr(-0.5, 0.5)), x.bt(x.th * rr(0.3, 0.8)), i % 2 ? '#ffd23a' : '#fff3a0', 520, { r: 0.08, arc: rr(0.5, 1.4), wob: i * 1.7, trail: 1 });
+        if (i % 3 === 0) sfx('ar');
+        await wait(65);
+      }
+      await wait(380); x.ph('tgt');
+      fxTornado(x.B, '#ffe27a', 3.2 * x.big, 1300, 1.05 * x.big); sfx('ar');
+      await wait(280); x.hit({ col: '#ffd23a', shake: 0.25 });
+      await wait(320); x.hit({ col: '#fff3a0', shake: 0.2 });
+      await wait(650);
+    } },
+    c3: { n: ['Chuva de Esporos', 'Spore Rain'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('mugic'); x.charge(700, '#c58bff');
+      for (let i = 0; i < 10; i++) { P3.parts.emit(x.at(x.hw * 0.9), i % 2 ? '#c58bff' : '#8bff9b', 6, 1.4, 2.5, { g: -4, life: 0.8 }); await wait(45); }
+      x.ph('wide');
+      const sky = x.bt(4.2);
+      fxGlow(sky, '#c58bff', 1, 5 * x.big, 1300, 0.7);
+      await wait(250);
+      for (let i = 0; i < 16; i++) {
+        P3.parts.emit(sky.clone().add(V3(rr(-1.2, 1.2), 0, rr(-1.2, 1.2))), i % 2 ? '#c58bff' : '#8bff9b', 5, 0.5, 0.2, { g: 10, life: 0.8 });
+        if (i === 8) x.ph('tgt');
+        await wait(40);
+      }
+      P3.big.emit(x.bt(0.7), '#9b5cff', 16, 1.3, 0.4, { g: -0.4, life: 0.55, drag: 0.9 });
+      P3.big.emit(x.bt(0.7), '#5cff9b', 8, 1.1, 0.4, { g: -0.4, life: 0.55, drag: 0.9 });
+      x.hit({ col: '#b47aff', shake: 0.22, sfx: 'agua' });
+      await wait(350); x.hit({ col: '#8bff9b', shake: 0.15 });
+      await wait(700);
+    } },
+    c4: { n: ['Muralha de Espinhos', 'Thorn Rampart'], async run(x) {
+      x.ph('att'); x.anim('super'); sfx('terra'); x.charge(500, '#7bd14a');
+      await wait(450); x.ph('wide'); shake(0.15);
+      for (let k = 1; k <= 3; k++) {
+        const r = k * 0.72 * x.big, n = 7 + k * 3, pts = [];
+        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + k; pts.push(x.A.clone().add(V3(Math.cos(a) * r, 0, Math.sin(a) * r))); }
+        fxSpikes(pts, '#4f7d2e', (0.55 + 0.22 * k) * x.big, 950, { stag: 0.1, glow: '#2a4a14' });
+        fxRing(x.A, '#7bd14a', r * 0.6, r * 1.35, 500); sfx('hit'); shake(0.12 + k * 0.04);
+        await wait(190);
+      }
+      x.ph('tgt');
+      const pts = []; for (let i = 0; i < 6; i++) pts.push(x.B.clone().add(V3(rr(-0.5, 0.5), 0, rr(-0.5, 0.5))));
+      fxSpikes(pts, '#7bd14a', 2.3 * x.big, 1000, { stag: 0.1, w: 0.22, glow: '#3a7a1a' });
+      await wait(160); x.hit({ col: '#7bd14a', shake: 0.45, flash: '#e0ffc0' });
+      await wait(850);
+    } },
+    c5: { n: ['Golpe Vulcânico', 'Volcanic Slam'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('fogo'); x.charge(600, '#ff5a36');
+      await wait(520); x.ph('wide'); x.anim('super');
+      const near = x.B.clone().addScaledVector(x.dir, -0.95 * x.big);
+      await x.mv(near, 520, 2.6 * x.big);
+      shake(0.6); sfx('fogo'); hitstop(0.08);
+      fxRing(x.B, '#ff7a2a', 0.4, 3.6 * x.big, 750); fxGlow(x.bt(0.5), '#ff5a36', 1, 6 * x.big, 650);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; fxPillar(x.B.clone().add(V3(Math.cos(a) * 1.15 * x.big, 0, Math.sin(a) * 1.15 * x.big)), '#ff6a1a', 0.22, 2.4 * x.big, 950); }
+      P3.big.emit(x.bt(0.2), '#ff9a3a', 18, 4, 1.8, { g: 9, life: 0.9 });
+      x.ph('tgt'); x.hit({ col: '#ff6a1a', shake: 0.55, flash: '#ffb070' });
+      await wait(750);
+      await x.mv(x.home, 420, 1.2);
+    } },
+    c6: { n: ['Lâminas da Penumbra', 'Twilight Blades'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('mugic');
+      P3.big.emit(x.at(x.hw * 0.5), '#7a3aff', 12, 1.2, 0.6, { g: -0.6, life: 0.7 });
+      await x.fade(0, 260);
+      x.ph('tgt');
+      const behind = x.B.clone().addScaledVector(x.dir, 1.05 * x.big);
+      x.md.root.position.copy(behind); x.md.root.rotation.y = Math.atan2(-x.dir.x, -x.dir.z);
+      P3.big.emit(behind.clone().setY(x.hw * 0.5), '#7a3aff', 10, 1.2, 0.6, { g: -0.6, life: 0.7 });
+      await x.fade(1, 180); x.anim('atk');
+      for (let i = 0; i < 4; i++) {
+        const at = x.bt(x.th * 0.55), r = [0.7, 2.4, -0.2, 1.5][i];
+        fxSlash(at, i % 2 ? '#ff4adf' : '#a15cff', 2.6 * x.big, r, 380); fxSlash(at, '#ffffff', 1.9 * x.big, r, 260);
+        sfx('slash'); if (i === 1 || i === 3) x.hit({ col: i === 3 ? '#ff4adf' : '#a15cff', shake: 0.2 + i * 0.06, flash: i === 3 ? '#e2c6ff' : null });
+        await wait(150);
+      }
+      await wait(450);
+      await x.fade(0, 200);
+      x.md.root.position.copy(x.home); x.md.root.rotation.y = x.rot0;
+      await x.fade(1, 200);
+      await wait(250);
+    } },
+    c7: { n: ['Mordida Sísmica', 'Seismic Bite'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('terra'); x.charge(500, '#d0954f');
+      await wait(420); x.ph('wide');
+      await x.mv(x.B.clone().addScaledVector(x.dir, -0.95 * x.big), 280, 0.35); x.anim('atk');
+      const at = x.bt(x.th * 0.5), T = window.THREE;
+      const mk = r => fxAdd(new T.Sprite(new T.SpriteMaterial({ map: P3.fxTex.slash, color: new T.Color('#fff1d0'), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, rotation: r })));
+      const up = mk(Math.PI / 2), dn = mk(-Math.PI / 2), s = 1.9 * x.big;
+      up.renderOrder = dn.renderOrder = 15;
+      await fxRun(300, p => { const k = eio(p); up.position.copy(at).setY(at.y + s * 0.55 * (1 - k)); dn.position.copy(at).setY(at.y - s * 0.55 * (1 - k)); up.scale.set(s, s, 1); dn.scale.set(s, s, 1); up.material.opacity = dn.material.opacity = Math.min(1, p * 3); }, () => { rmObj(up); rmObj(dn); });
+      sfx('hit'); x.hit({ col: '#d0954f', shake: 0.5, flash: '#fff1d0' });
+      for (let k = 0; k < 3; k++) fxRing(x.B, '#d0954f', 0.3, (2 + k) * x.big, 600 + k * 150);
+      P3.big.emit(x.bt(0.3), '#a07850', 12, 3.5, 1.8, { g: 10, life: 0.8 });
+      await wait(650);
+      await x.mv(x.home, 380, 0.5);
+    } },
+    c8: { n: ['Maldição Coroada', 'Crowned Curse'], async run(x) {
+      x.ph('att'); x.anim('mugic'); sfx('mugic'); x.charge(700, '#7a5cff');
+      fxRune(x.B, '#a07aff', 1.7 * x.big, 2100);
+      await wait(450); x.ph('wide');
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; fxOrb(x.B.clone().add(V3(Math.cos(a) * 2.3, 2.4, Math.sin(a) * 2.3)), x.bt(x.th * 0.6), i % 2 ? '#5ce1ff' : '#c05cff', 680, { r: 0.13, ease: eio }); }
+      await wait(680); x.ph('tgt');
+      fxPillar(x.B, '#8a5cff', 0.8 * x.big, 5.5, 1050); fxGlow(x.bt(1), '#c05cff', 1, 7 * x.big, 700);
+      x.hit({ col: '#c05cff', shake: 0.38, flash: '#d9c2ff' });
+      await wait(950);
+    } },
+    c9: { n: ['Rajada Sônica', 'Sonic Gust'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('ar'); x.charge(420, '#d8f6ff');
+      await wait(380); x.ph('wide');
+      for (let i = 0; i < 6; i++) { fxSonic(x.at(x.hw * 0.6), x.bt(x.th * 0.6), i % 2 ? '#bff3ff' : '#ffffff', 420, 0.25, 1.1 * x.big); if (i % 2 === 0) sfx('holo'); await wait(85); }
+      await wait(300); x.ph('tgt');
+      x.hit({ col: '#d8f6ff', shake: 0.3 }); P3.parts.emit(x.bt(x.th * 0.6), '#ffffff', 30, 4.5, 1);
+      fxTornado(x.B, '#e8fbff', 2.2 * x.big, 700, 0.7 * x.big);
+      await wait(750);
+    } },
+    c10: { n: ['Raio Ciclópico', 'Cyclops Ray'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('riser');
+      const eye = x.at(x.hw * 0.72).addScaledVector(x.dir, 0.3 * x.big);
+      fxGlow(eye, '#ff3a2a', 0.2, 2.4, 850, 1);
+      fxRun(700, (p, dt) => { if (Math.random() < 0.5) { const o = V3(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize().multiplyScalar(1.3); P3.parts.emit(eye.clone().add(o), '#ffb03a', 1, 1.6, 0, { dir: o.clone().negate(), spread: 0.05, g: 0, drag: 1, life: 1 }); } });
+      await wait(760); x.ph('wide'); sfx('fogo');
+      fxBeam(eye, x.bt(x.th * 0.5), '#ff4a2a', 950, 0.2 * x.big); flash('#ffd0b0', 220); shake(0.2);
+      await wait(220); x.ph('tgt'); x.hit({ col: '#ff6a3a', shake: 0.35 });
+      for (let i = 0; i < 5; i++) { P3.parts.emit(x.bt(x.th * 0.5), i % 2 ? '#ffb03a' : '#ff4a2a', 10, 3.2); await wait(90); }
+      fxRing(x.B, '#ff4a2a', 0.2, 2.6 * x.big, 700); x.hit({ col: '#ffb03a', shake: 0.25 });
+      await wait(600);
+    } },
+    c11: { n: ['Tempestade de Areia', 'Sandstorm'], async run(x) {
+      x.ph('att'); x.anim('super'); sfx('ar'); x.charge(500, '#f2c46a');
+      await wait(420); x.ph('wide');
+      fxTornado(x.A.clone().addScaledVector(x.dir, 0.6 * x.big), '#e8b860', 3.1 * x.big, 1500, 1.1 * x.big, x.B);
+      for (let i = 0; i < 12; i++) { P3.parts.emit(x.A.clone().lerp(x.B, i / 12).setY(0.2), '#f2c46a', 4, 2, 0.8, { g: 3 }); if (i === 7) x.ph('tgt'); await wait(70); }
+      x.hit({ col: '#f2c46a', shake: 0.3 });
+      fxBolt(x.at(x.hw * 0.85), x.bt(x.th * 0.5), '#ffd76a', 380); sfx('buzz');
+      await wait(250); x.hit({ col: '#ffd76a', shake: 0.35, flash: '#fff0c0' });
+      await wait(700);
+    } },
+    c12: { n: ['Sopro Escarlate', 'Scarlet Breath'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('fogo'); x.charge(450, '#ff5a1a');
+      await wait(380); x.ph('wide');
+      const mouth = x.at(x.hw * 0.6).addScaledVector(x.dir, 0.35 * x.big);
+      const d = x.bt(x.th * 0.45).sub(mouth).normalize();
+      fxStream(mouth, d, '#ff5a1a', '#ffd23a', 800, 5.5);
+      await wait(380); x.hit({ col: '#ff5a1a', shake: 0.2 });
+      await wait(420); x.ph('sky');
+      const sky = x.B.clone().addScaledVector(x.dir, -2.2).addScaledVector(x.perp, 1.2).setY(9);
+      sfx('riser');
+      await fxOrb(sky, x.bt(0.2), '#ff7a1a', 560, { r: 0.38, ease: p => p * p, trail: 5 });
+      x.ph('tgt'); sfx('fogo'); hitstop(0.1);
+      fxBurst(x.bt(0.3), '#ff7a1a', 2 * x.big, 520); fxRing(x.B, '#ffb03a', 0.4, 3.6 * x.big, 800); fxPillar(x.B, '#ff6a1a', 0.7 * x.big, 3.4, 800);
+      P3.big.emit(x.bt(0.3), '#ff9a3a', 16, 4.5, 1.8, { g: 9, life: 0.9 });
+      x.hit({ col: '#ff5a1a', shake: 0.6, flash: '#ffc890' });
+      await wait(800);
+    } },
+    c13: { n: ['Maremoto', 'Tidal Surge'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('agua'); fxPillar(x.A, '#3b9dff', 0.75 * x.big, 3.3, 950); x.charge(600, '#7fd0ff');
+      await wait(620); x.ph('wide'); x.anim('cast');
+      fxWave(x.A.clone().addScaledVector(x.dir, 0.4), x.B.clone().addScaledVector(x.dir, 0.6), '#3b9dff', 950, 2.6 * x.big);
+      await wait(760); x.ph('tgt'); sfx('agua');
+      P3.parts.emit(x.bt(0.6), '#bfe8ff', 50, 5, 1.6, { g: 9 }); fxRing(x.B, '#7fd0ff', 0.3, 3 * x.big, 750);
+      x.hit({ col: '#3b9dff', shake: 0.4, flash: '#cfefff' });
+      await wait(850);
+    } },
+    c14: { n: ['Pinça Abissal', 'Abyssal Pincer'], async run(x) {
+      x.ph('att'); x.anim('raise'); sfx('agua'); x.charge(450, '#5fc8ff');
+      await wait(380); x.ph('wide');
+      await x.mv(x.B.clone().addScaledVector(x.dir, -0.95 * x.big), 280, 0.25); x.anim('atk');
+      const at = x.bt(x.th * 0.5);
+      fxSlash(at.clone().addScaledVector(x.perp, 0.25), '#5fc8ff', 2.2 * x.big, 0.4, 380); fxSlash(at.clone().addScaledVector(x.perp, -0.25), '#5fc8ff', 2.2 * x.big, Math.PI - 0.4, 380);
+      fxSlash(at, '#ffffff', 1.6 * x.big, 0.4, 260); sfx('slash');
+      await wait(150); x.hit({ col: '#5fc8ff', shake: 0.35 });
+      fxPillar(x.B, '#7fd8ff', 0.45 * x.big, 3.6, 950); fxStream(x.bt(0.1), V3(0, 1, 0), '#3b9dff', '#e0f6ff', 500, 7, { spread: 0.25, g: 9, life: 1.1 }); sfx('agua');
+      await wait(300); x.hit({ col: '#e0f6ff', shake: 0.3, flash: '#d8f4ff' });
+      await wait(400); await x.mv(x.home, 360, 0.4);
+    } },
+    c15: { n: ['Descarga Trovejante', 'Thunder Discharge'], async run(x) {
+      x.ph('att'); x.anim('cast'); sfx('riser');
+      const c = x.at(x.hw * 0.5);
+      for (let i = 0; i < 6; i++) { fxBolt(c.clone().add(V3(rr(-0.6, 0.6), rr(-0.4, 0.4), rr(-0.6, 0.6))), c.clone().add(V3(rr(-0.8, 0.8), rr(-0.4, 0.6), rr(-0.8, 0.8))), '#7ff3ff', 170); await wait(70); }
+      x.ph('sky'); x.anim('mugic');
+      for (let k = 0; k < 3; k++) {
+        const p = x.B.clone().add(V3(rr(-0.4, 0.4), 0, rr(-0.4, 0.4)));
+        fxBolt(p.clone().setY(10), p.clone().setY(0.1), '#9ff6ff', 320); flash('#e6fbff', 150); shake(0.22); sfx('buzz');
+        fxRing(p, '#9ff6ff', 0.2, 1.8 * x.big, 420);
+        if (k === 1) x.ph('tgt');
+        if (k) x.hit({ col: '#9ff6ff', shake: 0.25 });
+        await wait(180);
+      }
+      fxBolt(x.at(x.hw * 0.5), x.bt(x.th * 0.5), '#5ce1ff', 520);
+      x.hit({ col: '#ffffff', shake: 0.45, flash: '#ffffff' });
+      await wait(750);
+    } },
+    c16: { n: ['Abismo Voraz', 'Ravenous Abyss'], async run(x) {
+      x.ph('att'); x.anim('mugic'); sfx('mugic'); x.charge(650, '#5a3aff');
+      fxRune(x.B, '#5a3aff', 1.9 * x.big, 2100); fxGlow(x.bt(0.2), '#5a3aff', 1, 4.5 * x.big, 1800, 0.7);
+      await wait(480); x.ph('wide');
+      const ring = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push(x.B.clone().add(V3(Math.cos(a) * 1.05 * x.big, 0, Math.sin(a) * 1.05 * x.big))); }
+      fxSpikes(ring, '#2a2a6a', 2.3 * x.big, 1200, { center: x.B, lean: 0.5, stag: 0.25, glow: '#4a3aff', w: 0.14, dust: '#6a5aff' });
+      sfx('agua');
+      await wait(380); x.ph('tgt');
+      x.hit({ col: '#6a4aff', shake: 0.35 });
+      P3.big.emit(x.bt(x.th * 0.5), '#3d5cff', 14, 3, 1.2, { g: 6, life: 0.8 });
+      await wait(320); x.hit({ col: '#a08aff', shake: 0.3, flash: '#c8bcff' });
+      await wait(800);
+    } },
+  };
+  // reserva por elemento (caso apareça uma criatura nova)
+  const SUPER_EL = { fogo: 'c12', agua: 'c13', terra: 'c4', ar: 'c9' };
+
+  function superName(cid) {
+    const c = CARD()[cid] || {}, S = SUPER[cid] || SUPER[SUPER_EL[(c.el || [])[0]] || 'c9'];
+    return L(...S.n);
+  }
+  async function superMove(B, win, lose) {
+    const T = window.THREE;
+    const ws = B.u[win].filter(u => u.md), tg = B.u[lose].filter(u => u.md);
+    if (!ws.length || !P3.on) return;
+    const atk = ws.slice().sort((a, b) => uG(b) - uG(a))[0];
+    for (const u of ws) if (u !== atk) try { u.md.ctl.once('atk'); } catch (e) {}
+    const c = CARD()[atk.cid] || {};
+    const S = SUPER[atk.cid] || SUPER[SUPER_EL[(c.el || [])[0]] || 'c9'];
+    const col = ELC[(c.el || [])[0]] || '#9ef';
+    const md = atk.md, A = md.root.position.clone().setY(0);
+    const Bp = new T.Vector3();
+    if (tg.length) { for (const u of tg) Bp.add(u.md.root.position); Bp.multiplyScalar(1 / tg.length).setY(0); }
+    else Bp.copy(A).add(V3(0, 0, atk.side === 'p' ? -2.3 : 2.3));
+    const dir = Bp.clone().sub(A).setY(0); const dist = dir.length() || 1; dir.multiplyScalar(1 / dist);
+    const perp = V3(-dir.z, 0, dir.x);
+    if (P3.cam && perp.dot(P3.cam.position.clone().sub(A).setY(0)) < 0) perp.negate();
+    const big = P3.battleBig || 1;
+    const x = {
+      A, B: Bp, dir, perp, dist, col, big, md, u: atk, tg,
+      hw: md.hw || 1.2, th: Math.max(0.6, ...tg.map(u => u.md.hw || 1.2)) || 1.2,
+      home: A.clone(), rot0: md.root.rotation.y, usc: md.fit || 1,
+      at: h => A.clone().setY(h), bt: h => Bp.clone().setY(h),
+      ph: v => { if (P3.sup) P3.sup.ph = v; },
+      anim: n => { try { if (md.ctl) md.ctl.once(n); } catch (e) {} },
+      mv: (to, ms, hop) => { const r = md.root, p0 = r.position.clone(); return tw(ms, q => { r.position.set(p0.x + (to.x - p0.x) * q, Math.sin(q * Math.PI) * (hop || 0), p0.z + (to.z - p0.z) * q); }, eio).then(() => { r.position.y = 0; }); },
+      fade: (on, ms) => { const r = md.root, s0 = r.scale.x, s1 = on ? (md.fit || 1) : 0.01; return tw(ms, q => r.scale.setScalar(Math.max(0.01, s0 + (s1 - s0) * q))); },
+      charge: (ms, cc) => {
+        cc = cc || col;
+        fxRing(A, cc, 1.7 * big, 0.3, ms, 0.9);
+        fxGlow(A.clone().setY(x.hw * 0.5), cc, 0.5, 3 * big, ms, 0.75);
+        let acc = 0;
+        fxRun(ms, (p, dt) => { acc += dt; while (acc > 0.02) { acc -= 0.02; const a = Math.random() * 6.28, r = rr(0.5, 0.9) * big; P3.parts.emit(V3(A.x + Math.cos(a) * r, 0.1, A.z + Math.sin(a) * r), cc, 1, 0.3, 0.2, { g: -5, life: 1.3 }); } });
+      },
+      hit: o => {
+        o = o || {}; const cc = o.col || col;
+        sfx('hit'); if (o.sfx) sfx(o.sfx);
+        shake(o.shake == null ? 0.3 : o.shake); hitstop(0.085);
+        if (o.flash) flash(o.flash, 280);
+        for (const t of tg) {
+          if (!t.md) continue;
+          try { if (t.md.ctl) t.md.ctl.once('hit'); } catch (e) {}
+          const r = t.md.root, p0 = r.position.clone(), at = p0.clone().setY(x.th * 0.55);
+          P3.parts.emit(at, cc, 24, 4.5, 1); P3.parts.emit(at, '#ffffff', 10, 3);
+          fxGlow(at, cc, 0.6, 3.2 * big, 360, 0.9); fxRing(p0, cc, 0.3, 2 * big, 450, 0.8);
+          tw(240, q => { r.position.set(p0.x + dir.x * Math.sin(q * Math.PI) * 0.35, 0, p0.z + dir.z * Math.sin(q * Math.PI) * 0.35); });
+        }
+      },
+    };
+    P3.sup = { A, B: Bp, dir, perp, big, hw: x.hw, ph: 'att' };
+    P3.camMode = 'super';
+    lbox(true);
+    cutIn(atk, L(...S.n), col);
+    await wait(650);
+    try { await S.run(x); } catch (e) { console.warn('super', e); }
+    if (md.root) { md.root.position.set(x.home.x, 0, x.home.z); md.root.rotation.y = x.rot0; md.root.scale.setScalar(md.fit || 1); }
+    lbox(false);
+    P3.sup = null;
+    if (P3.on) P3.camMode = 'battle';
+  }
+
+  // vitrine de golpes (para testes): põe duas criaturas no portal central e roda o golpe especial
+  async function superDemo(cw, cl) {
+    if (!P3.on) return;
+    const S = SLOTS[4], mk = (cid, side) => ({ cid, side, state: 'field', slot: -1, bonus: 0 });
+    const a = mk(cw, 'p'), b = mk(cl, 'a');
+    for (const [u, z] of [[a, S.z + 1.15], [b, S.z - 1.15]]) {
+      const md = monFor(u); md.root.position.set(S.x, 0, z); md.root.rotation.y = u.side === 'p' ? Math.PI : 0;
+      md.root.scale.setScalar(md.fit || 1); P3.sc.add(md.root); P3.mons.add(md); u.md = md;
+    }
+    P3.battleBig = clamp(Math.max(a.md.hw || 1.4, b.md.hw || 1.4) / CARD_H, 1, 1.8);
+    P3.battleC = S; P3.battleA = Math.PI / 2 - 0.32; P3.battleT = P3.t; P3.camMode = 'battle';
+    await wait(600);
+    await superMove({ u: { p: [a], a: [b] } }, 'p', 'a');
+    try { b.md.ctl.once('die'); } catch (e) {}
+    await wait(700);
+    for (const u of [a, b]) if (u.md) { P3.sc.remove(u.md.root); P3.mons.delete(u.md); u.md = null; }
+  }
+
   /* ============ batalha ============ */
   async function battle(slot, attacker) {
     const T = window.THREE, f = PORT.field[slot];
@@ -1698,15 +2442,9 @@
     const win = g.p > g.a ? 'p' : g.a > g.p ? 'a' : other(attacker); // empate: quem já estava no portal
     const lose = other(win);
     await wait(400);
-    // golpe
-    for (const u of B.u[win]) try { if (u.md && u.md.ctl) u.md.ctl.once('atk'); } catch (e) {}
-    await wait(380);
-    sfx('slash');
-    for (const u of B.u[lose]) {
-      try { if (u.md && u.md.ctl) u.md.ctl.once('hit'); } catch (e) {}
-      if (u.md) P3.parts.emit(u.md.root.position.clone().setY(1.1), '#ffffff', 30, 3.5);
-    }
-    await wait(500);
+    // golpe especial do vencedor (cada criatura tem o seu)
+    await superMove(B, win, lose);
+    if (!P3.on) return;
     for (const u of B.u[lose]) try { if (u.md && u.md.ctl) u.md.ctl.once('die'); } catch (e) {}
     sfx('ko');
     banner(win === 'p' ? L('VITÓRIA NO PORTAL!', 'PORTAL WON!') : L('PORTAL PERDIDO', 'PORTAL LOST'), win === 'p' ? 'big' : 'bad', win === 'p' ? '#7dffa8' : '#ff5c8a');
@@ -1998,6 +2736,8 @@
       case 'ball': selBall(+v); break;
       case 'shot': cycleShot(+v); break;
       case 'act':
+        if (P3.eat && performance.now() - P3.eat < 900) { P3.eat = 0; break; }
+        P3.eat = 0;
         if (PORT.phase === 'aim') startPower();
         else if (PORT.phase === 'power') release();
         else if (PORT.phase === 'roll') openPress();
@@ -2157,6 +2897,33 @@ body.px-live{padding:0!important;overflow:hidden}
 .px-shot b{font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase;color:#5ef0ff}.px-shot small{font-size:9.5px;opacity:.8;line-height:1.1}
 .px-gauge{width:126px;height:76px;position:relative;opacity:0;transition:opacity .2s}
 .px-gauge.vis{opacity:1}
+.px-spin{position:absolute;inset:auto 0 6px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font:800 11px "Chakra Petch",sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.px-spin div{width:100px;height:10px;border-radius:6px;background:rgba(10,8,30,.45);overflow:hidden;border:1.5px solid rgba(255,255,255,.7)}
+.px-spin i{display:block;height:100%;background:linear-gradient(90deg,#5ef0ff,#ffd166);transition:width .08s linear}
+.px-spin small{font-size:12px;opacity:.85}
+.px-lbox{position:absolute;inset:0;pointer-events:none;z-index:1}
+.px-lbox::before,.px-lbox::after{content:"";position:absolute;left:0;right:0;height:0;background:#06050e;transition:height .35s ease}
+.px-lbox::before{top:0}.px-lbox::after{bottom:0}
+.px-lbox.on::before,.px-lbox.on::after{height:10vh}
+.px-flash{position:absolute;inset:0;pointer-events:none;background:var(--fc,#fff);opacity:0;z-index:1}
+.px-flash.on{animation:pxFl .32s ease-out}
+@keyframes pxFl{0%{opacity:.45}100%{opacity:0}}
+.px-cut{position:absolute;left:0;right:0;top:38%;height:min(110px,18vh);pointer-events:none;display:none}
+.px-cut.on{display:block}
+.px-cut .bar{position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--cc) 14%,var(--cc) 86%,transparent);box-shadow:0 0 30px var(--cc);animation:pxCutB var(--cd,1.3s) ease forwards}
+.px-cut .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.0) 0 26px,rgba(255,255,255,.22) 26px 30px);animation:pxCutS .5s linear infinite}
+.px-cut img{position:absolute;left:6%;top:50%;height:170%;max-height:190px;aspect-ratio:1;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:pxCutI var(--cd,1.3s) cubic-bezier(.2,.9,.3,1) forwards}
+.px-cut b{position:absolute;right:6%;top:50%;max-width:58%;text-align:right;font:italic 900 clamp(22px,4.8vw,54px)/1 "Chakra Petch",sans-serif;color:#fff;-webkit-text-stroke:2px rgba(0,0,0,.5);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);text-transform:uppercase;animation:pxCutT var(--cd,1.3s) ease forwards}
+.px-cut b small{display:block;margin-top:4px;font:800 clamp(11px,1.6vw,16px) "Chakra Petch",sans-serif;letter-spacing:.24em;-webkit-text-stroke:0;opacity:.95}
+.px-cut.a img{left:auto;right:6%}.px-cut.a b{right:auto;left:6%;text-align:left}
+@keyframes pxCutB{0%{transform:skewY(-5deg) scaleY(0);opacity:.92}12%{transform:skewY(-5deg) scaleY(1)}84%{transform:skewY(-5deg) scaleY(1);opacity:.92}100%{transform:skewY(-5deg) scaleY(0);opacity:0}}
+@keyframes pxCutS{to{background-position:60px 0}}
+@keyframes pxCutI{0%{transform:translate(-160%,-50%) rotate(-8deg)}18%{transform:translate(0,-50%) rotate(-3deg)}82%{transform:translate(18%,-50%) rotate(-3deg);opacity:1}100%{transform:translate(170%,-50%);opacity:0}}
+@keyframes pxCutT{0%{transform:translate(140%,-50%);opacity:0}20%{transform:translate(0,-50%);opacity:1}82%{transform:translate(-6%,-50%);opacity:1}100%{transform:translate(-40%,-50%);opacity:0}}
+.px-cut.a img{animation-name:pxCutIa}
+@media (max-width:600px){.px-cut img{height:110%;left:4%}.px-cut.a img{right:4%}.px-cut b{right:4%;max-width:52%}.px-cut.a b{left:4%}}.px-cut.a b{animation-name:pxCutTa}
+@keyframes pxCutIa{0%{transform:translate(160%,-50%) rotate(8deg)}18%{transform:translate(0,-50%) rotate(3deg)}82%{transform:translate(-18%,-50%) rotate(3deg);opacity:1}100%{transform:translate(-170%,-50%);opacity:0}}
+@keyframes pxCutTa{0%{transform:translate(-140%,-50%);opacity:0}20%{transform:translate(0,-50%);opacity:1}82%{transform:translate(6%,-50%);opacity:1}100%{transform:translate(40%,-50%);opacity:0}}
 .px-gauge svg{width:100%;height:100%;overflow:visible}
 .px-gauge .s{fill:none;stroke:rgba(30,60,70,.9);stroke-width:14}.px-gauge .s.f{stroke:#ff9a3a}
 .px-gauge .z{fill:none;stroke:#7dffa8;stroke-width:18;opacity:.75}
@@ -2246,5 +3013,5 @@ body.px-live{padding:0!important;overflow:hidden}
     dh._portalPatched = true;
   }
   (function waitBoot() { if (window.__DH && window.__DH.show) { patchGame(); return; } setTimeout(waitBoot, 50); })();
-  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC };
+  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo };
 })();

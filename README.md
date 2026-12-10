@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **45**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **46**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,15 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 46
+
+- Visual escuro e frio: a arena ganhou céu noturno, neblina, luzes e cores de aço e gelo, com um filtro de cor frio na batalha; o lobby e os menus ficaram mais limpos (fundo escuro, ícones monocromáticos) com decorações de holograma: grade de luz no chão, aurora fria, anéis girando, cantos e linhas de luz animadas, brilho no botão Batalhar e na interface da batalha
+- O modo antigo do tabuleiro hexagonal foi removido do jogo; a aba Deck saiu da barra inferior
+- Treino, Torre, Tutorial e Batalhar abrem o Campo de Portais (esferas); o time de 3 criaturas, portais e habilidades fica salvo para a próxima partida
+- Online novo com esferas: convites de amigos e busca de partida continuam; cada jogador vê o arremesso do outro reproduzido, e as gemas, portais e o Dragão Titã ficam iguais nas duas telas
+- Emojis e figurinhas na partida online pelo botão de carinha no canto da tela
+- Sair da partida online conta como derrota; se o rival desconectar, você vence
 
 ## Novidades da versão 45
 

@@ -2658,6 +2658,7 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
 @keyframes pfPop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
 .pf-over{position:fixed;inset:auto 12px 80px;left:50%;transform:translateX(-50%);width:min(420px,92vw);z-index:20;background:linear-gradient(180deg,#122a3a,#0a1520);border:1px solid var(--line2);border-radius:20px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);text-align:center}
 .pf-over h3{margin:0 0 6px;font:700 28px Chakra Petch,sans-serif;color:var(--cy)}
+.sbtn.stbtn{background:linear-gradient(180deg,#8a5bd6,#5a33a0);box-shadow:0 5px 0 #2e1a58,0 10px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
 .sbtn.pfbtn{background:linear-gradient(180deg,#1f6f8a,#134a5e);box-shadow:0 5px 0 #0a2c38,0 10px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
 
 .pf-stage3{display:grid;grid-template-columns:minmax(140px,220px) minmax(280px,1fr) minmax(140px,220px);gap:10px;align-items:start}
@@ -2711,6 +2712,7 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
       <button class="sbtn boxbtn" data-a="boxes"><i><svg viewBox="0 0 24 24"><path d="M3 9h18v11H3zM2 5h20v4H2zM12 5v15"/></svg></i><b>Caixas</b><em data-boxn hidden>0</em><span class="free">Grátis</span></button>
       <button class="sbtn twbtn" data-a="tower"><i><svg viewBox="0 0 24 24"><path d="M7 21V9l-2-2V3h3v2h2V3h4v2h2V3h3v4l-2 2v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg></i><b>Torre</b></button>
       <button class="sbtn cosbtn" data-a="cos"><i><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.7-9-7.7z"/><circle cx="7.5" cy="11.5" r="1.3"/><circle cx="10" cy="7.3" r="1.3"/><circle cx="15" cy="7.8" r="1.3"/></svg></i><b>Visual</b></button>
+      <button class="sbtn stbtn" data-a="story" title="Modo História"><i><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></i><b>História</b><span class="free">Novo</span></button>
       <button class="sbtn pfbtn" data-a="portal" title="Campo de Portais"><i><svg viewBox="0 0 24 24"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><circle cx="12" cy="12" r="3.2"/><path d="M12 5.5v2.2M12 16.3v2.2M5.5 12h2.2M16.3 12h2.2"/></svg></i><b>Portais</b></button>
     </div>
     <div class="lb-mid">
@@ -2739,6 +2741,9 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
 
 <section id="s-portal" class="screen" hidden data-notr>
   <div id="pfRoot"></div>
+</section>
+<section id="s-story" class="screen" hidden data-notr>
+  <div id="stRoot"></div>
 </section>
 <section id="s-col" class="screen" hidden>
   <div class="wrap">
@@ -2928,7 +2933,7 @@ const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TY={cri:{n:'Criatura',pl:'Criaturas'},eq:{n:'Equipamento',pl:'Equipamentos'},mug:{n:'Magia',pl:'Magias'},atq:{n:'Ataque',pl:'Ataques'},loc:{n:'Local',pl:'Locais'}};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=38,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=39,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[
@@ -3191,12 +3196,16 @@ const gg=(k,fn)=>GEO[k]||(GEO[k]=fn());
 const eo=p=>1-(1-p)**3,eio=p=>p<.5?4*p*p*p:1-((-2*p+2)**3)/2;
 const TW=[],VIEWS=new Set();let rafOn=false,lastT=0;
 function tween(dur,fn,ease){if(!HAS3){fn(1);return Promise.resolve()}return new Promise(res=>{TW.push({t:0,dur:Math.max(1,dur*SPD),fn,ease:ease||(p=>p),res});kick()})}
-function loop(now){const dt=Math.min(.05,Math.max(0,(now-lastT)/1000));lastT=now;
+/* v39: resolução se ajusta sozinha quando o aparelho não aguenta (menos travadas) */
+const RNDS=new Set(),PERF={ema:16,slow:0};
+function perfTick(dt){if(!VIEWS.size||document.hidden)return;const ms=dt*1000;if(ms<=0||ms>=250)return;PERF.ema=PERF.ema*.94+ms*.06;if(PERF.ema>27)PERF.slow+=dt;else PERF.slow=Math.max(0,PERF.slow-dt*.5);
+ if(PERF.slow>2.5){PERF.slow=0;PERF.ema=18;for(const r of RNDS){if(!r.domElement||!r.domElement.isConnected){RNDS.delete(r);continue}const pr=r.getPixelRatio();if(pr>1.01)r.setPixelRatio(Math.max(1,pr-.25))}GFX.pr=Math.max(1,(GFX.pr||1)-.25)}}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-lastT)/1000));perfTick((now-lastT)/1000);lastT=now;
  for(let i=TW.length-1;i>=0;i--){const w=TW[i];w.t+=dt*1000;const p=Math.min(1,w.t/w.dur);try{w.fn(w.ease(p))}catch(e){}if(p>=1){TW.splice(i,1);w.res()}}
  for(const v of VIEWS){try{v.frame(now/1000,dt)}catch(e){console.warn(e)}}
  if(VIEWS.size||TW.length)requestAnimationFrame(loop);else rafOn=false}
 function kick(){if(!HAS3||rafOn)return;rafOn=true;lastT=performance.now();requestAnimationFrame(loop)}
-function mkRenderer(al){const r=new THREE.WebGLRenderer({antialias:true,alpha:!!al,powerPreference:'high-performance'});r.setPixelRatio(Math.min(GFX.pr,devicePixelRatio||1));r.shadowMap.enabled=GFX.sh;r.shadowMap.type=THREE.PCFSoftShadowMap;r.localClippingEnabled=true;return r}
+function mkRenderer(al){const r=new THREE.WebGLRenderer({antialias:true,alpha:!!al,powerPreference:'high-performance'});r.setPixelRatio(Math.min(GFX.pr,devicePixelRatio||1));r.shadowMap.enabled=GFX.sh;r.shadowMap.type=THREE.PCFSoftShadowMap;r.localClippingEnabled=true;RNDS.add(r);return r}
 function M3(planes){const mats=[];const m=(c,o={})=>{const mm=new THREE.MeshStandardMaterial({color:c,roughness:o.r??.6,metalness:o.m??.08,flatShading:o.flat??true,emissive:o.e||'#000000',emissiveIntensity:o.ei??1,side:o.ds?THREE.DoubleSide:THREE.FrontSide,transparent:o.op!=null,opacity:o.op??1,clippingPlanes:planes||null,clipShadows:true});mm.userData.e0=mm.emissive.getHex();mm.userData.ei0=mm.emissiveIntensity;mats.push(mm);return mm};return {m,mats}}
 function mesh(geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;return o}
 const G=()=>({BOX:gg('box',()=>new THREE.BoxGeometry(1,1,1)),ICO:gg('ico',()=>new THREE.IcosahedronGeometry(1,1)),SPH:gg('sph',()=>new THREE.SphereGeometry(1,16,12)),CONE:gg('cone',()=>new THREE.ConeGeometry(1,1,7)),OCT:gg('oct',()=>new THREE.OctahedronGeometry(1,0)),DOD:gg('dod',()=>new THREE.DodecahedronGeometry(1,0)),CYL:gg('cyl',()=>new THREE.CylinderGeometry(1,1,1,12)),TOR:gg('tor',()=>new THREE.TorusGeometry(1,.12,8,28))});
@@ -3891,7 +3900,7 @@ function cardHTML(c,o={}){
 const backHTML=cw=>`<div class="card back"${cw?` style="--cw:${cw}px"`:''}><div class="cin">${LOGO}</div></div>`;
 
 /* ================= screens ================= */
-function show(scr){S.screen=scr;try{document.body.dataset.scr=scr;cosBgApply()}catch(e){}for(const id of ['menu','build','hero','setup','game','online','col','pass','tower','shop','portal'])$('#s-'+id).hidden=id!==scr;proShow(scr);
+function show(scr){S.screen=scr;try{document.body.dataset.scr=scr;cosBgApply()}catch(e){}for(const id of ['menu','build','hero','setup','game','online','col','pass','tower','shop','portal','story']){const el=$('#s-'+id);if(el)el.hidden=id!==scr}proShow(scr);
  if(H3.view&&scr!=='hero')VIEWS.delete(H3.view);
  if(B3.view&&scr!=='game')VIEWS.delete(B3.view);
  window.scrollTo(0,0);render();
@@ -3900,7 +3909,7 @@ function show(scr){S.screen=scr;try{document.body.dataset.scr=scr;cosBgApply()}c
  music(scr==='game'||scr==='portal'?'board':scr==='col'||scr==='pass'||scr==='shop'?'coll':'menu');
  if(scr==='game'&&B3.r&&!UI.ar){VIEWS.add(B3.view);kick();b3fit()}
 }
-function render(){if(S.screen==='menu')renderMenu();else if(S.screen==='build')renderBuilder();else if(S.screen==='hero')renderHero();else if(S.screen==='setup')renderSetup();else if(S.screen==='game')renderGame();else if(S.screen==='online')renderOnline();else if(S.screen==='col')renderCol();else if(S.screen==='pass')renderPass();else if(S.screen==='tower')renderTower();else if(S.screen==='shop')renderShop();else if(S.screen==='portal'&&window.__PORTAL)window.__PORTAL.render()}
+function render(){if(S.screen==='menu')renderMenu();else if(S.screen==='build')renderBuilder();else if(S.screen==='hero')renderHero();else if(S.screen==='setup')renderSetup();else if(S.screen==='game')renderGame();else if(S.screen==='online')renderOnline();else if(S.screen==='col')renderCol();else if(S.screen==='pass')renderPass();else if(S.screen==='tower')renderTower();else if(S.screen==='shop')renderShop();else if(S.screen==='portal'&&window.__PORTAL)window.__PORTAL.render();else if(S.screen==='story'&&window.__STORY)window.__STORY.render()}
 function renderMenu(){
  $('#mTribes').innerHTML=Object.entries(TR).filter(([k])=>k!=='neutra').map(([k,t])=>`<div><i style="background:${t.c}"></i>${t.n}</div>`).join('');
  const fan=['c5','g4','m8','a14','l8'];
@@ -8461,4 +8470,5 @@ window.__DH={renderShop,closeModal,S,weekMyth,mwPrice,shopFeat,packsHTML,fsHTML,
 }
 </script>
 <script src="portal-mode.js"></script>
+<script src="story-mode.js"></script>
 </body></html>

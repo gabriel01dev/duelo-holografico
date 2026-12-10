@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **38**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **39**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,14 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 39
+
+- Modo História, Capítulo 1 (A Floresta do Guardião): mundo aberto em 3D para andar pela Vila Raiz, a Trilha da Floresta e a Clareira do Guardião
+- NPCs com diálogo, mato alto com criaturas selvagens que podem ser capturadas com Esferas Vazias, baús, loja (esferas, tônicos e cartas) e menu de equipe, mochila e cartas
+- Treinadores que desafiam quando você passa na frente, duelo com a rival e chefe com criatura gigante, todos no Campo de Portais
+- Campo de Portais mais leve: criaturas menores, do tamanho das cartas, criadas uma vez só e sem recompilar materiais no meio da partida (menos travadas)
+- O jogo baixa a resolução sozinho quando o aparelho não aguenta, para manter as animações suaves
 
 ## Novidades da versão 38
 - Campo de Portais novo: arena 3D com câmera atrás do duelista, Cartas Portal no campo e esferas que rolam até elas

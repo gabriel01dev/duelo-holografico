@@ -1,4 +1,4 @@
-/* Campo de Portais v38 — arena 3D de arremesso.
+/* Campo de Portais v39 — arena 3D de arremesso.
    Cartas Portal no campo, esferas que rolam até elas (mira, tipo de arremesso, medidor de força
    e tempo de abertura) e batalha de Poder com habilidades. Quem captura 3 portais vence. */
 (function () {
@@ -145,6 +145,7 @@
   const DUEL = { p: { x: -0.9, z: 12.6 }, a: { x: 0.9, z: -12.6 } };
   const START = { p: { x: -0.6, z: 10.5 }, a: { x: 0.6, z: -10.5 } };
   const BASE_DEC = 3.1, DMAX = 24, CURV = 1.9;
+  const CARD_H = 1.4, CARD_W = 1.8;          // tamanho máximo da criatura em cima da carta
 
   /* ============ estado ============ */
   const PORT = {
@@ -153,7 +154,7 @@
     field: Array(9).fill(null), caps: { p: [], a: [] },
     turn: 'p', gateUsed: false, sel: 0, shot: 0, aim: { x: 0, z: 0 }, lock: -1,
     meter: 0, meterT: 0, sol: null, msg: '', busy: false, lastThrow: null, winner: null,
-    heroes: { p: 'rafa', a: 'dante' }, gateSlot: -1, round: 0,
+    heroes: { p: 'rafa', a: 'dante' }, gateSlot: -1, round: 0, custom: null,
   };
   const P3 = {
     on: false, r: null, sc: null, cam: null, host: null, ro: null, view: null, tex: [],
@@ -183,7 +184,7 @@
   }
   function obstacles(exceptBall) {
     const o = [];
-    for (const s of ['p', 'a']) for (const u of PORT.units[s]) if (u.state === 'field' && u.pos) o.push({ x: u.pos.x, z: u.pos.z, r: 0.55 });
+    for (const s of ['p', 'a']) for (const u of PORT.units[s]) if (u.state === 'field' && u.pos) o.push({ x: u.pos.x, z: u.pos.z, r: 0.55 * (u.scale || 1) });
     return o;
   }
   function stepBall(b, dt, obs) {
@@ -249,7 +250,7 @@
   const onSlot = (slot, s) => PORT.units[s].filter(u => u.state === 'field' && u.slot === slot);
   const fieldSlots = () => PORT.field.map((f, i) => (f ? i : -1)).filter(i => i >= 0);
   const emptySlots = () => PORT.field.map((f, i) => (f ? -1 : i)).filter(i => i >= 0);
-  const uG = u => gPow(u.cid) + (u.bonus || 0);
+  const uG = u => gPow(u.cid) + (u.bonus || 0) + (u.extra || 0);
   function slotAt(x, z, pad) {
     pad = pad == null ? 0.15 : pad;
     let best = -1, bd = 1e9;
@@ -312,7 +313,7 @@
     sfx('click');
   }
   function portalShow(scr) {
-    const ids = ['menu', 'build', 'hero', 'setup', 'game', 'online', 'col', 'pass', 'tower', 'shop', 'portal'];
+    const ids = ['menu', 'build', 'hero', 'setup', 'game', 'online', 'col', 'pass', 'tower', 'shop', 'portal', 'story'];
     for (const id of ids) { const el = $('#s-' + id); if (el) el.hidden = id !== scr; }
     try { document.body.dataset.scr = scr; if (DH().S) DH().S.screen = scr; } catch (e) {}
     window.scrollTo(0, 0);
@@ -423,21 +424,24 @@
 
   /* ============ início da partida ============ */
   async function startMatch() {
-    if (PORT.team.length !== 3 || PORT.gatesSel.length !== 3 || PORT.habsSel.length !== 3) return;
-    const pool = shuffle(CRI().map(c => c.id).filter(id => !PORT.team.includes(id)));
-    PORT.aiTeam = pool.slice(0, 3);
-    const mkU = (side, cid, i) => ({ side, cid, i, state: 'tray', slot: -1, pos: null, md: null, label: null, bonus: 0 });
+    const C = PORT.custom;
+    if (!C && (PORT.team.length !== 3 || PORT.gatesSel.length !== 3 || PORT.habsSel.length !== 3)) return;
+    if (C) PORT.aiTeam = C.aiTeam.slice(0, 3);
+    else PORT.aiTeam = shuffle(CRI().map(c => c.id).filter(id => !PORT.team.includes(id))).slice(0, 3);
+    const mkU = (side, cid, i) => ({ side, cid, i, state: 'tray', slot: -1, pos: null, md: null, label: null, bonus: 0,
+      extra: C ? (side === 'p' ? C.extra || 0 : C.aiExtra || 0) : 0,
+      scale: C && side === 'a' && C.aiScale && i === (C.bossIdx || 0) ? C.aiScale : 1 });
     PORT.units = { p: PORT.team.map((c, i) => mkU('p', c, i)), a: PORT.aiTeam.map((c, i) => mkU('a', c, i)) };
-    PORT.hand = { p: PORT.gatesSel.slice(), a: suggestGates(PORT.aiTeam) };
-    PORT.habs = { p: PORT.habsSel.map(id => ({ id, used: false })), a: suggestHabs(PORT.aiTeam).map(id => ({ id, used: false })) };
+    PORT.hand = { p: PORT.gatesSel.slice(), a: C && C.aiGates ? C.aiGates.slice(0, 3) : suggestGates(PORT.aiTeam) };
+    PORT.habs = { p: PORT.habsSel.map(id => ({ id, used: false })), a: (C && C.aiHabs ? C.aiHabs.slice(0, 3) : suggestHabs(PORT.aiTeam)).map(id => ({ id, used: false })) };
     PORT.field = Array(9).fill(null);
     PORT.caps = { p: [], a: [] };
     PORT.turn = 'p'; PORT.gateUsed = false; PORT.sel = 0; PORT.shot = 0; PORT.lock = -1;
     PORT.aim = { x: 0, z: 0 }; PORT.winner = null; PORT.round = 0; PORT.busy = true;
     const S = DH().S || {};
-    PORT.heroes.p = (S.hero && S.hero.av) || 'rafa';
+    PORT.heroes.p = (C && C.hero) || (S.hero && S.hero.av) || 'rafa';
     const avs = (DH().AVS || []).map(a => a.id).filter(id => id !== PORT.heroes.p);
-    PORT.heroes.a = avs.length ? rnd(avs) : 'dante';
+    PORT.heroes.a = C ? C.aiHero || null : avs.length ? rnd(avs) : 'dante';
     PORT.phase = 'load';
     PORT.msg = L('Preparando a arena…', 'Preparing the arena…');
     renderPortal();
@@ -445,7 +449,7 @@
     const ok = await p3build();
     if (!ok) return;
     PORT.busy = false;
-    banner(L('DUELO DE PORTAIS!', 'PORTAL DUEL!'), 'big');
+    banner(C && C.title ? C.title : L('DUELO DE PORTAIS!', 'PORTAL DUEL!'), 'big');
     await wait(900);
     if (P3.on) await startTurn('p');
   }
@@ -480,9 +484,10 @@
   function hudAll() { hudTop(); hudMsg(); hudBot(); hudKeys(); }
   function plHTML(s) {
     const caps = PORT.caps[s];
-    const nm = s === 'p' ? L('Você', 'You') : L('Rival', 'Rival');
+    const nm = s === 'p' ? L('Você', 'You') : PORT.custom && PORT.custom.aiName ? esc(PORT.custom.aiName) : L('Rival', 'Rival');
     const al = alive(s).length;
-    return `<span class="px-av"><img src="${dSrc(PORT.heroes[s])}" alt="" onerror="this.style.visibility='hidden'"></span>
+    const img = PORT.heroes[s] ? dSrc(PORT.heroes[s]) : kSrc(PORT.aiTeam[0]);
+    return `<span class="px-av"><img src="${img}" alt="" onerror="this.style.visibility='hidden'"></span>
       <span class="px-pi"><b>${nm}</b><span class="px-caps">${[0, 1, 2].map(i => `<i class="${caps[i] ? 'on' : ''}" style="${caps[i] ? '--cc:' + gateColor(caps[i]) : ''}"></i>`).join('')}</span>
       <small>${al} ${L(al === 1 ? 'criatura' : 'criaturas', al === 1 ? 'creature' : 'creatures')}</small></span>`;
   }
@@ -820,7 +825,8 @@
     sc.add(new T.HemisphereLight(0xe4e8ff, 0x2a2440, 0.95));
     const sun = new T.DirectionalLight(0xffffff, 0.95);
     sun.position.set(7, 16, 9); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shm = (DH().GFX && DH().GFX.shm) || 1024;
+    sun.shadow.mapSize.set(shm, shm);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
     sc.add(sun);
 
@@ -897,6 +903,7 @@
 
     // duelistas
     for (const s of ['p', 'a']) {
+      if (!PORT.heroes[s]) continue; // criatura selvagem: sem duelista
       const av = (dh.AVS || []).find(a => a.id === PORT.heroes[s]) || (dh.AVS || [])[0];
       let md = null;
       try { if (av && dh.mkHuman) md = dh.mkHuman(av, null, 1, s === 'p' && dh.hsCur ? (dh.hsCur(av.id) || '') : ''); } catch (e) { console.warn('duelista', e); }
@@ -916,6 +923,17 @@
       P3.cam.updateProjectionMatrix();
     };
     fit();
+    // cria as criaturas uma vez e compila os materiais agora (evita travadas no meio da partida)
+    P3.glowTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+    try {
+      const warm = [];
+      for (const s of ['p', 'a']) for (const u of PORT.units[s]) { const md = monFor(u); md.root.position.set(0, 0, 0); sc.add(md.root); warm.push(md.root); }
+      for (const s of ['p', 'a']) { const b = mkSphere(PORT.units[s][0].cid, s); sc.add(b); warm.push(b); }
+      const gl = mkGlow('#ffffff'); sc.add(gl); warm.push(gl);
+      P3.r.compile(sc, P3.cam);
+      P3.r.render(sc, P3.cam);
+      for (const o of warm) sc.remove(o);
+    } catch (e) { console.warn('portal warm', e); }
     P3.ro = new ResizeObserver(fit); P3.ro.observe(host);
     P3.view = { frame: frame };
     P3.on = true;
@@ -976,7 +994,7 @@
     }
     Object.assign(P3, { r: null, sc: null, cam: null, host: null, view: null, cards: [], ball: null, roll: null, reticle: null, path: null, ring: null, parts: null, vortex: null, clouds: [], hum: {} });
     P3.mons = new Set();
-    for (const s of ['p', 'a']) for (const u of PORT.units[s] || []) { u.md = null; u.label = null; }
+    for (const s of ['p', 'a']) for (const u of PORT.units[s] || []) { u.md = null; u.label = null; u.keep = null; }
     if (!keepDom) {
       document.body.classList.remove('px-live');
       if (!['pick', 'cards'].includes(PORT.phase)) PORT.phase = 'pick';
@@ -1070,9 +1088,9 @@
       Lk.set(b.x + vx * 1.5, 0.3, b.z + vz * 1.5);
     } else if (m === 'battle' && P3.battleC) {
       const c = P3.battleC, a = P3.battleA + (P3.t - P3.battleT) * 0.035;
-      const big = P3.battleBig || 1, R = 7.4 * big;
-      P.set(c.x + Math.sin(a) * R, 2.6 + 0.9 * big, c.z + Math.cos(a) * R);
-      Lk.set(c.x, 1.1 + 0.4 * big, c.z);
+      const big = P3.battleBig || 1, R = 5.6 * big;
+      P.set(c.x + Math.sin(a) * R, 1.9 + 0.8 * big, c.z + Math.cos(a) * R);
+      Lk.set(c.x, 0.75 + 0.3 * big, c.z);
     } else if (m === 'land' && P3.landC) {
       const c = P3.landC, s = P3.landS === 'p' ? 1 : -1;
       P.set(c.x + 2.6 * s, 2.3, c.z + 4.3 * s);
@@ -1405,6 +1423,30 @@
   }
 
   /* --- esfera --- */
+  /* criatura de cada unidade: criada uma vez, ajustada ao tamanho da carta e reaproveitada */
+  function monFor(u) {
+    if (u.keep) return u.keep;
+    const T = window.THREE, dh = DH(), c = CARD()[u.cid];
+    const col = ELC[(c.el || [])[0]] || '#9ef';
+    let md = null;
+    try { if (dh.mkMonster) md = dh.mkMonster(c, null, 1); } catch (e) { console.warn('mkMonster', e); }
+    if (!md) { const m = new T.Mesh(new T.CapsuleGeometry(0.4, 1, 4, 8), new T.MeshStandardMaterial({ color: col })); m.position.y = 0.9; md = { root: new T.Group(), h: 1.8 }; md.root.add(m); }
+    md.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    let w = 1.2;
+    try { md.root.updateMatrixWorld(true); const b = new T.Box3().setFromObject(md.root); w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); } catch (e) {}
+    const h = md.h || 1.8;
+    const fit = Math.min(1, CARD_H / Math.max(0.3, h), CARD_W / Math.max(0.3, w));
+    md.fit = fit * (u.scale || 1);
+    md.hw = h * md.fit; // altura no mundo
+    u.keep = md;
+    return md;
+  }
+  function mkGlow(col) {
+    const T = window.THREE;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: new T.Color(col), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }));
+    sp.scale.set(5, 5, 1);
+    return sp;
+  }
   function mkSphere(cid, side) {
     const T = window.THREE, c = CARD()[cid];
     const col = new T.Color(ELC[(c.el || [])[0]] || '#9ef'), shell = side === 'p' ? 0x1fb7d6 : 0xd6305a;
@@ -1535,50 +1577,54 @@
       ud.bot.position.y = -p * 0.15; ud.band.scale.setScalar(1 + p * 1.6);
       ud.band.material.emissiveIntensity = 1.3 + p * 3;
     });
-    const flash = new T.PointLight(new T.Color(col), 4, 7);
-    flash.position.copy(pos).setY(1.2); P3.sc.add(flash);
+    const flash = mkGlow(col);
+    flash.position.copy(pos).setY(1.0); P3.sc.add(flash);
     P3.parts.emit(pos.clone().setY(0.6), col, 60, 4.5, 1.2);
     P3.parts.emit(pos.clone().setY(0.6), '#ffffff', 25, 3, 1);
     // pilar de luz
     const pil = new T.Mesh(new T.CylinderGeometry(0.6, 0.9, 6, 20, 1, true), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
     pil.position.copy(pos).setY(3); P3.sc.add(pil);
     ball.visible = false;
-    let md = null;
-    try { if (dh.mkMonster) md = dh.mkMonster(c, null, 1); } catch (e) { console.warn('mkMonster', e); }
-    if (!md) { const m = new T.Mesh(new T.CapsuleGeometry(0.4, 1, 4, 8), new T.MeshStandardMaterial({ color: col })); m.position.y = 0.9; md = { root: new T.Group(), h: 1.8 }; md.root.add(m); }
-    md.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const md = monFor(u), usc = md.fit || 1;
     md.root.position.set(pos.x, 0, pos.z);
     md.root.rotation.y = u.side === 'p' ? Math.PI : 0;
     md.root.scale.setScalar(0.01);
     P3.sc.add(md.root); P3.mons.add(md);
+    try { if (md.ctl) md.ctl.loop('idle'); } catch (e) {}
     u.md = md; u.pos = { x: pos.x, z: pos.z };
     sfx('roar');
     try { if (md.ctl) md.ctl.once('raise'); } catch (e) {}
     await tw(560, p => {
-      md.root.scale.setScalar(Math.max(0.01, back(p)));
-      flash.intensity = 4 * (1 - p);
+      md.root.scale.setScalar(Math.max(0.01, back(p) * usc));
+      flash.material.opacity = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.95;
+      flash.scale.setScalar(3 + p * 4);
       pil.material.opacity = 0.6 * (1 - p); pil.scale.set(1 - p * 0.6, 1 + p * 0.4, 1 - p * 0.6);
     });
-    P3.sc.remove(flash); P3.sc.remove(pil); pil.geometry.dispose(); pil.material.dispose();
-    md.root.scale.setScalar(1);
+    P3.sc.remove(flash); flash.material.dispose();
+    P3.sc.remove(pil); pil.geometry.dispose(); pil.material.dispose();
+    md.root.scale.setScalar(usc);
+    if ((u.scale || 1) > 1) { sfx('buzz'); P3.parts.emit(pos.clone().setY(0.3), '#ffffff', 40, 5); }
     setLabel(u);
     banner(c.n.toUpperCase() + '!', 'name', col);
   }
   function setLabel(u) {
     const T = window.THREE;
     if (!u.md) return;
-    if (u.label) { u.md.root.remove(u.label); u.label.material.map.dispose(); u.label.material.dispose(); }
+    for (const ch of u.md.root.children.slice()) if (ch.userData && ch.userData.pxLabel) { u.md.root.remove(ch); try { ch.material.map.dispose(); ch.material.dispose(); } catch (e) {} }
     const tex = labelTex(u);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
-    sp.scale.set(1.9, 0.6, 1); sp.position.y = (u.md.h || 1.8) + 0.65; sp.renderOrder = 20;
+    const k = 1 / (u.md.fit || 1);
+    sp.userData.pxLabel = 1;
+    sp.scale.set(1.9 * k, 0.6 * k, 1); sp.position.y = ((u.md.hw || u.md.h || 1.8) + 0.5) * k; sp.renderOrder = 20;
     u.md.root.add(sp); u.label = sp;
   }
   function slotPositions(slot) {
     const S = SLOTS[slot], P = onSlot(slot, 'p'), A = onSlot(slot, 'a'), both = P.length && A.length;
     const out = [];
-    const spread = (list, z) => list.forEach((u, i) => out.push([u, S.x + (i - (list.length - 1) / 2) * 1.1, z]));
-    spread(P, both ? S.z + 1.15 : S.z + (A.length ? 0 : 0.1));
-    spread(A, both ? S.z - 1.15 : S.z);
+    const big = Math.max(1, ...P.concat(A).map(u => u.scale || 1));
+    const spread = (list, z) => list.forEach((u, i) => out.push([u, S.x + (i - (list.length - 1) / 2) * 1.1 * big, z]));
+    spread(P, both ? S.z + 1.15 * (big > 1 ? big * 0.85 : 1) : S.z + (A.length ? 0 : 0.1));
+    spread(A, both ? S.z - 1.15 * (big > 1 ? big * 0.85 : 1) : S.z);
     return out;
   }
   async function layoutSlot(slot) {
@@ -1593,7 +1639,8 @@
     const md = u.md, p0 = md.root.position.clone(), D = DUEL[toSide || u.side];
     const s = mkSphere(u.cid, u.side); s.position.copy(p0).setY(0.9); s.scale.setScalar(0.01); P3.sc.add(s);
     P3.parts.emit(p0.clone().setY(1), ELC[(CARD()[u.cid].el || [])[0]] || '#fff', 24, 2.5);
-    await tw(320, p => { md.root.scale.setScalar(Math.max(0.01, 1 - p)); s.scale.setScalar(Math.max(0.01, p)); });
+    const s0 = md.root.scale.x;
+    await tw(320, p => { md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))); s.scale.setScalar(Math.max(0.01, p)); });
     P3.sc.remove(md.root); P3.mons.delete(md);
     u.md = null; u.label = null;
     await tw(520, p => { s.position.set(p0.x + (D.x - p0.x) * p, 0.9 + Math.sin(p * Math.PI) * 2.5 + p * 0.6, p0.z + (D.z - p0.z) * p); s.userData.spin.rotation.x += 0.25; s.scale.setScalar(1 - p * 0.5); }, eio);
@@ -1610,7 +1657,7 @@
     const T = window.THREE, f = PORT.field[slot];
     const B = { slot, gate: f, att: attacker, acts: [], u: { p: onSlot(slot, 'p'), a: onSlot(slot, 'a') } };
     PORT.phase = 'battle'; hudBot(); hudKeys(); hudTarget();
-    P3.battleBig = clamp(Math.max(...B.u.p.concat(B.u.a).map(u => (u.md && u.md.h) || 1.8)) / 2.1, 1, 1.45);
+    P3.battleBig = clamp(Math.max(...B.u.p.concat(B.u.a).map(u => (u.md && (u.md.hw || u.md.h)) || 1.4)) / CARD_H, 1, 1.8);
     P3.battleC = SLOTS[slot]; P3.battleA = Math.PI / 2 - 0.32; P3.battleT = P3.t;
     P3.camMode = 'battle';
     // criaturas se encaram
@@ -1670,7 +1717,8 @@
     for (const u of B.u[lose]) {
       if (u.md) {
         const md = u.md;
-        await tw(420, p => md.root.scale.setScalar(Math.max(0.01, 1 - p)));
+        const s0 = md.root.scale.x;
+        await tw(420, p => md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))));
         P3.sc.remove(md.root); P3.mons.delete(md);
       }
       u.md = null; u.label = null; u.state = 'out'; u.slot = -1; u.pos = null; u.bonus = 0;
@@ -1914,6 +1962,15 @@
     banner(w === 'p' ? L('VITÓRIA!', 'VICTORY!') : L('DERROTA', 'DEFEAT'), 'big', w === 'p' ? '#7dffa8' : '#ff5c8a');
     setTimeout(() => {
       if (PORT.phase !== 'over') return;
+      if (PORT.custom) {
+        const C = PORT.custom;
+        const txt = w === 'p' ? (C.winText || L('Você venceu o duelo.', 'You won the duel.')) : (C.loseText || L('Você perdeu este duelo.', 'You lost this duel.'));
+        modal(`<div class="px-box over ${w}"><h3>${w === 'p' ? L('Vitória!', 'Victory!') : L('Derrota', 'Defeat')}</h3>
+          <p>${L('Portais capturados', 'Portals captured')}: <b class="p">${PORT.caps.p.length}</b> × <b class="a">${PORT.caps.a.length}</b></p>
+          <p>${esc(txt)}</p>
+          <div class="row"><button class="btn pri" data-pxa="cdone">${L('Continuar', 'Continue')}</button></div></div>`);
+        return;
+      }
       modal(`<div class="px-box over ${w}"><h3>${w === 'p' ? L('Vitória!', 'Victory!') : L('Derrota', 'Defeat')}</h3>
         <p>${L('Portais capturados', 'Portals captured')}: <b class="p">${PORT.caps.p.length}</b> × <b class="a">${PORT.caps.a.length}</b></p>
         <p>${w === 'p' ? L('Você dominou o Campo de Portais.', 'You ruled the Portal Field.') : L('O rival dominou o campo desta vez.', 'The rival ruled the field this time.')}</p>
@@ -1958,11 +2015,39 @@
         if (P3.prevModal) { modal(P3.prevModal); } else modal(null);
         P3.prevModal = null; break;
       case 'leave': leave(); break;
+      case 'cdone': endCustom(PORT.winner === 'p' ? 'win' : 'lose'); break;
       case 'again': modal(null); p3dispose(); PORT.phase = 'cards'; startMatch(); break;
       case 'newteam': modal(null); p3dispose(); PORT.phase = 'pick'; renderPortal(); break;
     }
   }
+  function endCustom(r, toMenu) {
+    const C = PORT.custom; if (!C) return;
+    PORT.custom = null;
+    const caps = PORT.caps.p.length, capsA = PORT.caps.a.length;
+    modal(null);
+    p3dispose();
+    PORT.phase = 'pick';
+    const el = $('#s-portal'); if (el && !toMenu) el.hidden = true;
+    try { C.res({ win: r === 'win', quit: r === 'quit', toMenu: !!toMenu, caps, capsA }); } catch (e) { console.warn('portal', e); }
+  }
+  /* Duelo da história: cfg = { team, gates, habs, aiTeam, aiGates?, aiHabs?, aiHero (null = selvagem), aiName,
+     extra?, aiExtra?, aiScale?, bossIdx?, title?, winText?, loseText?, hero? } → Promise<{win, quit, toMenu, caps}> */
+  function customMatch(cfg) {
+    return new Promise(res => {
+      if (PORT.custom) endCustom('quit');
+      p3dispose();
+      PORT.custom = Object.assign({}, cfg, { res });
+      PORT.team = cfg.team.slice(0, 3);
+      PORT.gatesSel = (cfg.gates && cfg.gates.length ? cfg.gates : suggestGates(PORT.team)).slice(0, 3);
+      PORT.habsSel = (cfg.habs && cfg.habs.length ? cfg.habs : suggestHabs(PORT.team)).slice(0, 3);
+      PORT.phase = 'load';
+      const root = $('#pfRoot'); if (root) root.innerHTML = '';
+      portalShow('portal');
+      startMatch().catch(e => { console.warn('portal', e); endCustom('quit'); });
+    });
+  }
   function leave() {
+    if (PORT.custom) { endCustom('quit'); return; }
     modal(null);
     p3dispose();
     PORT.phase = 'pick';
@@ -1979,6 +2064,7 @@
     const b = e.target.closest('[data-a]');
     if (!b || b.disabled) return;
     if (b.dataset.a === 'portal') { e.stopImmediatePropagation(); e.preventDefault(); try { if (DH().closeModal) DH().closeModal(); } catch (er) {} openPortalMode(); }
+    else if (b.dataset.a === 'menu' && PORT.custom) { endCustom('quit', true); }
     else if (b.dataset.a === 'menu' && $('#pxArena')) { p3dispose(); }
   }, true);
 
@@ -2150,6 +2236,7 @@ body.px-live{padding:0!important;overflow:hidden}
     const orig = dh.show;
     dh.show = function (scr) {
       if (scr === 'portal') { portalShow('portal'); return; }
+      if (PORT.custom) endCustom('quit', true);
       p3dispose();
       const p = $('#s-portal'); if (p) p.hidden = true;
       return orig.apply(this, arguments);
@@ -2159,5 +2246,5 @@ body.px-live{padding:0!important;overflow:hidden}
     dh._portalPatched = true;
   }
   (function waitBoot() { if (window.__DH && window.__DH.show) { patchGame(); return; } setTimeout(waitBoot, 50); })();
-  window.__PORTAL = { open: openPortalMode, render: renderPortal, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction };
+  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC };
 })();

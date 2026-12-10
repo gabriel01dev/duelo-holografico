@@ -2933,7 +2933,7 @@ const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TY={cri:{n:'Criatura',pl:'Criaturas'},eq:{n:'Equipamento',pl:'Equipamentos'},mug:{n:'Magia',pl:'Magias'},atq:{n:'Ataque',pl:'Ataques'},loc:{n:'Local',pl:'Locais'}};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=40,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=41,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[
@@ -3820,7 +3820,7 @@ function syncForm(){const d=S.deck;const same=(a,b)=>a.length===b.length&&[...a]
 const AU={ctx:null,master:null,sg:null,mg:null,noise:null,raw:{},buf:{},mus:{},cur:null,curKey:'',want:'',unlocked:false};
 const SBASE='s/';
 const SND={"click":["x_click1","x_click2","x_click3","x_click4","x_click5"],"hover":["x_hover1","x_hover2","x_hover3"],"flip":["x_flip1","x_flip2","x_flip3","x_flip4","x_flip5","x_flip6"],"draw":["x_draw1","x_draw2","x_draw3","x_draw4"],"deny":["x_deny1","x_deny2","x_deny3","x_deny4"],"move":["x_move1","x_move2","x_move3","x_move4","x_move5"],"hit":["x_hit1","x_hit2","x_hit3","x_hit4","x_hit5","x_hit6","x_hit7","x_hit8","x_hit9"],"slash":["x_slash1","x_slash2","x_slash3","x_slash4","x_slash5"],"whoosh":["x_whoosh1","x_whoosh2","x_whoosh3","x_whoosh4","x_whoosh5","x_whoosh6","x_whoosh7"],"super":["x_super1","x_super2"],"gem":["x_gem1","x_gem2","x_gem3","x_gem4"],"coin":["x_coin1","x_coin2","x_coin3","x_coin4","x_coin5","x_coin6"],"fan":["x_fan1","x_fan2"],"pack":["x_pack1","x_pack2"],"shuffle":["x_shuffle1"],"fogo":["x_fogo1","x_fogo2","x_fogo3","x_fogo4","x_fogo5","x_fogo6","x_fogo7"],"agua":["x_agua1","x_agua2","x_agua3","x_agua4"],"terra":["x_terra1","x_terra2","x_terra3","x_terra4","x_terra5","x_terra6","x_terra7"],"ar":["x_ar1","x_ar2","x_ar3","x_ar4","x_ar5"],"spell":["x_spell1","x_spell2","x_spell3","x_spell4"],"shimmer":["x_shimmer1"],"heal":["x_heal1","x_heal2"],"boom":["x_boom1","x_boom2","x_boom3","x_boom4","x_boom5","x_boom6"],"roar":["x_roar1","x_roar2","x_roar3","x_roar4","x_roar5","x_roar6","x_roar7"],"hurt":["x_hurt1","x_hurt2","x_hurt3","x_hurt4","x_hurt5","x_hurt6"],"die":["x_die1","x_die2"],"turn":["x_turn1"],"gong":["x_gong1","x_gong2"],"bell":["x_bell1","x_bell2"],"riser":["x_riser1","x_riser2"],"resist":["x_resist1","x_resist2","x_resist3","x_resist4"],"zap":["x_zap1","x_zap2"],"buzz":["x_buzz1","x_buzz2","x_buzz3"],"chland":["x_chland1","x_chland2","x_chland3"],"chcreak":["x_chcreak1"],"chopen":["x_chopen1"],"lock":["x_lock1"],"bag":["x_bag1","x_bag2"],"page":["x_page1","x_page2","x_page3"],"cheer":["x_cheer1","x_cheer2"],"jwin":["x_jwin1"],"jlose":["x_jlose1"],"jach":["x_jach1"]};
-const MUS={menu:['mus_menu','mus_hero'],board:['mus_board'],battle:['mus_battle1','mus_battle2','mus_battle3','mus_battle4','mus_battle5'],winter:['mus_winter'],boss:['mus_boss'],victory:['mus_victory'],coll:['mus_coll']};
+const MUS={menu:['mus_menu','mus_hero'],board:['mus_board'],arena:['mus_battle3','mus_battle4','mus_battle2'],battle:['mus_battle1','mus_battle2','mus_battle3','mus_battle4','mus_battle5'],winter:['mus_winter'],boss:['mus_boss'],victory:['mus_victory'],coll:['mus_coll']};
 const VOL={m:.5,s:.85};
 try{const v=JSON.parse(localStorage.getItem('dh-audio')||'null');if(v){if(typeof v.m==='number')VOL.m=v.m;if(typeof v.s==='number')VOL.s=v.s}}catch(e){}
 function saveVol(){try{localStorage.setItem('dh-audio',JSON.stringify(VOL))}catch(e){}}
@@ -3859,6 +3859,10 @@ function sfx(n){if(window.DH_AUTOPLAY)return;try{const s=(k,o)=>samp(k,o||{});sw
  case 'lose':s('jlose',{ex:1,v:.9});duckFor(6000);break;
  case 'ach':s('jach',{ex:1,v:.9});duckFor(3600);break;
  case 'cheer':s('cheer',{v:.6});break;
+ case 'launch':s('whoosh',{v:1});s('boom',{v:.4,rate:1.3});break;
+ case 'clash':s('gong',{v:.6});s('boom',{v:.55,t:.05});s('roar',{v:.45,t:.12});break;
+ case 'tick':s('click',{v:.75,rate:1.6});break;
+ case 'supercut':s('super',{v:.9});s('whoosh',{v:.6});break;
  default:s(n);
 }}catch(e){}}
 /* música: elementos <audio> passando por um GainNode (funciona também no iOS) */

@@ -100,6 +100,23 @@
     gate: { n: ['Carta de Portal', 'Portal Card'], d: ['Libera uma carta de portal nova.', 'Unlocks a new portal card.'], price: 200, ic: '⬡' },
     hab: { n: ['Carta de Habilidade', 'Ability Card'], d: ['Libera uma habilidade nova.', 'Unlocks a new ability.'], price: 250, ic: '✦' },
   };
+  // criaturas à venda: o estoque cresce conforme a história avança
+  const SHOP_MON = [
+    { id: 'c5', need: null }, { id: 'c8', need: null },
+    { id: 'c6', need: 'lyra' }, { id: 'starters', need: 'lyra' },
+    { id: 'c4', need: 'bran' }, { id: 'c16', need: 'bran' },
+  ];
+  const BALL_SHOP = [['ouro', 300], ['arco', 450], ['galaxia', 600]];
+  function monPrice(id) { const P = PT(), g = P.gPow ? P.gPow(id) : 450; return Math.max(350, Math.min(900, Math.round(g * 1.25 / 50) * 50)); }
+  function shopMons() {
+    const out = [];
+    for (const m of SHOP_MON) {
+      if (m.need && !ST.beaten[m.need]) continue;
+      if (m.id === 'starters') { for (const id of STARTERS) if (!out.includes(id)) out.push(id); }
+      else if (!out.includes(m.id)) out.push(m.id);
+    }
+    return out;
+  }
   const NPC0 = [
     { id: 'oren', name: ['Mestre Oren', 'Master Oren'], x: 20, y: 41, f: 'up', av: 'dante', role: 'mentor' },
     { id: 'zeca', name: ['Zeca', 'Zeca'], x: 13, y: 35, f: 'right', av: 'kael', role: 'guard' },
@@ -844,11 +861,11 @@
       const team = [pick, 'c6', 'c10'];
       const el = (CARD()[pick].el || [])[0];
       const gate = { terra: 'l1', fogo: 'l2', agua: 'l3', ar: 'l4' }[el] || 'l10';
-      const r = await duel({ team, extra: d.extra, aiName: npcName(d), aiHero: W3.cast.lyra, aiGates: [gate, 'l10', 'l5'], title: L('DUELO RIVAL!', 'RIVAL DUEL!') });
+      const r = await duel({ team, extra: d.extra, aiName: npcName(d), aiHero: W3.cast.lyra, aiGates: [gate, 'l10', 'l5'], music: 'boss', title: L('DUELO RIVAL!', 'RIVAL DUEL!') });
       if (r.toMenu) return;
       if (r.win) {
         ST.beaten.lyra = 1; ST.coins += d.coins; save(true); hud();
-        await say([L('Tá bom, tá bom… você venceu. Toma ' + d.coins + ' moedas.', 'Fine, fine… you won. Take ' + d.coins + ' coins.'), L('O guardião está na clareira. Não perca para ele, hein? Fica feio para nós dois.', 'The guardian is in the clearing. Don\'t lose to him, ok? It\'d look bad for both of us.')], w);
+        await say([L('Tá bom, tá bom… você venceu. Toma ' + d.coins + ' moedas.', 'Fine, fine… you won. Take ' + d.coins + ' coins.'), L('O guardião está na clareira. Não perca para ele, hein? Fica feio para nós dois.', 'The guardian is in the clearing. Don\'t lose to him, ok? It\'d look bad for both of us.'), L('(A Loja da Vila recebeu criaturas novas!)', '(The Village Shop got new creatures!)')], w);
         await walkChar(n, ['left', 'up', 'up']);
         n.gone = true; W3.sc.remove(n.g);
       } else await lost(w);
@@ -864,7 +881,7 @@
       if (r.win) {
         ST.beaten.bran = 1; ST.badge = 1; ST.coins += d.coins; ST.done = true; save(true); hud();
         sfx('win');
-        await say([L('Incrível… o Bramblor voltou ao tamanho normal. A Fenda perdeu um anel!', 'Incredible… Bramblor is back to normal size. The Rift lost a ring!'), L('Receba a Insígnia da Raiz e ' + d.coins + ' moedas.', 'Take the Root Badge and ' + d.coins + ' coins.')], w);
+        await say([L('Incrível… o Bramblor voltou ao tamanho normal. A Fenda perdeu um anel!', 'Incredible… Bramblor is back to normal size. The Rift lost a ring!'), L('Receba a Insígnia da Raiz e ' + d.coins + ' moedas.', 'Take the Root Badge and ' + d.coins + ' coins.'), L('(A Loja da Vila recebeu criaturas raras!)', '(The Village Shop got rare creatures!)')], w);
         await chapterEnd();
       } else await lost(w);
       return;
@@ -930,7 +947,7 @@
       if (res.toMenu) return;
       if (res.quit) { await say([L('Você fugiu do duelo.', 'You ran from the duel.')]); return; }
       if (!res.win) { await say([L(cn(cid) + ' fugiu para o mato.', cn(cid) + ' fled into the grass.')]); return; }
-      ST.coins += 30; hud();
+      ST.coins += 45; hud();
       const have = ST.team.includes(cid) || ST.box.includes(cid);
       if (ST.items.sphere > 0) {
         const ok = await ask(L(cn(cid) + ' está estável. Usar uma Esfera Vazia para capturar? (' + ST.items.sphere + ' na mochila)', cn(cid) + ' is stable. Use an Empty Sphere to catch it? (' + ST.items.sphere + ' in bag)') + (have ? L(' Você já tem uma.', ' You already have one.') : ''), [[L('Capturar', 'Catch'), 1], [L('Deixar ir', 'Let go'), 0]], { cid });
@@ -944,7 +961,7 @@
           } else { ST.coins += 50; await say([L('Repetida! Você trocou a cópia por 50 moedas.', 'Duplicate! You traded the copy for 50 coins.')]); }
           save(true); hud();
         }
-      } else await say([L('Você venceu e ganhou 30 moedas. Compre Esferas Vazias na loja para capturar.', 'You won and earned 30 coins. Buy Empty Spheres at the shop to catch.')]);
+      } else await say([L('Você venceu e ganhou 45 moedas. Compre Esferas Vazias na loja para capturar.', 'You won and earned 45 coins. Buy Empty Spheres at the shop to catch.')]);
     } finally { W3.busy = false; }
   }
   function pause() {
@@ -1038,7 +1055,8 @@
     } else if (menuTab === 'bag') {
       body = `<div class="st-items">${['sphere', 'tonic'].map(k => `<div class="st-item"><i>${ITEMS[k].ic}</i><div><b>${esc(L(...ITEMS[k].n))} × ${ST.items[k] || 0}</b><small>${esc(L(...ITEMS[k].d))}</small></div>
         ${k === 'tonic' ? (ST.tonicOn ? `<span class="st-tag">${L('Ativo', 'Active')}</span>` : `<button class="btn sm" data-sa="usetonic" ${ST.items.tonic ? '' : 'disabled'}>${L('Usar', 'Use')}</button>`) : ''}</div>`).join('')}
-        <div class="st-item"><i>◆</i><div><b>${L('Insígnias', 'Badges')}: ${ST.badge}/6</b><small>${L('Vitórias', 'Wins')}: ${ST.wins} · ${L('Capturas', 'Catches')}: ${ST.caught}</small></div></div></div>`;
+        <div class="st-item"><i>◆</i><div><b>${L('Insígnias', 'Badges')}: ${ST.badge}/6</b><small>${L('Vitórias', 'Wins')}: ${ST.wins} · ${L('Capturas', 'Catches')}: ${ST.caught}</small></div></div></div>
+        <h4 class="st-h4">${L('Sua esfera', 'Your sphere')}</h4>${P.ballHTML ? P.ballHTML() : ''}`;
     } else {
       const gc = id => `<button class="st-cc ${ST.dG.includes(id) ? 'on' : ''}" style="--cc:${P.gateColor ? P.gateColor(id) : '#9ef'}" data-sa="dg" data-v="${id}"><em>${L('PORTAL', 'PORTAL')}</em><b>${esc(P.gateName ? P.gateName(id) : id)}</b><small>${esc(P.gateText ? P.gateText(id) : '')}</small></button>`;
       const hc = id => `<button class="st-cc ${ST.dH.includes(id) ? 'on' : ''}" style="--cc:${P.habColor ? P.habColor(id) : '#9ef'}" data-sa="dh" data-v="${id}"><em>${L('HABILIDADE', 'ABILITY')}</em><b>${esc(P.habName ? P.habName(id) : id)}</b><small>${esc(P.habText ? P.habText(id) : '')}</small></button>`;
@@ -1059,12 +1077,48 @@
     panel(`<div class="st-pbox"><div class="st-ph"><h3>${L('Loja da Vila', 'Village Shop')}</h3><button class="st-x" data-sa="close" aria-label="close">✕</button></div>
       <div class="st-wallet">${L('Suas moedas', 'Your coins')}: <b>${ST.coins} ●</b></div>
       ${msg ? `<div class="st-msg">${esc(msg)}</div>` : ''}
-      <div class="st-items">
+      <div class="st-tabs">${[['itens', L('Itens', 'Items')], ['mons', L('Criaturas', 'Creatures')], ['balls', L('Esferas', 'Spheres')]].map(([k, n]) => `<button class="${k === shopTab ? 'on' : ''}" data-sa="stab" data-v="${k}">${n}</button>`).join('')}</div>
+      ${shopTab === 'mons' ? monShopHTML() : shopTab === 'balls' ? ballShopHTML() : `<div class="st-items">
         ${row('sphere', false, ' · ' + L('tem', 'have') + ' ' + (ST.items.sphere || 0))}
         ${row('tonic', false, ' · ' + L('tem', 'have') + ' ' + (ST.items.tonic || 0))}
         ${row('gate', !nextGate, nextGate ? ' · ' + L('próxima', 'next') + ': ' + (P.gateName ? P.gateName(nextGate) : nextGate) : ' · ' + L('esgotado', 'sold out'))}
         ${row('hab', !nextHab, nextHab ? ' · ' + L('próxima', 'next') + ': ' + (P.habName ? P.habName(nextHab) : nextHab) : ' · ' + L('esgotado', 'sold out'))}
-      </div></div>`);
+      </div>`}</div>`);
+  }
+  let shopTab = 'itens';
+  const owned = id => ST.team.includes(id) || ST.box.includes(id);
+  function monShopHTML() {
+    const list = shopMons(), P = PT();
+    const next = !ST.beaten.lyra ? L('Vença a rival Lyra para liberar mais criaturas.', 'Beat your rival Lyra to unlock more creatures.') : !ST.beaten.bran ? L('Vença o guardião para liberar mais criaturas.', 'Beat the guardian to unlock more creatures.') : '';
+    return `<p class="mut sm">${L('Ganhe moedas vencendo treinadores e criaturas selvagens.', 'Earn coins by beating trainers and wild creatures.')} ${next}</p>
+      <div class="st-items">${list.map(id => { const c = CARD()[id] || {}, pr = monPrice(id), have = owned(id);
+        return `<div class="st-item st-mitem"><img src="${kSrc(id)}" onerror="this.src='${pSrc(id)}'" alt=""><div><b>${esc(c.n)}</b><small>${P.gPow ? P.gPow(id) : ''} ${L('Poder', 'Power')} · ${(c.el || []).map(elN).join('/')}</small></div>
+          ${have ? `<span class="st-tag">${L('Já tem', 'Owned')}</span>` : `<button class="btn sm pri" data-sa="buymon" data-v="${id}" ${ST.coins < pr ? 'disabled' : ''}>${pr} ●</button>`}</div>`; }).join('')}</div>`;
+  }
+  function ballShopHTML() {
+    const P = PT(), pv = P.ballPref ? P.ballPref() : { own: [], c: 'el' };
+    const B = id => (P.BALLS || []).find(b => b.id === id) || { n: [id, id] };
+    return `<p class="mut sm">${L('Acabamentos especiais para a sua esfera. Também valem no Campo de Portais.', 'Special finishes for your sphere. They also work in the Portal Field.')}</p>
+      <div class="st-items">${BALL_SHOP.map(([id, pr]) => { const have = pv.own.includes(id), on = pv.c === id;
+        return `<div class="st-item"><i class="st-bi ${id}"></i><div><b>${esc(L(...B(id).n))}</b><small>${on ? L('Equipada', 'Equipped') : have ? L('Sua', 'Yours') : ''}</small></div>
+          ${have ? (on ? `<span class="st-tag">${L('Em uso', 'In use')}</span>` : `<button class="btn sm" data-pxa="ballc" data-v="${id}">${L('Usar', 'Use')}</button>`) : `<button class="btn sm pri" data-sa="buyball" data-v="${id}" ${ST.coins < pr ? 'disabled' : ''}>${pr} ●</button>`}</div>`; }).join('')}</div>
+      <p class="mut sm">${L('Escolha a cor da esfera em Menu › Mochila.', 'Pick your sphere color in Menu › Bag.')}</p>`;
+  }
+  function buyMon(id) {
+    const pr = monPrice(id);
+    if (!shopMons().includes(id) || owned(id) || ST.coins < pr) { sfx('deny'); return; }
+    ST.coins -= pr;
+    if (ST.team.length < 3) ST.team.push(id); else ST.box.push(id);
+    sfx('cheer'); save(true); hud();
+    openShop(cn(id) + (ST.team.includes(id) ? L(' entrou na sua equipe!', ' joined your team!') : L(' foi para a reserva (Menu › Equipe).', ' went to storage (Menu › Team).')));
+  }
+  function buyBall(id) {
+    const pr = (BALL_SHOP.find(b => b[0] === id) || [])[1], P = PT();
+    if (!pr || ST.coins < pr || !P.ballOwn) { sfx('deny'); return; }
+    ST.coins -= pr; P.ballOwn(id);
+    try { const v = P.ballPref(); v.c = id; localStorage.setItem('dh-ball', JSON.stringify(v)); } catch (e) {}
+    sfx('ach'); save(true); hud();
+    openShop(L('Esfera nova equipada!', 'New sphere equipped!'));
   }
   function buy(k) {
     const P = PT(), it = ITEMS[k];
@@ -1155,9 +1209,16 @@
       case 'save': save(); break;
       case 'quit': closePanel(true); save(true); try { DH().show('menu'); } catch (er) {} break;
       case 'buy': buy(v); break;
+      case 'stab': shopTab = v; sfx('click'); openShop(); break;
+      case 'buymon': buyMon(v); break;
+      case 'buyball': buyBall(v); break;
       case 'starter': if (W3.onStarter) { sfx('cheer'); W3.onStarter(v); } break;
     }
   }, true);
+  window.addEventListener('dh-ball', () => {
+    const pn = $('#stPanel'); if (!pn || pn.hidden) return;
+    if (pn.querySelector('.st-tabs [data-sa="stab"]')) openShop(); else if (menuTab === 'bag') openMenu();
+  });
   // botão "História" do menu principal
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-a="story"]');
@@ -1208,7 +1269,14 @@ body.st-live #tbar,body.st-live #tabbar{display:none!important}
 .st-tabs{display:flex;gap:6px;margin:6px 0 10px}.st-tabs button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#cfe;font:700 14px var(--disp,sans-serif);cursor:pointer}.st-tabs .on{background:#1f8aaa;color:#fff}
 .st-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .st-pbox .mut{color:#9fb0d6;font-size:14px}.st-pbox .sm{font-size:12px}
-.st-items{display:flex;flex-direction:column;gap:8px}.st-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
+.st-items{display:flex;flex-direction:column;gap:8px}
+.st-mitem img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
+.st-item>div{flex:1;min-width:0}
+.st-h4{margin:14px 0 4px;font:800 14px var(--disp,sans-serif);letter-spacing:.04em}
+.st-bi{width:34px;height:34px;border-radius:50%;flex:none;box-shadow:inset -4px -6px 0 rgba(0,0,0,.28),inset 3px 4px 0 rgba(255,255,255,.35)}
+.st-bi.ouro{background:linear-gradient(135deg,#fff3b0,#ffc933 45%,#b8860b)}
+.st-bi.arco{background:conic-gradient(#ff5a5a,#ffd166,#7dffa8,#5ef0ff,#8e7dff,#ff5fa2,#ff5a5a)}
+.st-bi.galaxia{background:radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(circle at 65% 60%,#fff 0 4%,transparent 5%),#3a2a8a}.st-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
 .st-item>i{font-style:normal;font-size:24px;width:34px;text-align:center;color:#5ef0ff}.st-item>div{flex:1;min-width:0}.st-item b{display:block}.st-item small{color:#9fb0d6}
 .st-tag{color:#7dffa8;font-weight:700}
 .st-wallet{margin-bottom:8px;color:#ffd166}.st-msg{background:rgba(125,255,168,.12);color:#7dffa8;border-radius:10px;padding:6px 10px;margin-bottom:8px}

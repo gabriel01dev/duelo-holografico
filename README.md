@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **40**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **41**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,15 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 41
+
+- Campo de Portais mais frenético: a esfera corre mais rápido, as animações entre as jogadas ficaram mais curtas e o rival joga mais depressa
+- Cronômetro de 15 segundos para arremessar (com aviso nos últimos 5); se o tempo acabar, a esfera sai sozinha
+- Música mais épica na arena (as faixas de batalha mais rápidas e a do chefe nos duelos com a rival e o guardião), som de impacto ao lançar a esfera e no início de cada batalha
+- Esfera personalizável: por padrão ela tem a cor do elemento da criatura; dá para escolher 8 cores na tela de cartas do Campo de Portais ou em Menu › Mochila na História
+- Loja da Vila (História) agora vende criaturas, e o estoque cresce quando você vence a rival e o guardião; também vende esferas Dourada, Arco-íris e Galáxia
+- Batalhas contra criaturas selvagens dão 45 moedas
 
 ## Novidades da versão 40
 

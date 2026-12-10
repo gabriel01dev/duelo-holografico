@@ -144,8 +144,9 @@
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) SLOTS.push({ x: (c - 1) * 4.1, z: (r - 1) * 4.2 });
   const DUEL = { p: { x: -0.9, z: 12.6 }, a: { x: 0.9, z: -12.6 } };
   const START = { p: { x: -0.6, z: 10.5 }, a: { x: 0.6, z: -10.5 } };
-  const BASE_DEC = 3.1, DMAX = 24, CURV = 1.9;
-  const MAG_V = 1.7, MAG_W = 5, STEER = 1.6, SPIN = 0.9; // atração do portal e efeito na esfera
+  const BASE_DEC = 5.0, DMAX = 24, CURV = 3.0;
+  const MAG_V = 2.1, MAG_W = 7, STEER = 2.1, SPIN = 0.8;
+  const CLOCK = 15; // segundos para arremessar // atração do portal e efeito na esfera
   const CARD_H = 1.4, CARD_W = 1.8;          // tamanho máximo da criatura em cima da carta
 
   /* ============ estado ============ */
@@ -193,7 +194,7 @@
     let sp = Math.hypot(b.vx, b.vz);
     if (sp < 0.04) { b.vx = b.vz = 0; b.stop = true; return; }
     if (b.k.curve) {
-      const w = Math.min(2.4, CURV / Math.max(sp, 0.45)) * b.k.curve * dt;
+      const w = Math.min(3.6, CURV / Math.max(sp, 0.45)) * b.k.curve * dt;
       const c = Math.cos(w), s = Math.sin(w);
       const vx = b.vx * c - b.vz * s, vz = b.vx * s + b.vz * c;
       b.vx = vx; b.vz = vz;
@@ -415,6 +416,8 @@
         <div class="px-cgrid">${gt}</div>
         <div class="pf-sel">${L('Habilidades (uso único)', 'Abilities (single use)')}: <b>${PORT.habsSel.length}/3</b> <button class="btn sm" data-pxa="hauto">${L('Sugerir', 'Suggest')}</button></div>
         <div class="px-cgrid">${hb}</div>
+        <div class="pf-sel">${L('Sua esfera', 'Your sphere')} <small class="px-mut">${L('(“Elemento” usa a cor do elemento de cada criatura)', '(“Element” uses each creature\'s element color)')}</small></div>
+        ${ballHTML()}
         <div class="pf-actions"><button class="btn pri big" data-pxa="start" ${PORT.gatesSel.length === 3 && PORT.habsSel.length === 3 ? '' : 'disabled'}>${L('Entrar na arena', 'Enter the arena')}</button></div>
       </div>`;
       return;
@@ -467,6 +470,7 @@
     if (!ok) return;
     PORT.busy = false;
     banner(C && C.title ? C.title : L('DUELO DE PORTAIS!', 'PORTAL DUEL!'), 'big');
+    try { if (DH().music) DH().music((C && (C.music || (C.bossIdx != null ? 'boss' : null))) || 'arena'); } catch (e) {}
     await wait(900);
     if (P3.on) await startTurn('p');
   }
@@ -483,6 +487,7 @@
           <div class="px-turn" id="pxTurn"></div>
           <div class="px-pl a" id="pxPlA"></div>
         </div>
+        <div class="px-clock" id="pxClock" hidden></div>
         <button class="px-quit" data-pxa="quit" title="${L('Sair', 'Quit')}">✕</button>
         <div class="px-msg" id="pxMsg"></div>
         <div class="px-tgt" id="pxTgt" hidden></div>
@@ -1108,6 +1113,7 @@
         G.g.scale.setScalar(1 + Math.sin(P3.t * 12) * 0.1);
       }
     }
+    clockFrame(dt);
     // esfera rolando
     if (P3.roll) rollFrame(dt);
     // retícula
@@ -1146,9 +1152,33 @@
     if (P3.parts) P3.parts.update(mdt);
     if (P3.big) P3.big.update(mdt);
     if (P3.vortex) P3.vortex.rotateZ(dt * 0.12);
+    if (P3.ball && P3.ball.userData.rainbow) P3.ball.userData.top.material.color.setHSL((P3.t * 0.35) % 1, 0.85, 0.55);
     for (const c of P3.clouds) { c.userData.a += dt * 0.004; c.position.x = Math.cos(c.userData.a) * c.userData.r; c.position.z = Math.sin(c.userData.a) * c.userData.r; }
     camFrame(dt);
     P3.r.render(P3.sc, P3.cam);
+  }
+
+  /* cronômetro: com portal no campo, o jogador tem CLOCK segundos para arremessar */
+  function clockFrame(dt) {
+    const el = $('#pxClock'); if (!el) return;
+    const md = $('#pxModal');
+    const run = PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'power') && fieldSlots().length > 0 && PORT.clock > 0;
+    el.hidden = !(PORT.turn === 'p' && (PORT.phase === 'aim' || PORT.phase === 'power' || PORT.phase === 'gate') && PORT.clock > 0);
+    if (!run || (md && !md.hidden && !md.classList.contains('low'))) return;
+    PORT.clock -= dt;
+    const s = Math.max(0, Math.ceil(PORT.clock));
+    if (s !== PORT.clockS) {
+      PORT.clockS = s;
+      el.textContent = s; el.classList.toggle('hot', s <= 5);
+      if (s <= 5 && s > 0) { sfx('tick'); el.classList.remove('beat'); void el.offsetWidth; el.classList.add('beat'); }
+    }
+    el.style.setProperty('--cp', Math.max(0, PORT.clock / CLOCK));
+    if (PORT.clock <= 0) {
+      PORT.clock = 0; el.hidden = true;
+      banner(L('TEMPO!', 'TIME!'), 'bad', '#ffb547'); sfx('deny');
+      if (PORT.phase === 'aim') { startPower(); PORT.meter = 0.2 + Math.random() * 0.6; }
+      if (PORT.phase === 'power') release();
+    }
   }
 
   /* ============ câmera ============ */
@@ -1202,7 +1232,7 @@
   function camFrame(dt) {
     if (!P3.cam) return;
     const g = camGoal();
-    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 6 : P3.camMode === 'super' ? 5 : 4));
+    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 8 : P3.camMode === 'super' ? 5 : 5));
     P3.camAt.p.lerp(g.P, k); P3.camAt.l.lerp(g.Lk, k);
     P3.cam.position.copy(P3.camAt.p);
     // tremor de câmera
@@ -1389,7 +1419,7 @@
     if (!canThrow) {
       hudMsg(side === 'p' ? L('Você não tem jogada. A vez passa.', 'You have no move. Turn passes.') : L('O rival não tem jogada.', 'The rival has no move.'));
       hudTop(); hudBot();
-      await wait(1100);
+      await wait(700);
       const o = other(side), oCan = tray(o).length && (fieldSlots().length || (PORT.hand[o].length && emptySlots().length));
       if (!oCan && !PORT.units[o].some(u => u.state === 'field')) { finishMatch(PORT.caps.p.length >= PORT.caps.a.length ? 'p' : 'a'); return; }
       return startTurn(other(side));
@@ -1404,6 +1434,7 @@
       }
       PORT.phase = 'aim';
       P3.camMode = 'aim';
+      PORT.clock = CLOCK; PORT.clockS = CLOCK + 1;
       hudMsg(fieldSlots().length ? L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.') : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
       banner(L('SUA VEZ', 'YOUR TURN'), 'turn', '#5ef0ff');
       updateLock(); recalcShot(); hudAll(); hudTarget();
@@ -1413,7 +1444,7 @@
       hudAll(); hudTarget();
       banner(L('VEZ DO RIVAL', 'RIVAL\'S TURN'), 'turn', '#ff5c8a');
       sfx('turn');
-      await wait(700);
+      await wait(320);
       await aiTurn();
     }
   }
@@ -1485,7 +1516,7 @@
     P3.cards.push(rec);
     sfx('flip');
     const sx = D.x, sz = D.z;
-    await tw(650, p => {
+    await tw(470, p => {
       cm.g.position.set(sx + (S.x - sx) * p, 1.5 * (1 - p) + Math.sin(p * Math.PI) * 2.2 + 0.01, sz + (S.z - sz) * p);
       cm.inner.rotation.y = (1 - p) * Math.PI * 4;
     }, eo);
@@ -1493,7 +1524,7 @@
     cm.edge.visible = true;
     P3.parts.emit(new T.Vector3(S.x, 0.1, S.z), side === 'p' ? '#5ef0ff' : '#ff5c8a', 26, 3, 0.6);
     sfx('holo');
-    await wait(200);
+    await wait(80);
   }
 
   /* --- arremesso do jogador --- */
@@ -1577,20 +1608,63 @@
     sp.scale.set(5, 5, 1);
     return sp;
   }
+  /* personalização da esfera: padrão = cor do elemento da criatura; a faixa brilhante mostra o dono */
+  const BALLS = [
+    { id: 'el', n: ['Elemento', 'Element'] },
+    { id: 'azul', n: ['Azul', 'Blue'], c: '#2f8cff' },
+    { id: 'verm', n: ['Vermelha', 'Red'], c: '#e63946' },
+    { id: 'verde', n: ['Verde', 'Green'], c: '#2bb673' },
+    { id: 'roxa', n: ['Roxa', 'Purple'], c: '#8e44ff' },
+    { id: 'rosa', n: ['Rosa', 'Pink'], c: '#ff5fa2' },
+    { id: 'lar', n: ['Laranja', 'Orange'], c: '#ff8a1f' },
+    { id: 'preta', n: ['Preta', 'Black'], c: '#1d1f2e' },
+    { id: 'branca', n: ['Branca', 'White'], c: '#eef1ff' },
+    { id: 'ouro', n: ['Dourada', 'Gold'], c: '#ffc933', lock: 1, metal: 1 },
+    { id: 'arco', n: ['Arco-íris', 'Rainbow'], c: '#ff5fa2', lock: 1, rainbow: 1 },
+    { id: 'galaxia', n: ['Galáxia', 'Galaxy'], c: '#3a2a8a', lock: 1, stars: 1 },
+  ];
+  function ballPref() {
+    let v = null; try { v = JSON.parse(localStorage.getItem('dh-ball') || 'null'); } catch (e) {}
+    v = v && typeof v === 'object' ? v : {};
+    if (!Array.isArray(v.own)) v.own = [];
+    if (!BALLS.some(b => b.id === v.c)) v.c = 'el';
+    const b = BALLS.find(x => x.id === v.c);
+    if (b.lock && !v.own.includes(b.id)) v.c = 'el';
+    return v;
+  }
+  function setBallPref(v) { try { localStorage.setItem('dh-ball', JSON.stringify(v)); } catch (e) {} }
+  function ballOwn(id) { const v = ballPref(); if (!v.own.includes(id)) v.own.push(id); setBallPref(v); }
+  function ballHTML() {
+    injectCSS();
+    const v = ballPref();
+    return `<div class="px-balls">${BALLS.map(b => {
+      const locked = b.lock && !v.own.includes(b.id);
+      const bg = b.id === 'el' ? 'conic-gradient(#ff5a36 0 25%,#3b9dff 0 50%,#d0954f 0 75%,#d8f6ff 0)' : b.rainbow ? 'conic-gradient(#ff5a5a,#ffd166,#7dffa8,#5ef0ff,#8e7dff,#ff5fa2,#ff5a5a)' : b.stars ? 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(circle at 65% 60%,#fff 0 4%,transparent 5%),#3a2a8a' : b.metal ? 'linear-gradient(135deg,#fff3b0,#ffc933 45%,#b8860b)' : b.c;
+      return `<button type="button" class="px-bs ${v.c === b.id ? 'on' : ''} ${locked ? 'lk' : ''}" data-pxa="ballc" data-v="${b.id}" title="${esc(L(...b.n))}${locked ? ' — ' + esc(L('compre na Loja da Vila (História)', 'buy it at the Village Shop (Story)')) : ''}" ${locked ? 'disabled' : ''}><i style="background:${bg}"></i><small>${esc(L(...b.n))}</small></button>`;
+    }).join('')}</div>`;
+  }
   function mkSphere(cid, side) {
     const T = window.THREE, c = CARD()[cid];
-    const col = new T.Color(ELC[(c.el || [])[0]] || '#9ef'), shell = side === 'p' ? 0x1fb7d6 : 0xd6305a;
+    const col = new T.Color(ELC[(c.el || [])[0]] || '#9ef');
+    const pref = side === 'p' ? BALLS.find(b => b.id === ballPref().c) : BALLS[0];
+    const shellC = pref.id === 'el' ? col.clone() : new T.Color(pref.c);
+    const own = new T.Color(side === 'p' ? 0x5ef0ff : 0xff4a7a);
     const g = new T.Group();
-    const top = new T.Mesh(new T.SphereGeometry(BR, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: shell, metalness: 0.6, roughness: 0.25 }));
-    const bot = new T.Mesh(new T.SphereGeometry(BR, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new T.MeshStandardMaterial({ color: 0x1a1d2e, metalness: 0.5, roughness: 0.35 }));
-    const band = new T.Mesh(new T.TorusGeometry(BR * 1.01, BR * 0.09, 8, 32), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.3 }));
+    const top = new T.Mesh(new T.SphereGeometry(BR, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: shellC, metalness: pref.metal ? 0.45 : 0.3, roughness: pref.metal ? 0.22 : 0.3, emissive: pref.stars ? new T.Color(0x1a1050) : shellC.clone().multiplyScalar(pref.metal ? 0.35 : 0.15) }));
+    const bot = new T.Mesh(new T.SphereGeometry(BR, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new T.MeshStandardMaterial({ color: pref.stars ? new T.Color(0x1a1238) : shellC.clone().multiplyScalar(0.5), metalness: 0.3, roughness: 0.4, emissive: shellC.clone().multiplyScalar(0.08) }));
+    const band = new T.Mesh(new T.TorusGeometry(BR * 1.01, BR * 0.09, 8, 32), new T.MeshStandardMaterial({ color: own, emissive: own, emissiveIntensity: 1.3 }));
     band.rotation.x = Math.PI / 2;
     const gem = new T.Mesh(new T.OctahedronGeometry(BR * 0.28), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.6 }));
     gem.position.y = BR * 0.98;
     top.castShadow = bot.castShadow = true;
     const spin = new T.Group(); spin.add(top, bot, band, gem);
+    if (pref.stars) {
+      const pts = []; for (let i = 0; i < 40; i++) { const v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5).normalize().multiplyScalar(BR * 1.005); pts.push(v); }
+      const st = new T.Points(new T.BufferGeometry().setFromPoints(pts), new T.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.95 }));
+      spin.add(st);
+    }
     g.add(spin);
-    g.userData = { spin, top, bot, band, gem, col };
+    g.userData = { spin, top, bot, band, gem, col, rainbow: !!pref.rainbow };
     return g;
   }
   async function doThrow(side, u, th, p, S) {
@@ -1600,16 +1674,16 @@
     const h = P3.hum[side];
     try { if (h && h.ctl) h.ctl.once('cast'); } catch (e) {}
     if (h && h.root) { const a = Math.atan2(Math.sin(th), Math.cos(th)); h.root.rotation.y = a; }
-    await wait(260);
+    await wait(120);
     if (P3.ball) { P3.sc.remove(P3.ball); P3.ball = null; }
     const ball = mkSphere(u.cid, side);
     P3.sc.add(ball); P3.ball = ball;
     u.state = 'roll';
     hudBot();
-    sfx('slash');
+    sfx('launch');
     const hx = D.x + Math.sin(th) * 0.5, hz = D.z + Math.cos(th) * 0.5;
     P3.camMode = 'follow'; P3.fdir = { x: Math.sin(th), z: Math.cos(th) };
-    await tw(380, q => {
+    await tw(270, q => {
       ball.position.set(hx + (st.x - hx) * q, 1.5 * (1 - q) + Math.sin(q * Math.PI) * 0.9 + (BR + 0.45) * q, hz + (st.z - hz) * q);
       ball.userData.spin.rotation.x -= 0.3;
     });
@@ -1664,7 +1738,7 @@
     }
     ball.position.set(R.b.x, R.y, R.b.z);
     // rastro na cor do elemento
-    if (sp > 0.7) { R.tr += dt; if (R.tr > 0.025) { R.tr = 0; P3.parts.emit(new T.Vector3(R.b.x, 0.12, R.b.z), ball.userData.col, 1, 0.25, 0.2, { g: -0.4, life: 2.2 }); } }
+    if (sp > 0.7) { R.tr += dt; if (R.tr > 0.025) { R.tr = 0; P3.parts.emit(new T.Vector3(R.b.x, 0.12, R.b.z), ball.userData.top.material.color, 1, 0.25, 0.2, { g: -0.4, life: 2.2 }); } }
     if (sp > 0.01) {
       const ax = new T.Vector3(R.b.vz / sp, 0, -R.b.vx / sp);
       const q = new T.Quaternion().setFromAxisAngle(ax, sp * dt / BR);
@@ -1699,10 +1773,10 @@
       hudMsg(side === 'p' ? L('A esfera não parou num portal e voltou para a sua mão.', 'The sphere missed the portals and came back to you.') : L('A esfera do rival errou os portais.', 'The rival\'s sphere missed the portals.'));
       banner(L('ERROU O PORTAL', 'MISSED'), 'bad', '#ff8a8a');
       sfx('deny');
-      await tw(520, p => { ball.scale.setScalar(1 - p * 0.9); ball.position.y = BR + Math.sin(p * Math.PI) * 1.2; });
+      await tw(380, p => { ball.scale.setScalar(1 - p * 0.9); ball.position.y = BR + Math.sin(p * Math.PI) * 1.2; });
       P3.sc.remove(ball); P3.ball = null;
       u.state = 'tray';
-      await wait(500);
+      await wait(250);
       return endThrow(side);
     }
     if (!R.pressed) { R.q = 0; banner(L('ABRIU SOZINHA', 'AUTO OPEN'), 'bad', '#c9d3ff'); }
@@ -1711,13 +1785,13 @@
     P3.landC = SLOTS[slot]; P3.landS = side; P3.camMode = 'land';
     await openSphere(u, ball);
     P3.sc.remove(ball); P3.ball = null;
-    if (R.impact) { banner(L('IMPACTO FORTE +', 'POWER IMPACT +') + (30 + 6 * R.k.st.vel), 'ok', '#ffb547'); await wait(500); }
+    if (R.impact) { banner(L('IMPACTO FORTE +', 'POWER IMPACT +') + (30 + 6 * R.k.st.vel), 'ok', '#ffb547'); await wait(300); }
     await layoutSlot(slot);
     const foes = onSlot(slot, other(side));
     if (foes.length) await battle(slot, side);
     else {
       hudMsg(side === 'p' ? L(CARD()[u.cid].n + ' está de pé no portal. Ele espera um rival.', CARD()[u.cid].n + ' stands on the portal, waiting for a rival.') : L('O rival ocupou um portal com ' + CARD()[u.cid].n + '.', 'The rival took a portal with ' + CARD()[u.cid].n + '.'));
-      await wait(900);
+      await wait(450);
     }
     return endThrow(side);
   }
@@ -1725,7 +1799,7 @@
     if (!P3.on) return;
     hudAll();
     if (checkOver()) return;
-    await wait(250);
+    await wait(120);
     if (!P3.on) return;
     startTurn(other(side)).catch(e => { if (P3.on) console.warn('portal', e); });
   }
@@ -1734,9 +1808,9 @@
     const col = ELC[(c.el || [])[0]] || '#9ef';
     sfx('riser');
     const ud = ball.userData;
-    await tw(300, p => { ud.spin.quaternion.slerp(new T.Quaternion(), Math.min(1, p * 1.5)); ball.position.y = BR + p * 0.35; });
+    await tw(200, p => { ud.spin.quaternion.slerp(new T.Quaternion(), Math.min(1, p * 1.5)); ball.position.y = BR + p * 0.35; });
     sfx('holo');
-    await tw(260, p => {
+    await tw(180, p => {
       ud.top.position.y = p * 0.5; ud.top.rotation.x = -p * 1.2; ud.gem.position.y = BR * 0.98 + p * 0.5;
       ud.bot.position.y = -p * 0.15; ud.band.scale.setScalar(1 + p * 1.6);
       ud.band.material.emissiveIntensity = 1.3 + p * 3;
@@ -1758,7 +1832,7 @@
     u.md = md; u.pos = { x: pos.x, z: pos.z };
     sfx('roar');
     try { if (md.ctl) md.ctl.once('raise'); } catch (e) {}
-    await tw(560, p => {
+    await tw(420, p => {
       md.root.scale.setScalar(Math.max(0.01, back(p) * usc));
       flash.material.opacity = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.95;
       flash.scale.setScalar(3 + p * 4);
@@ -1794,7 +1868,7 @@
   async function layoutSlot(slot) {
     const moves = slotPositions(slot).filter(([u]) => u.md);
     const from = moves.map(([u]) => ({ x: u.md.root.position.x, z: u.md.root.position.z }));
-    await tw(380, p => moves.forEach(([u, x, z], i) => { u.md.root.position.set(from[i].x + (x - from[i].x) * p, 0, from[i].z + (z - from[i].z) * p); }), eio);
+    await tw(260, p => moves.forEach(([u, x, z], i) => { u.md.root.position.set(from[i].x + (x - from[i].x) * p, 0, from[i].z + (z - from[i].z) * p); }), eio);
     moves.forEach(([u, x, z]) => { u.pos = { x, z }; });
   }
   async function shrinkAway(u, toSide) {
@@ -1804,10 +1878,10 @@
     const s = mkSphere(u.cid, u.side); s.position.copy(p0).setY(0.9); s.scale.setScalar(0.01); P3.sc.add(s);
     P3.parts.emit(p0.clone().setY(1), ELC[(CARD()[u.cid].el || [])[0]] || '#fff', 24, 2.5);
     const s0 = md.root.scale.x;
-    await tw(320, p => { md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))); s.scale.setScalar(Math.max(0.01, p)); });
+    await tw(220, p => { md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))); s.scale.setScalar(Math.max(0.01, p)); });
     P3.sc.remove(md.root); P3.mons.delete(md);
     u.md = null; u.label = null;
-    await tw(520, p => { s.position.set(p0.x + (D.x - p0.x) * p, 0.9 + Math.sin(p * Math.PI) * 2.5 + p * 0.6, p0.z + (D.z - p0.z) * p); s.userData.spin.rotation.x += 0.25; s.scale.setScalar(1 - p * 0.5); }, eio);
+    await tw(380, p => { s.position.set(p0.x + (D.x - p0.x) * p, 0.9 + Math.sin(p * Math.PI) * 2.5 + p * 0.6, p0.z + (D.z - p0.z) * p); s.userData.spin.rotation.x += 0.25; s.scale.setScalar(1 - p * 0.5); }, eio);
     P3.sc.remove(s);
   }
   async function recall(u) {
@@ -2370,7 +2444,8 @@
     P3.camMode = 'super';
     lbox(true);
     cutIn(atk, L(...S.n), col);
-    await wait(650);
+    sfx('supercut');
+    await wait(450);
     try { await S.run(x); } catch (e) { console.warn('super', e); }
     if (md.root) { md.root.position.set(x.home.x, 0, x.home.z); md.root.rotation.y = x.rot0; md.root.scale.setScalar(md.fit || 1); }
     lbox(false);
@@ -2407,26 +2482,26 @@
     // criaturas se encaram
     for (const s of ['p', 'a']) for (const u of B.u[s]) { if (u.md) u.md.root.rotation.y = s === 'p' ? Math.PI : 0; if (u.label) u.label.visible = false; }
     banner(L('BATALHA!', 'BATTLE!'), 'big', '#ffd166');
-    sfx('buzz');
-    await wait(900);
+    sfx('clash'); shake(0.25, 0.4); flash('#fff3c0', 260);
+    await wait(550);
     // portal se abre
     f.open = true;
     const cm = f.cm;
     sfx('flip');
-    await tw(700, p => { cm.inner.position.y = Math.sin(p * Math.PI) * 1.2; cm.inner.rotation.z = p * Math.PI; }, eio);
+    await tw(480, p => { cm.inner.position.y = Math.sin(p * Math.PI) * 1.2; cm.inner.rotation.z = p * Math.PI; }, eio);
     cm.inner.position.y = 0;
     P3.parts.emit(new T.Vector3(SLOTS[slot].x, 0.2, SLOTS[slot].z), gateColor(f.gid), 50, 3.5, 1);
     sfx('holo');
     showBattle(B, true);
     banner(gateName(f.gid).toUpperCase(), 'gate', gateColor(f.gid));
     hudMsg(L('Portal aberto: ', 'Portal open: ') + gateText(f.gid));
-    await wait(1300);
+    await wait(800);
     await refreshBattle(B);
     // habilidades
     const silent = GATES[f.gid].fx === 'silence';
     if (silent) {
       banner(L('HABILIDADES BLOQUEADAS', 'ABILITIES BLOCKED'), 'bad', '#9aa7ff');
-      await wait(1200);
+      await wait(750);
     } else {
       const first = attacker, second = other(attacker);
       for (const s of [first, second]) {
@@ -2434,14 +2509,14 @@
         const id = s === 'p' ? await playerPickHab(B) : aiPickHab(B, 'a');
         if (!P3.on) return;
         if (id) await useHab(B, s, id);
-        else { hudMsg(s === 'p' ? L('Você guardou suas habilidades.', 'You kept your abilities.') : L('O rival não usou habilidade.', 'The rival used no ability.')); await wait(650); }
+        else { hudMsg(s === 'p' ? L('Você guardou suas habilidades.', 'You kept your abilities.') : L('O rival não usou habilidade.', 'The rival used no ability.')); await wait(380); }
       }
     }
     // resultado
     const { g } = totals(B);
     const win = g.p > g.a ? 'p' : g.a > g.p ? 'a' : other(attacker); // empate: quem já estava no portal
     const lose = other(win);
-    await wait(400);
+    await wait(150);
     // golpe especial do vencedor (cada criatura tem o seu)
     await superMove(B, win, lose);
     if (!P3.on) return;
@@ -2449,14 +2524,14 @@
     sfx('ko');
     banner(win === 'p' ? L('VITÓRIA NO PORTAL!', 'PORTAL WON!') : L('PORTAL PERDIDO', 'PORTAL LOST'), win === 'p' ? 'big' : 'bad', win === 'p' ? '#7dffa8' : '#ff5c8a');
     hudMsg((win === 'p' ? L('Você', 'You') : L('O rival', 'The rival')) + L(' capturou ', ' captured ') + gateName(f.gid) + '. ' + B.u[lose].map(u => CARD()[u.cid].n).join(', ') + L(' saiu da partida.', ' left the match.'));
-    await wait(1100);
+    await wait(700);
     for (const u of B.u[win]) try { if (u.md && u.md.ctl) u.md.ctl.once('win'); } catch (e) {}
     // perdedores saem
     for (const u of B.u[lose]) {
       if (u.md) {
         const md = u.md;
         const s0 = md.root.scale.x;
-        await tw(420, p => md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))));
+        await tw(300, p => md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))));
         P3.sc.remove(md.root); P3.mons.delete(md);
       }
       u.md = null; u.label = null; u.state = 'out'; u.slot = -1; u.pos = null; u.bonus = 0;
@@ -2464,7 +2539,7 @@
     // portal capturado voa para o vencedor
     const D = DUEL[win], c0 = cm.g.position.clone();
     sfx(win === 'p' ? 'cheer' : 'lose');
-    await tw(700, p => {
+    await tw(520, p => {
       cm.g.position.set(c0.x + (D.x - c0.x) * p, Math.sin(p * Math.PI) * 3 + p * 1.6, c0.z + (D.z - c0.z) * p);
       cm.g.rotation.y = p * Math.PI * 3; cm.g.scale.setScalar(1 - p * 0.6);
     }, eio);
@@ -2477,7 +2552,7 @@
     // vencedores voltam para a mão
     for (const u of B.u[win]) { await shrinkAway(u); u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0; }
     hudBot();
-    await wait(300);
+    await wait(150);
   }
   function showBattle(B, first) {
     const el = $('#pxBattle'); if (!el) return;
@@ -2507,7 +2582,7 @@
       }
     }
     if (ch.length) sfx('hit');
-    await tw(600, p => {
+    await tw(400, p => {
       for (const s of ['p', 'a']) { const el = $('#pxG' + s); if (el) el.textContent = Math.round(from[s] + (g[s] - from[s]) * p); }
     });
     B.shown = { ...g };
@@ -2575,9 +2650,9 @@
     const lg = $('#pxBLog');
     if (lg) lg.innerHTML += `<div class="${s}"><b style="color:${col}">${esc(habName(id))}</b> · ${esc(habText(id))}${a.hit ? ' — ' + L('anulou ', 'cancelled ') + esc(habName(a.hit)) : ''}</div>`;
     hudMsg((s === 'p' ? L('Você usou ', 'You used ') : L('O rival usou ', 'The rival used ')) + habName(id) + '.');
-    await wait(700);
+    await wait(450);
     await refreshBattle(B);
-    await wait(500);
+    await wait(280);
   }
 
   /* ============ IA ============ */
@@ -2643,7 +2718,7 @@
         if (!plan || s > plan.s) plan = { s, slot, u: best };
       }
     }
-    if (!plan) { await wait(400); return startTurn('p'); }
+    if (!plan) { await wait(250); return startTurn('p'); }
     // mira
     const S = SLOTS[plan.slot];
     const shot = (() => {
@@ -2661,9 +2736,9 @@
     })();
     hudMsg(L('O rival mira com ', 'The rival aims with ') + CARD()[plan.u.cid].n + ' (' + L(...shot.n) + ')…');
     const ax0 = PORT.aim.x, az0 = PORT.aim.z;
-    await tw(900, p => { PORT.aim.x = ax0 + (S.x - ax0) * p; PORT.aim.z = az0 + (S.z - az0) * p; }, eio);
+    await tw(560, p => { PORT.aim.x = ax0 + (S.x - ax0) * p; PORT.aim.z = az0 + (S.z - az0) * p; }, eio);
     PORT.lock = plan.slot;
-    await wait(500);
+    await wait(220);
     const sol = solve(plan.u.cid, shot, START.a, S);
     const noise = (Math.random() + Math.random() + Math.random() - 1.5) * 0.06;
     const p = clamp(sol.p + noise, 0.05, 1);
@@ -2743,6 +2818,14 @@
         else if (PORT.phase === 'roll') openPress();
         break;
       case 'hpick': if (P3.choiceRes) P3.choiceRes(v || null); break;
+      case 'ballc': {
+        const pv = ballPref(), b = BALLS.find(x => x.id === v);
+        if (!b || (b.lock && !pv.own.includes(b.id))) { sfx('deny'); break; }
+        pv.c = b.id; setBallPref(pv); sfx('click');
+        if (PORT.phase === 'cards') renderPortal();
+        try { window.dispatchEvent(new CustomEvent('dh-ball')); } catch (e) {}
+        break;
+      }
       case 'quit':
         if (PORT.phase === 'over') { leave(); break; }
         P3.quitOpen = true;
@@ -2853,6 +2936,19 @@ body.px-live{padding:0!important;overflow:hidden}
 .px-caps i.on{background:var(--cc,#7dffa8);border-color:#fff;box-shadow:0 0 8px var(--cc,#7dffa8)}
 .px-turn span{display:inline-block;font:800 12px "Chakra Petch",sans-serif;letter-spacing:.14em;padding:4px 12px;border-radius:4px;background:rgba(8,20,40,.7);border:1px solid #5ef0ff;color:#5ef0ff}
 .px-turn span.a{border-color:#ff5c8a;color:#ff8aa8}
+.px-balls{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.px-bs{display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:7px 4px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:rgba(10,16,34,.55);color:#fff;cursor:pointer;font:700 11px "Chakra Petch",sans-serif}
+.px-bs i{width:34px;height:34px;border-radius:50%;box-shadow:inset -4px -6px 0 rgba(0,0,0,.28),inset 3px 4px 0 rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.35);position:relative}
+.px-bs i::after{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:4px;margin-top:-2px;background:#5ef0ff;box-shadow:0 0 6px #5ef0ff}
+.px-bs.on{border-color:#5ef0ff;background:rgba(94,240,255,.16)}
+.px-bs.lk{opacity:.45;cursor:not-allowed}.px-bs.lk small::before{content:"🔒 "}
+.px-mut{opacity:.7;font-weight:500}
+.px-clock{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:900 19px "Chakra Petch",sans-serif;color:#fff;background:conic-gradient(#5ef0ff calc(var(--cp,1)*360deg),rgba(8,20,40,.55) 0);box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.px-clock::before{content:"";position:absolute;inset:4px;border-radius:50%;background:rgba(8,14,32,.88);z-index:-1}
+.px-clock{isolation:isolate}
+.px-clock.hot{background:conic-gradient(#ff5c5c calc(var(--cp,1)*360deg),rgba(40,8,8,.6) 0);color:#ffd0d0}
+.px-clock.beat{animation:pxBeat .35s ease}
+@keyframes pxBeat{0%{transform:translateX(-50%) scale(1.35)}100%{transform:translateX(-50%) scale(1)}}
 .px-quit{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,20,40,.6);color:#fff;font-size:16px;cursor:pointer}
 .px-msg{position:absolute;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);left:50%;transform:translateX(-50%);max-width:min(640px,88vw);text-align:center;font:600 13px/1.35 "Chakra Petch",sans-serif;background:rgba(8,16,36,.72);border:1px solid rgba(94,240,255,.35);border-radius:10px;padding:6px 12px;text-shadow:0 1px 2px #000}
 .px-tgt{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(max(8px,env(safe-area-inset-top,0px)) + 104px);width:196px;background:linear-gradient(160deg,rgba(70,50,170,.9),rgba(30,24,80,.9));border:2px solid #b9a8ff;border-radius:6px;padding:7px 9px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -3013,5 +3109,5 @@ body.px-live{padding:0!important;overflow:hidden}
     dh._portalPatched = true;
   }
   (function waitBoot() { if (window.__DH && window.__DH.show) { patchGame(); return; } setTimeout(waitBoot, 50); })();
-  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo };
+  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo, BALLS, ballPref, ballOwn, ballHTML };
 })();

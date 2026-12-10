@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **46**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **47**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,12 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 47
+
+- O código do modo hexagonal antigo foi apagado do jogo (tabuleiro, montagem de deck, escolha de duelista e armas, combate por turnos, cenas e tutorial antigos). O script principal do jogo passou de 587 KB para 397 KB e o CSS perdeu cerca de 900 regras sem uso
+- As texturas HD das arenas antigas (chãos e céus) foram removidas: cerca de 63 MB a menos na pasta `files/`
+- A Ajuda mostra as regras do Campo de Portais (esferas) no lugar das regras antigas
 
 ## Novidades da versão 46
 

@@ -423,7 +423,7 @@
     sfx('click');
   }
   function portalShow(scr) {
-    const ids = ['menu', 'build', 'hero', 'setup', 'game', 'online', 'col', 'pass', 'tower', 'shop', 'portal', 'story'];
+    const ids = ['menu', 'online', 'col', 'pass', 'tower', 'shop', 'portal', 'story'];
     for (const id of ids) { const el = $('#s-' + id); if (el) el.hidden = id !== scr; }
     try { document.body.dataset.scr = scr; if (DH().S) DH().S.screen = scr; } catch (e) {}
     window.scrollTo(0, 0);

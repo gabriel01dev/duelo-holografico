@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **42**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **43**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,15 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 43
+
+- Dragão Titã: um dragão gigante enrolado na lateral esquerda da arena, com um arco rosa "TITÃ ▲" aberto na grade
+- Mire no arco e lance com força: a esfera sobe nas costas do dragão, com câmera seguindo a subida
+- Nas costas do dragão há 8 esferas de Poder (+10); use ◀ ▶ (ou ←/→, ou arraste) para pegá-las
+- No fim, a cabeça do dragão ruge e lança a esfera perto do portal mais próximo, com +20 de bônus
+- A mira mostra o caminho até o arco e o ponto onde a esfera vai cair depois da subida
+- A esfera do rival também pode subir no dragão (ela tenta pegar as esferas de Poder)
 
 ## Novidades da versão 42
 

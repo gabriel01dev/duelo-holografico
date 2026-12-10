@@ -158,6 +158,21 @@
   const CARD_H = 1.4, CARD_W = 1.8;          // tamanho máximo da criatura em cima da carta
   const HELD_S = 0.6;                         // tamanho da esfera na mão do duelista
   const GEM_V = 10, GEM_MAX = 6;              // esferas de Poder espalhadas pelo campo
+  // Dragão Titã: arco na grade esquerda; a esfera sobe nas costas dele e volta pela cabeça
+  const TIT = { gz: 0, gw: 1.3, L: { x: -6.4, z: -6.6 }, aim: { x: -(WALL - 0.55), z: 0, ride: true }, RT: 1.3, dur: 3.3, jump: GEM_V * 2 };
+  const titF = u => { const s = Math.min(1, Math.max(0, u / 0.3)); return 0.35 + 0.65 * s * s * (3 - 2 * s); };
+  // saída: a cabeça joga a esfera na direção do portal mais perto, com a força certa para parar nele
+  function titanExit(b) {
+    const L = TIT.L;
+    let best = -1, bd = 1e9;
+    for (const i of fieldSlots()) { const d = Math.hypot(SLOTS[i].x - L.x, SLOTS[i].z - L.z); if (d < bd) { bd = d; best = i; } }
+    const T = best >= 0 ? SLOTS[best] : { x: 0, z: 0 };
+    const d = Math.max(0.5, Math.hypot(T.x - L.x, T.z - L.z));
+    const k = Object.assign({}, b.k, { curve: 0 });
+    const v = Math.sqrt(2 * k.dec * d);
+    b.k = k; b.x = L.x; b.z = L.z; b.vx = (T.x - L.x) / d * v; b.vz = (T.z - L.z) / d * v;
+    b.rode = true; b.rideHit = 1;
+  }
   const GEM_SPOTS = [[-2.05, -2.1], [2.05, -2.1], [-2.05, 2.1], [2.05, 2.1], [-2.05, 0], [2.05, 0], [0, -2.1], [0, 2.1], [-6.4, 0], [6.4, 0],
     [-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2], [-2.05, 6.5], [2.05, 6.5], [-2.05, -6.5], [2.05, -6.5], [0, 6.5], [0, -6.5]];
 
@@ -233,6 +248,7 @@
     b.vx *= ns / sp; b.vz *= ns / sp;
     b.x += b.vx * dt; b.z += b.vz * dt;
     const r = Math.hypot(b.x, b.z);
+    if (!b.rode && !b.noRide && r > WALL - 0.08 && b.x < 0 && Math.abs(b.z - TIT.gz) < TIT.gw && sp > 0.5) { titanExit(b); return; }
     if (r > WALL) {
       const nx = b.x / r, nz = b.z / r, d = b.vx * nx + b.vz * nz;
       if (d > 0) { b.vx -= 2 * d * nx; b.vz -= 2 * d * nz; b.vx *= 0.55; b.vz *= 0.55; b.hit = (b.hit || 0) + 1; }
@@ -249,13 +265,14 @@
     }
   }
   function mkBallState(k, start, th, v) { return { x: start.x, z: start.z, vx: Math.sin(th) * v, vz: Math.cos(th) * v, k, stop: false }; }
-  function simulate(k, start, th, v, obs, pts) {
+  function simulate(k, start, th, v, obs, pts, noRide) {
     const b = mkBallState(k, start, th, v);
+    b.noRide = !!noRide;
     for (let i = 0; i < 1400 && !b.stop; i++) {
       stepBall(b, 1 / 90, obs);
-      if (pts && i % 4 === 0) pts.push(b.x, b.z);
+      if (pts && i % 4 === 0 && !b.rode) pts.push(b.x, b.z);
     }
-    if (pts) pts.push(b.x, b.z);
+    if (pts && !b.rode) pts.push(b.x, b.z);
     return b;
   }
   function solve(cid, shot, start, target) {
@@ -265,12 +282,13 @@
     let th = ta - (k.curve ? k.curve * 0.35 : 0), v = Math.sqrt(2 * k.dec * dist);
     // ajuste iterativo (curva, atração dos portais e paredes)
     for (let i = 0, n = k.curve ? 12 : 4; i < n; i++) {
-      const e = simulate(k, start, th, v, null);
+      const e = simulate(k, start, th, v, null, null, true);
       const ea = Math.atan2(e.x - start.x, e.z - start.z);
       th += wrapA(ta - ea) * 0.9;
       const de = Math.hypot(e.x - start.x, e.z - start.z);
       v *= Math.pow(dist / Math.max(0.2, de), 0.6);
     }
+    if (target.ride) v = Math.sqrt(v * v + 3.4 * 3.4); // chega no arco do Titã ainda com força
     return { th, p: clamp(v / k.vmax, 0.05, 1), k };
   }
 
@@ -886,6 +904,12 @@
   function hudTarget() {
     const el = $('#pxTgt'); if (!el) return;
     const slot = PORT.lock;
+    if (myAim() && PORT.ride && PORT.phase !== 'gate' && slot < 0) {
+      el.className = 'px-tgt ride';
+      el.innerHTML = `<div class="px-tg-h"><b>${L('Dragão Titã', 'Titan Dragon')}</b><span>${L('SUBIR', 'RIDE')}</span></div>
+        <div class="px-tg-ride">${L('Lance com força no arco: a esfera sobe nas costas do dragão. Use ◀ ▶ para pegar as esferas <b>+10</b> e a cabeça lança você perto de um portal (+20).', 'Throw hard into the arch: the sphere rides the dragon\'s back. Use ◀ ▶ to grab the <b>+10</b> orbs; the head throws you near a portal (+20).')}</div>`;
+      el.hidden = false; return;
+    }
     if (!myAim() || slot < 0) { el.hidden = true; return; }
     const foes = onSlot(slot, 'a'), mine = onSlot(slot, 'p'), f = PORT.field[slot];
     const u = foes[0] || mine[0];
@@ -1163,6 +1187,15 @@
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4;
       if (i === 0 || i === 4) continue;
+      if (i === 6) { // abertura do arco do Titã
+        const seg = (side * 0.98 - TIT.gw * 2 - 0.2) / 2;
+        for (const sg of [-1, 1]) {
+          const rl = new T.Mesh(new T.BoxGeometry(seg, 0.7, 0.55), railM), off = sg * (TIT.gw + 0.1 + seg / 2);
+          rl.position.set(Math.sin(a) * (ap + 0.05) + Math.cos(a) * off, 0.35, Math.cos(a) * (ap + 0.05) - Math.sin(a) * off);
+          rl.rotation.y = a; rl.castShadow = true; rl.receiveShadow = true; sc.add(rl);
+        }
+        continue;
+      }
       const rail = new T.Mesh(new T.BoxGeometry(side * 0.98, 0.7, 0.55), railM);
       rail.position.set(Math.sin(a) * (ap + 0.05), 0.35, Math.cos(a) * (ap + 0.05));
       rail.rotation.y = a; rail.castShadow = true; rail.receiveShadow = true;
@@ -1253,6 +1286,7 @@
     // cria as criaturas uma vez e compila os materiais agora (evita travadas no meio da partida)
     P3.glowTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
     try { buildDeco(sc); } catch (e) { console.warn('portal deco', e); }
+    try { buildTitan(sc); } catch (e) { console.warn('portal titan', e); P3.titan = null; }
     try {
       const warm = [];
       for (const s of ['p', 'a']) for (const u of PORT.units[s]) { const md = monFor(u); md.root.position.set(0, 0, 0); sc.add(md.root); warm.push(md.root); }
@@ -1359,7 +1393,171 @@
       D.push(t => { o.position.y = y0 + Math.sin(t * 1.1 + ph) * 0.5; o.rotation.y = t * 0.8 + ph; o.rotation.z = Math.sin(t * 0.7 + ph) * 0.3; });
     }
   }
-  function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); }
+  function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); if (P3.titan) titanFrame(dt); }
+
+  /* ============ Dragão Titã ============ */
+  function titPos(u, off, out) {
+    const T = window.THREE, TT = P3.titan;
+    const c = TT.curve.getPointAt(u), tg = TT.curve.getTangentAt(u);
+    const sd = new T.Vector3().crossVectors(tg, new T.Vector3(0, 1, 0)).normalize();
+    const rr = TIT.RT * titF(u) + BR, h = Math.sqrt(Math.max(0.01, rr * rr - off * off));
+    return (out || new T.Vector3()).copy(c).addScaledVector(sd, off).add(new T.Vector3(0, h, 0));
+  }
+  function buildTitan(sc) {
+    const T = window.THREE;
+    const curve = new T.CatmullRomCurve3([[-WALL - 0.25, -0.45, 0], [-14.4, 0.15, 0.7], [-18.4, 1.8, -0.9], [-20.3, 3.7, -6.2], [-18.7, 5.2, -11.9], [-14.4, 5.9, -15.4], [-11.0, 5.7, -16.0]].map(p => new T.Vector3(...p)), false, 'catmullrom', 0.5);
+    P3.titan = { curve };
+    const N = 110, M = 16;
+    const bodyM = new T.MeshStandardMaterial({ color: 0x3d2f5c, roughness: 0.55, metalness: 0.25, flatShading: true, emissive: 0x150626 });
+    const geo = new T.TubeGeometry(curve, N, TIT.RT, M, false);
+    const pa = geo.attributes.position, v = new T.Vector3();
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, c = curve.getPointAt(u), f = titF(u);
+      for (let j = 0; j <= M; j++) { const k = i * (M + 1) + j; v.fromBufferAttribute(pa, k).sub(c).multiplyScalar(f).add(c); pa.setXYZ(k, v.x, v.y, v.z); }
+    }
+    geo.computeVertexNormals();
+    const body = new T.Mesh(geo, bodyM); body.castShadow = true; body.receiveShadow = true; sc.add(body);
+    // trilho brilhante nas costas (mostra o caminho da esfera)
+    const top = []; for (let i = 0; i <= 60; i++) { const u = i / 60; top.push(curve.getPointAt(u).add(new T.Vector3(0, TIT.RT * titF(u) + 0.03, 0))); }
+    const railM = new T.MeshBasicMaterial({ color: 0xff5fe0, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+    sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(top), 80, 0.07, 5, false), railM));
+    // espinhos de cristal dos lados
+    const spM = new T.MeshStandardMaterial({ color: 0xff2d7a, emissive: 0x7a0035, roughness: 0.25, flatShading: true });
+    const coneG = new T.ConeGeometry(1, 1, 5), up = new T.Vector3(0, 1, 0);
+    for (let u = 0.07; u < 0.985; u += 0.042) {
+      const c = curve.getPointAt(u), tg = curve.getTangentAt(u), f = titF(u);
+      const sd = new T.Vector3().crossVectors(tg, up).normalize();
+      for (const sg of [-1, 1]) {
+        const dir = sd.clone().multiplyScalar(sg * Math.sin(1.0)).addScaledVector(up, Math.cos(1.0)).normalize();
+        const h = 0.5 + 0.9 * f + Math.random() * 0.4;
+        const m = new T.Mesh(coneG, spM); m.scale.set(0.22 * f + 0.06, h, 0.22 * f + 0.06);
+        m.quaternion.setFromUnitVectors(up, dir); m.position.copy(c).addScaledVector(dir, TIT.RT * f * 0.92 + h * 0.4);
+        sc.add(m);
+      }
+    }
+    // cabeça
+    const end = curve.getPointAt(1), LP = TIT.L;
+    const head = new T.Group(); head.position.set(end.x + 0.9, end.y + 0.1, end.z + 1.4);
+    head.lookAt(LP.x, end.y - 1.6, LP.z);
+    const hg = new T.Group(); head.add(hg);
+    const skull = new T.Mesh(new T.DodecahedronGeometry(1, 0), bodyM); skull.scale.set(1.45, 1.1, 1.75); hg.add(skull);
+    const snout = new T.Mesh(new T.BoxGeometry(1.5, 0.75, 2.1), bodyM); snout.position.set(0, 0.1, 1.85); hg.add(snout);
+    const jaw = new T.Group(); jaw.position.set(0, -0.35, 0.7); hg.add(jaw);
+    const jm = new T.Mesh(new T.BoxGeometry(1.3, 0.38, 2.3), bodyM); jm.position.set(0, -0.2, 1.15); jaw.add(jm);
+    const toothM = new T.MeshStandardMaterial({ color: 0xf4eeff, roughness: 0.4, flatShading: true });
+    for (let i = 0; i < 5; i++) for (const sg of [-1, 1]) {
+      const t1 = new T.Mesh(coneG, toothM); t1.scale.set(0.09, 0.3, 0.09); t1.position.set(sg * 0.6, -0.12, 1.0 + i * 0.4); t1.rotation.x = Math.PI; hg.add(t1);
+      const t2 = new T.Mesh(coneG, toothM); t2.scale.set(0.08, 0.26, 0.08); t2.position.set(sg * 0.52, 0.08, 0.6 + i * 0.4); jaw.add(t2);
+    }
+    for (const sg of [-1, 1]) {
+      const horn = new T.Mesh(coneG, spM); horn.scale.set(0.28, 1.9, 0.28); horn.position.set(sg * 0.75, 0.95, -0.7); horn.rotation.set(-1.05, 0, sg * -0.35); hg.add(horn);
+      const eye = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xffe14a })); eye.position.set(sg * 0.66, 0.45, 1.05); hg.add(eye);
+      const eg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending })); eg.scale.set(0.9, 0.9, 1); eg.position.copy(eye.position); hg.add(eg);
+    }
+    for (let i = 0; i < 3; i++) { const cr = new T.Mesh(coneG, spM); cr.scale.set(0.2, 0.8 - i * 0.15, 0.2); cr.position.set(0, 1.05 - i * 0.08, 0.3 - i * 0.55); cr.rotation.x = -0.5; hg.add(cr); }
+    const mg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xff5fe0, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending })); mg.scale.set(1.8, 1.8, 1); mg.position.set(0, -0.2, 2.0); hg.add(mg);
+    hg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    sc.add(head);
+    // arco de entrada na grade + setas no chão
+    const archM = new T.MeshStandardMaterial({ color: 0x2a1840, emissive: 0xff3ad0, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 });
+    const ax = -(WALL + 0.55);
+    for (const sg of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(0.4, 3.8, 0.4), archM); p.position.set(ax, 1.9, sg * (TIT.gw + 0.3)); sc.add(p); }
+    const beam = new T.Mesh(new T.BoxGeometry(0.45, 0.4, TIT.gw * 2 + 1.0), archM); beam.position.set(ax, 3.95, 0); sc.add(beam);
+    const signT = canvasTex(256, 96, (x, w, h) => { x.fillStyle = 'rgba(20,6,34,.9)'; x.fillRect(4, 4, w - 8, h - 8); x.lineWidth = 6; x.strokeStyle = '#ff5fe0'; x.strokeRect(4, 4, w - 8, h - 8); x.font = '900 46px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(L('TITÃ ▲', 'TITAN ▲'), w / 2, h / 2 + 3); });
+    const sign = new T.Sprite(new T.SpriteMaterial({ map: signT, transparent: true, depthWrite: false })); sign.scale.set(2.6, 0.98, 1); sign.position.set(ax + 0.2, 4.9, 0); sc.add(sign);
+    const chT = canvasTex(128, 128, (x) => { x.strokeStyle = '#fff'; x.lineWidth = 16; x.lineCap = 'round'; x.lineJoin = 'round'; for (const y of [30, 78]) { x.beginPath(); x.moveTo(24, y + 26); x.lineTo(64, y - 8); x.lineTo(104, y + 26); x.stroke(); } });
+    chT.wrapS = chT.wrapT = T.RepeatWrapping; chT.repeat.set(1, 2);
+    const chM = new T.MeshBasicMaterial({ map: chT, color: 0xff5fe0, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false });
+    const ch = new T.Mesh(new T.PlaneGeometry(TIT.gw * 1.7, 3.2), chM); ch.rotation.x = -Math.PI / 2; ch.rotation.z = Math.PI / 2; ch.position.set(-(WALL - 1.5), 0.03, 0); sc.add(ch);
+    // esferas de Poder nas costas do dragão
+    const A = gemAssets(), orbs = [], offs = [0, -0.7, 0.7, 0, 0.75, -0.75, 0, 0.6];
+    offs.forEach((o, i) => {
+      const u = 0.17 + i * 0.096, off = o * titF(u);
+      const g = new T.Group(); const core = new T.Mesh(A.geo, A.mat); core.position.y = 0.1; const lab = new T.Sprite(A.labM); lab.scale.set(0.8, 0.4, 1); lab.position.y = 0.62;
+      g.add(core, lab); g.position.copy(titPos(u, off)); sc.add(g);
+      orbs.push({ g, core, u, off, got: false, dead: 0 });
+    });
+    Object.assign(P3.titan, { head, hg, jaw, chT, signS: sign, orbs, roar: 0 });
+  }
+  function titanFrame(dt) {
+    const TT = P3.titan, t = P3.t;
+    TT.chT.offset.y = (TT.chT.offset.y - dt * 0.9) % 1;
+    if (TT.roar > 0) { TT.roar += dt; if (TT.roar > 1.1) TT.roar = 0; }
+    const r = TT.roar > 0 ? Math.sin(Math.min(1, TT.roar / 1.1) * Math.PI) : 0;
+    TT.jaw.rotation.x = 0.22 + Math.sin(t * 1.4) * 0.07 + r * 0.55;
+    TT.hg.rotation.x = Math.sin(t * 0.9) * 0.05 - r * 0.35;
+    TT.hg.position.y = Math.sin(t * 0.9) * 0.12;
+    TT.signS.position.y = 4.9 + Math.sin(t * 2.2) * 0.12;
+    for (const o of TT.orbs) {
+      if (o.got) { if (o.dead < 1) { o.dead = Math.min(1, o.dead + dt * 2.5); o.g.scale.setScalar(Math.max(0.01, 1.4 * (1 - o.dead))); o.g.position.y += dt * 3; } continue; }
+      o.core.rotation.y += dt * 2.6; o.core.position.y = 0.1 + Math.sin(t * 3 + o.u * 20) * 0.08;
+    }
+  }
+  function startRide(R) {
+    const TT = P3.titan;
+    R.ride = { ph: 'ride', t: 0, off: 0 };
+    R.y = BR; R.vy = 0;
+    for (const o of TT.orbs) { if (o.got) { o.got = false; o.dead = 0; o.g.scale.setScalar(1); o.g.position.copy(titPos(o.u, o.off)); } }
+    banner(L('SUBIU NO TITÃ!', 'TITAN RIDE!'), 'big', '#ff5fe0');
+    sfx('riser'); shake(0.08, 0.3);
+    TT.roar = 0.0001;
+    P3.camMode = 'ride';
+    hudRoll();
+  }
+  function rideFrame(R, dt) {
+    const T = window.THREE, Q = R.ride, TT = P3.titan, ball = P3.ball;
+    if (!TT) { R.ride = null; return; }
+    const col = ball.userData.top.material.color;
+    if (Q.ph === 'ride') {
+      Q.t += dt / TIT.dur;
+      const u = Math.min(1, Q.t);
+      let inp = 0;
+      if (R.side === 'p') { const k = P3.keys; inp = clamp((k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0) + (P3.dragSteer || 0) * 1.5 + (P3.btnSteer || 0), -1, 1); }
+      else { const nx = TT.orbs.find(o => !o.got && o.u > u - 0.01); inp = nx && Math.random() < 0.85 ? clamp((nx.off - Q.off) * 3, -1, 1) * 0.8 : 0; }
+      P3.dragSteer = (P3.dragSteer || 0) * Math.pow(0.004, dt);
+      const lim = TIT.RT * titF(u) * 0.78;
+      Q.off = clamp(Q.off + inp * dt * 3.4, -lim, lim);
+      const p = titPos(u, Q.off, Q.p || (Q.p = new T.Vector3()));
+      ball.position.copy(p);
+      const tg = TT.curve.getTangentAt(u), sp = TT.curve.getLength() / TIT.dur;
+      const ax = new T.Vector3(tg.z, 0, -tg.x).normalize();
+      ball.userData.spin.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(ax, sp * dt / BR));
+      if (Math.random() < 0.8) P3.parts.emit(p, col, 1, 0.4, 0.2, { g: -0.5, life: 1.5 });
+      for (const o of TT.orbs) {
+        if (o.got || Math.abs(o.u - u) > 0.025 || Math.abs(o.off - Q.off) > 0.55) continue;
+        o.got = true; o.dead = 0;
+        R.gem = (R.gem || 0) + GEM_V;
+        const at = o.g.position.clone();
+        P3.parts.emit(at, '#ffd23f', 16, 3, 0.5, { g: 3, life: 1.3 });
+        popAt('+' + GEM_V, at, 'up gem'); sfx('holo');
+        const c = $('#pxGemC'); if (c) { c.querySelector('b').textContent = '+' + R.gem; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+      }
+      const sb = $('#pxSpdI'); if (sb) sb.style.width = '100%';
+      if (u >= 1) {
+        Q.ph = 'jump'; Q.t = 0; Q.p0 = p.clone();
+        R.gem = (R.gem || 0) + TIT.jump;
+        TT.roar = 0.0001; sfx('launch'); shake(0.12, 0.35);
+        P3.parts.emit(p, '#ff5fe0', 22, 4, 0.5, { g: 2, life: 1.3 }); P3.parts.emit(p, col, 12, 3);
+        popAt('+' + TIT.jump + ' ' + L('TITÃ', 'TITAN'), p.clone().setY(p.y + 0.6), 'up gem');
+        const c = $('#pxGemC'); if (c) c.querySelector('b').textContent = '+' + R.gem;
+      }
+    } else {
+      Q.t += dt / 0.8;
+      const q = Math.min(1, Q.t), L0 = TIT.L;
+      ball.position.set(Q.p0.x + (L0.x - Q.p0.x) * q, Q.p0.y * (1 - q) + Math.sin(q * Math.PI) * 2.6 + BR * q, Q.p0.z + (L0.z - Q.p0.z) * q);
+      ball.userData.spin.rotation.x -= dt * 12;
+      if (Math.random() < 0.8) P3.parts.emit(ball.position, col, 1, 0.3, 0.2, { g: -0.5, life: 1.5 });
+      if (q >= 1) {
+        R.ride = null; R.y = BR; R.vy = 2.2;
+        const vl = Math.hypot(R.b.vx, R.b.vz) || 1;
+        P3.fdir = { x: R.b.vx / vl, z: R.b.vz / vl };
+        P3.camMode = 'follow';
+        P3.parts.emit(new T.Vector3(L0.x, 0.1, L0.z), '#ffffff', 14, 3, 0.6, { g: 4, life: 1.2 });
+        sfx('hit'); shake(0.1, 0.3);
+        hudRoll();
+      }
+    }
+  }
 
   /* ============ esferas de Poder no campo (+10 para quem passar por cima) ============ */
   function gemAssets() {
@@ -1508,9 +1706,12 @@
   function hudRoll() {
     const R = P3.roll, mine = !!(R && R.side === 'p');
     const ro = $('#pxRoll'); if (ro) { ro.hidden = !R; ro.className = 'px-roll ' + (R ? R.side : ''); }
-    const st = $('#pxSteer'); if (st) st.hidden = !(mine && R.spin > 0.02 && !R.b.stop);
+    const st = $('#pxSteer'); if (st) st.hidden = !(mine && ((R.spin > 0.02 && !R.b.stop) || R.ride));
     const c = $('#pxGemC'); if (c && R) c.querySelector('b').textContent = '+' + (R.gem || 0);
-    const hn = $('#pxStHint'); if (hn && mine) { hn.classList.toggle('on', (P3.hint || 0) < 3); }
+    const hn = $('#pxStHint'); if (hn && mine) {
+      hn.classList.toggle('on', (P3.hint || 0) < 3 || !!R.ride);
+      hn.querySelector('b').textContent = R.ride ? L('PEGUE OS +10!', 'GRAB THE +10!') : L('MOVA A ESFERA!', 'STEER THE SPHERE!');
+    }
   }
 
   function mkParts(sc, size, N) {
@@ -1564,7 +1765,7 @@
     for (const t of P3.tws.splice(0)) { try { t.fn(1); } catch (e) {} t.res(); }
     for (const f of P3.fx.splice(0)) { try { if (f.done) f.done(); } catch (e) {} f.res(); }
     P3.sup = null; P3.shk = null; P3.hs = 0; P3.dragSteer = 0; P3.hold = null; P3.kHold = null;
-    P3.held = null; P3.aiHold = null; P3.thr = null; P3.gems = []; P3.deco = []; P3.btnSteer = 0; P3.gemA = null;
+    P3.held = null; P3.aiHold = null; P3.thr = null; P3.gems = []; P3.deco = []; P3.btnSteer = 0; P3.gemA = null; P3.titan = null;
     try { lbox(false); } catch (e) {}
     if (P3.roll && P3.roll.res) { const r = P3.roll.res; P3.roll = null; r(null); }
     P3.meterRes = null; P3.backTex = null;
@@ -1647,7 +1848,7 @@
         R.g.position.set(R.x, 0.05, R.z);
         R.r2.rotation.z += dt * 1.5;
         const foe = PORT.lock >= 0 && onSlot(PORT.lock, other(PORT.aimSide)).length;
-        const col = PORT.phase === 'gate' ? 0xffd166 : foe ? 0xff4a6a : 0x5ef0ff;
+        const col = PORT.phase === 'gate' ? 0xffd166 : foe ? 0xff4a6a : PORT.ride ? 0xff5fe0 : 0x5ef0ff;
         R.r1.material.color.setHex(col); R.r2.material.color.setHex(col); R.beam.material.color.setHex(col);
         const s = PORT.lock >= 0 ? 1.25 + Math.sin(P3.t * 6) * 0.05 : 1;
         R.r1.scale.setScalar(s); R.r2.scale.setScalar(PORT.lock >= 0 ? 1.4 : 1);
@@ -1719,6 +1920,14 @@
       P.set(D.x - dx * bk + rx * sw, 3.05, D.z - dz * bk + rz * sw);
       const f = Math.min(dl, 10) * 0.8;
       Lk.set(D.x + dx * f + rx * 0.9, 0.15, D.z + dz * f + rz * 0.9);
+    } else if (m === 'ride' && P3.ball && P3.titan && P3.roll && P3.roll.ride) {
+      const Q = P3.roll.ride, b = P3.ball.position;
+      let tg;
+      if (Q.ph === 'ride') tg = P3.titan.curve.getTangentAt(Math.min(0.999, Q.t));
+      else tg = new T.Vector3(TIT.L.x - Q.p0.x, 0, TIT.L.z - Q.p0.z).normalize();
+      const hz = Math.hypot(tg.x, tg.z) || 1, fx = tg.x / hz, fz = tg.z / hz;
+      if (Q.ph === 'ride') { P.set(b.x - fx * 4.4, b.y + 2.4, b.z - fz * 4.4); Lk.set(b.x + fx * 3, b.y + 0.2, b.z + fz * 3); }
+      else { P.set(b.x - fx * 2.2 + fz * 2.5, Math.max(b.y, 1) + 4.6, b.z - fz * 2.2 - fx * 2.5); Lk.set(b.x + fx * 2.5, Math.max(0.3, b.y - 1.5), b.z + fz * 2.5); }
     } else if (m === 'follow' && P3.ball) {
       const b = P3.ball.position, r = P3.roll;
       let vx = r ? r.b.vx : 0, vz = r ? r.b.vz : -1; const vl = Math.hypot(vx, vz);
@@ -1757,7 +1966,7 @@
   function camFrame(dt) {
     if (!P3.cam) return;
     const g = camGoal();
-    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 8 : P3.camMode === 'super' ? 5 : 5));
+    const k = 1 - Math.exp(-dt * (P3.camMode === 'follow' ? 8 : P3.camMode === 'ride' ? 7 : P3.camMode === 'super' ? 5 : 5));
     P3.camAt.p.lerp(g.P, k); P3.camAt.l.lerp(g.Lk, k);
     P3.cam.position.copy(P3.camAt.p);
     // tremor de câmera
@@ -1802,10 +2011,12 @@
       if (best >= 0) sfx('hover');
       hudTarget();
     }
+    const ride = !gate && best < 0 && Math.hypot(PORT.aim.x - TIT.aim.x, PORT.aim.z - TIT.aim.z) < 1.9;
+    if (ride !== !!PORT.ride) { PORT.ride = ride; if (ride) sfx('hover'); hudTarget(); }
     PORT.gateSlot = gate ? best : -1;
     recalcShot();
   }
-  function aimPoint() { return PORT.lock >= 0 ? SLOTS[PORT.lock] : PORT.aim; }
+  function aimPoint() { return PORT.lock >= 0 ? SLOTS[PORT.lock] : PORT.ride ? TIT.aim : PORT.aim; }
   function recalcShot() {
     if (PORT.turn !== 'p' || PORT.phase !== 'aim') return;
     const u = PORT.units.p[PORT.sel];
@@ -1945,7 +2156,7 @@
     if (!P3.on) return;
     if (checkOver()) return;
     PORT.turn = side; PORT.gateUsed = false; PORT.round++;
-    PORT.lock = -1; PORT.aimSide = side;
+    PORT.lock = -1; PORT.aimSide = side; PORT.ride = false;
     // sem esferas na mão: as que estão paradas no campo voltam
     if (!tray(side).length && PORT.units[side].some(u => u.state === 'field')) {
       hudMsg(side === 'p' ? L('Sem esferas na mão: as suas voltam do campo.', 'No spheres in hand: yours return from the field.') : L('As esferas do rival voltam do campo.', 'The rival\'s spheres return from the field.'));
@@ -1972,7 +2183,7 @@
       PORT.phase = 'aim';
       P3.camMode = 'aim';
       PORT.clock = CLOCK; PORT.clockS = CLOCK + 1;
-      hudMsg(fieldSlots().length ? L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.') : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
+      hudMsg(fieldSlots().length ? (PORT.round <= 6 ? L('Mire num portal, ou no arco rosa do Dragão Titã (à esquerda) para subir nele e pegar Poder!', 'Aim at a portal, or at the Titan Dragon\'s pink arch (left) to ride it and grab Power!') : L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.')) : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
       banner(L('SUA VEZ', 'YOUR TURN'), 'turn', '#5ef0ff');
       updateLock(); recalcShot(); hudAll(); hudTarget();
       sfx('turn');
@@ -2102,7 +2313,7 @@
   }
   function openPress() {
     const R = P3.roll;
-    if (!R || R.pressed || PORT.phase !== 'roll' || R.side !== 'p') return;
+    if (!R || R.pressed || R.ride || PORT.phase !== 'roll' || R.side !== 'p') return;
     R.pressed = true;
     judgeRing(R);
     hudBot();
@@ -2271,6 +2482,7 @@
   function rollFrame(dt) {
     const R = P3.roll, T = window.THREE, ball = P3.ball;
     if (!R || !ball) return;
+    if (R.ride) { rideFrame(R, dt); return; }
     const obs = obstacles();
     // efeito: o jogador desvia a esfera segurando ←/→ ou arrastando (reserva limitada)
     R.b.steer = 0;
@@ -2288,7 +2500,8 @@
     P3.dragSteer = (P3.dragSteer || 0) * Math.pow(0.004, dt);
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h0 = R.b.hit || 0;
-    for (let i = 0; i < n && !R.b.stop; i++) stepBall(R.b, dt / n, obs);
+    for (let i = 0; i < n && !R.b.stop && !R.b.rideHit; i++) stepBall(R.b, dt / n, obs);
+    if (R.b.rideHit) { R.b.rideHit = 0; if (P3.titan) { startRide(R); return; } }
     const sp = Math.hypot(R.b.vx, R.b.vz);
     if ((R.b.hit || 0) > h0) {
       sfx('hit');
@@ -3537,6 +3750,10 @@ body[data-scr=portal] #tabbar{display:none!important}
 .px-sthint small{font:600 10.5px "Chakra Petch",sans-serif;color:#cfeaff}
 @keyframes pxHint{to{transform:scale(1.05)}}
 .px-p.gem{color:#ffd23f!important;font-size:26px!important;text-shadow:0 2px 0 #5a3a00,0 0 12px #ffd23f!important}
+.px-tgt.ride{border-color:#ff5fe0!important;box-shadow:0 0 18px rgba(255,95,224,.45)}
+.px-tgt.ride .px-tg-h span{background:#ff5fe0;color:#200a2a}
+.px-tg-ride{font:600 11.5px/1.35 "Chakra Petch",sans-serif;color:#ffe3fa;max-width:210px}
+.px-tg-ride b{color:#ffd23f}
 .px-tg-el{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}
 .px-tg-el .px-elc{height:19px}.px-tg-el .px-elc b{font-size:10px}
 .px-bel2{display:flex;justify-content:center;gap:4px;margin:2px 0}

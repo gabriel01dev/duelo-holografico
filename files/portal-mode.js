@@ -174,7 +174,29 @@
     b.rode = true; b.rideHit = 1;
   }
   const GEM_SPOTS = [[-2.05, -2.1], [2.05, -2.1], [-2.05, 2.1], [2.05, 2.1], [-2.05, 0], [2.05, 0], [0, -2.1], [0, 2.1], [-6.4, 0], [6.4, 0],
-    [-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2], [-2.05, 6.5], [2.05, 6.5], [-2.05, -6.5], [2.05, -6.5], [0, 6.5], [0, -6.5]];
+    [-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2], [-4.6, 7.4], [4.9, -7.4], [0, 6.5], [0, -6.5], [-2.05, 4.6], [2.05, -4.6]];
+  // rampas de salto: a esfera rápida que passa pela crista voa por cima das criaturas (vale nos dois sentidos)
+  const RAMP_H = 0.38, JUMP_MIN = 3.0, JUMP_V = 15;
+  const RAMPS = [{ x: -1.45, z: 7.0, a: 0 }, { x: 1.05, z: 7.0, a: 0 }, { x: 1.45, z: -7.0, a: 0 }, { x: -1.05, z: -7.0, a: 0 }]
+    .map(r => Object.assign(r, { dx: Math.sin(r.a), dz: Math.cos(r.a), w: 0.5, l: 0.7 }));
+  // anéis turbo nas laterais: aceleram a esfera e dão um pouco de Poder
+  const TURBO_DV = 4.2, TURBO_V = 5;
+  const TURBOS = [{ x: 7.9, z: 0.6, a: 0 }, { x: -7.9, z: -0.6, a: 0 }]
+    .map(r => Object.assign(r, { dx: Math.sin(r.a), dz: Math.cos(r.a), w: 1.15, l: 0.6 }));
+  // batida direta numa criatura rival: tira Poder (vida), mas a esfera perde o bônus de abertura
+  const HIT_MAX = 120;
+  function rampH(x, z) {
+    for (const R of RAMPS) {
+      const ox = x - R.x, oz = z - R.z, u = ox * R.dx + oz * R.dz, v = ox * R.dz - oz * R.dx;
+      if (Math.abs(v) < R.w && Math.abs(u) < R.l) { const q = u / R.l; return RAMP_H * (1 - q * q); }
+    }
+    return 0;
+  }
+  // altura da esfera (y do chão até o centro, sem o raio) no estado físico
+  function ballLift(b) {
+    if (b.air > 0) { const q = 1 - b.air / b.airT; return RAMP_H * (1 - q) + 4 * b.airH * q * (1 - q); }
+    return rampH(b.x, b.z);
+  }
 
   /* ============ estado ============ */
   const PORT = {
@@ -215,7 +237,7 @@
   }
   function obstacles(exceptBall) {
     const o = [];
-    for (const s of ['p', 'a']) for (const u of PORT.units[s]) if (u.state === 'field' && u.pos) o.push({ x: u.pos.x, z: u.pos.z, r: 0.55 * (u.scale || 1) });
+    for (const s of ['p', 'a']) for (const u of PORT.units[s]) if (u.state === 'field' && u.pos) o.push({ x: u.pos.x, z: u.pos.z, r: 0.55 * (u.scale || 1), u });
     return o;
   }
   function stepBall(b, dt, obs) {
@@ -232,8 +254,9 @@
       const vx = b.vx * c - b.vz * s, vz = b.vx * s + b.vz * c;
       b.vx = vx; b.vz = vz;
     }
+    const air = b.air > 0;
     // atração do portal: esfera lenta em cima de uma carta é puxada para o centro dela
-    if (sp < MAG_V) {
+    if (sp < MAG_V && !air) {
       const si = slotAt(b.x, b.z, 0);
       if (si >= 0) {
         const S = SLOTS[si], tx = S.x - b.x, tz = S.z - b.z;
@@ -244,35 +267,72 @@
         }
       }
     }
-    const ns = Math.max(0, sp - b.k.dec * dt);
+    const ns = Math.max(0, sp - b.k.dec * (air ? 0.15 : 1) * dt);
     b.vx *= ns / sp; b.vz *= ns / sp;
     b.x += b.vx * dt; b.z += b.vz * dt;
+    if (air) {
+      b.air -= dt;
+      if (b.air <= 0) { b.air = 0; (b.ev || (b.ev = [])).push({ t: 'land', h: b.airH }); }
+    } else if (ns > 0.3) {
+      // rampas: cruzar a crista com velocidade lança a esfera
+      for (let i = 0; i < RAMPS.length; i++) {
+        const R = RAMPS[i], ox = b.x - R.x, oz = b.z - R.z, u1 = ox * R.dx + oz * R.dz, v1 = ox * R.dz - oz * R.dx;
+        if (Math.abs(v1) > R.w || Math.abs(u1) > R.l) continue;
+        const vu = b.vx * R.dx + b.vz * R.dz, u0 = u1 - vu * dt;
+        if ((u0 < 0) === (u1 < 0) || ns < JUMP_MIN || Math.abs(vu) < 0.5 * ns) continue;
+        b.airT = b.air = clamp(0.2 + ns * 0.055, 0.4, 0.9); b.airH = 0.35 + ns * 0.1;
+        b.jumps = (b.jumps || 0) + 1;
+        const first = !((b.jb || 0) & (1 << i)); b.jb = (b.jb || 0) | (1 << i);
+        (b.ev || (b.ev = [])).push({ t: 'jump', i, first });
+        break;
+      }
+      // anéis turbo: aceleram uma vez por arremesso
+      for (let i = 0; i < TURBOS.length; i++) {
+        const R = TURBOS[i]; if ((b.tb || 0) & (1 << i)) continue;
+        const ox = b.x - R.x, oz = b.z - R.z, u1 = ox * R.dx + oz * R.dz, v1 = ox * R.dz - oz * R.dx;
+        if (Math.abs(v1) > R.w || Math.abs(u1) > R.l) continue;
+        const vu = b.vx * R.dx + b.vz * R.dz, u0 = u1 - vu * dt;
+        if ((u0 < 0) === (u1 < 0)) continue;
+        const s2 = Math.min(ns + TURBO_DV, b.k.vmax * 1.1);
+        b.vx *= s2 / ns; b.vz *= s2 / ns;
+        b.tb = (b.tb || 0) | (1 << i); b.turbos = (b.turbos || 0) + 1;
+        (b.ev || (b.ev = [])).push({ t: 'turbo', i });
+      }
+    }
     const r = Math.hypot(b.x, b.z);
-    if (!b.rode && !b.noRide && r > WALL - 0.08 && b.x < 0 && Math.abs(b.z - TIT.gz) < TIT.gw && sp > 0.5) { titanExit(b); return; }
+    if (!air && !b.rode && !b.noRide && r > WALL - 0.08 && b.x < 0 && Math.abs(b.z - TIT.gz) < TIT.gw && sp > 0.5) { titanExit(b); return; }
     if (r > WALL) {
       const nx = b.x / r, nz = b.z / r, d = b.vx * nx + b.vz * nz;
       if (d > 0) { b.vx -= 2 * d * nx; b.vz -= 2 * d * nz; b.vx *= 0.55; b.vz *= 0.55; b.hit = (b.hit || 0) + 1; }
       b.x = nx * WALL; b.z = nz * WALL;
     }
-    if (obs) for (const o of obs) {
+    if (obs && !air) for (const o of obs) {
       const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz), mn = o.r + BR;
       if (d < mn && d > 1e-4) {
         const nx = dx / d, nz = dz / d;
         b.x = o.x + nx * mn; b.z = o.z + nz * mn;
         const vn = b.vx * nx + b.vz * nz;
-        if (vn < 0) { b.vx -= (1 + b.k.bounce) * vn * nx; b.vz -= (1 + b.k.bounce) * vn * nz; b.vx *= 0.85; b.vz *= 0.85; b.hit = (b.hit || 0) + 1; }
+        if (vn < 0) {
+          // batida direta numa criatura do rival
+          if (o.u && b.side && o.u.side !== b.side && -vn > 1.0 && !(b.hitU || []).some(h => h.u === o.u)) {
+            (b.hitU || (b.hitU = [])).push({ u: o.u, v: -vn });
+            (b.ev || (b.ev = [])).push({ t: 'hit', u: o.u, v: -vn });
+          }
+          b.vx -= (1 + b.k.bounce) * vn * nx; b.vz -= (1 + b.k.bounce) * vn * nz; b.vx *= 0.85; b.vz *= 0.85; b.hit = (b.hit || 0) + 1;
+        }
       }
     }
   }
-  function mkBallState(k, start, th, v) { return { x: start.x, z: start.z, vx: Math.sin(th) * v, vz: Math.cos(th) * v, k, stop: false }; }
+  function mkBallState(k, start, th, v) { return { x: start.x, z: start.z, vx: Math.sin(th) * v, vz: Math.cos(th) * v, k, stop: false, air: 0, side: start === START.a ? 'a' : start === START.p ? 'p' : null }; }
   function simulate(k, start, th, v, obs, pts, noRide) {
     const b = mkBallState(k, start, th, v);
     b.noRide = !!noRide;
     for (let i = 0; i < 1400 && !b.stop; i++) {
       stepBall(b, 1 / 90, obs);
-      if (pts && i % 4 === 0 && !b.rode) pts.push(b.x, b.z);
+      if (b.ev) b.ev.length = 0;
+      if (pts && (i % 4 === 0 || b.air > 0) && !b.rode) pts.push(b.x, ballLift(b), b.z);
     }
-    if (pts && !b.rode) pts.push(b.x, b.z);
+    if (pts && !b.rode) pts.push(b.x, ballLift(b), b.z);
     return b;
   }
   function solve(cid, shot, start, target) {
@@ -299,7 +359,8 @@
   const onSlot = (slot, s) => PORT.units[s].filter(u => u.state === 'field' && u.slot === slot);
   const fieldSlots = () => PORT.field.map((f, i) => (f ? i : -1)).filter(i => i >= 0);
   const emptySlots = () => PORT.field.map((f, i) => (f ? -1 : i)).filter(i => i >= 0);
-  const uG = u => gPow(u.cid) + (u.bonus || 0) + (u.extra || 0);
+  const uG = u => Math.max(1, gPow(u.cid) + (u.bonus || 0) + (u.extra || 0) - (u.dmg || 0));
+  const uMax = u => gPow(u.cid) + (u.bonus || 0) + (u.extra || 0);
   function slotAt(x, z, pad) {
     pad = pad == null ? 0.15 : pad;
     let best = -1, bd = 1e9;
@@ -841,7 +902,7 @@
       let t = '', dis = false, cls = '';
       if (PORT.phase === 'aim') { t = L('Lançar', 'Throw'); dis = !fieldSlots().length || !tray('p').length; cls = 'aim'; }
       else if (PORT.phase === 'power') { t = L('Soltar!', 'Release!'); cls = 'hot pw'; }
-      else if (PORT.phase === 'roll') { t = L('Abrir!', 'Open!'); cls = 'hot open'; dis = !!(P3.roll && P3.roll.pressed); }
+      else if (PORT.phase === 'roll') { const nop = !!(P3.roll && P3.roll.noOpen); t = nop ? L('Sem bônus', 'No bonus') : L('Abrir!', 'Open!'); cls = nop ? 'noopen' : 'hot open'; dis = !!(P3.roll && (P3.roll.pressed || nop)); }
       else if (PORT.phase === 'gate') { t = L('Carta', 'Card'); dis = true; }
       else { t = '…'; dis = true; }
       const u0 = PORT.units.p[PORT.sel], ec = u0 ? ELC[(CARD()[u0.cid].el || [])[0]] || '#5ef0ff' : '#5ef0ff';
@@ -990,8 +1051,28 @@
     return canvasTex(N, N, (x, w) => {
       const c = w / 2;
       const g = x.createRadialGradient(c, c, 0, c, c, c);
-      g.addColorStop(0, '#2a2836'); g.addColorStop(0.7, '#1b1a25'); g.addColorStop(1, '#121119');
+      g.addColorStop(0, '#2e2a48'); g.addColorStop(0.55, '#1d1a30'); g.addColorStop(1, '#121020');
       x.fillStyle = g; x.fillRect(0, 0, w, w);
+      // ladrilhos hexagonais
+      {
+        const hs = w / 46, hh = hs * Math.sqrt(3) / 2;
+        x.lineWidth = Math.max(1, w / 1400);
+        for (let row = 0, y = 0; y < w + hs; row++, y += hh) {
+          for (let xx = (row % 2) * hs * 0.75; xx < w + hs; xx += hs * 1.5) {
+            const d = Math.hypot(xx - c, y - c) / c;
+            if (d > 0.84) continue;
+            x.strokeStyle = 'rgba(140,150,255,' + (0.05 + 0.07 * (1 - d)).toFixed(3) + ')';
+            x.beginPath();
+            for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x.lineTo(xx + Math.cos(a) * hs * 0.48, y + Math.sin(a) * hs * 0.48); }
+            x.closePath(); x.stroke();
+            if (((row * 7 + Math.round(xx)) % 23) === 0) { x.fillStyle = 'rgba(94,240,255,.05)'; x.fill(); }
+          }
+        }
+      }
+      // halo do centro
+      const g2 = x.createRadialGradient(c, c, 0, c, c, c * 0.5);
+      g2.addColorStop(0, 'rgba(150,110,255,.16)'); g2.addColorStop(1, 'rgba(150,110,255,0)');
+      x.fillStyle = g2; x.fillRect(0, 0, w, w);
       x.strokeStyle = 'rgba(120,140,190,.10)'; x.lineWidth = w / 700;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; x.beginPath(); x.moveTo(c + Math.cos(a) * c * 0.1, c + Math.sin(a) * c * 0.1); x.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c); x.stroke(); }
       for (const [r, col, lw] of [[0.97, 'rgba(90,240,255,.55)', 5], [0.80, 'rgba(90,240,255,.45)', 4], [0.62, 'rgba(255,255,255,.08)', 3], [0.15, 'rgba(90,240,255,.25)', 3]]) {
@@ -1097,15 +1178,23 @@
   }
   function labelTex(u) {
     const c = CARD()[u.cid], col = u.side === 'p' ? '#5ef0ff' : '#ff5c8a';
-    return canvasTex(256, 80, (x, w, h) => {
+    return canvasTex(256, 96, (x, w, h0) => {
+      const h = 80;
       x.fillStyle = 'rgba(8,12,28,.78)';
       x.beginPath(); x.moveTo(14, 6); x.lineTo(w - 6, 6); x.lineTo(w - 14, h - 6); x.lineTo(6, h - 6); x.closePath(); x.fill();
+      // barra de vida (Poder atual / Poder cheio)
+      const fr = clamp(uG(u) / Math.max(1, uMax(u)), 0, 1);
+      x.fillStyle = 'rgba(8,12,28,.85)'; x.fillRect(10, 82, w - 20, 12);
+      x.fillStyle = fr > 0.6 ? '#53f08a' : fr > 0.35 ? '#ffd23f' : '#ff4a6a'; x.fillRect(12, 84, (w - 24) * fr, 8);
+      if (fr < 1) { x.fillStyle = 'rgba(255,74,106,.35)'; x.fillRect(12 + (w - 24) * fr, 84, (w - 24) * (1 - fr), 8); }
+      x.strokeStyle = col; x.lineWidth = 2; x.strokeRect(10, 82, w - 20, 12);
       x.strokeStyle = col; x.lineWidth = 3; x.stroke();
       x.fillStyle = col; x.font = '700 22px "Chakra Petch",sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
       x.fillText((u.side === 'p' ? L('VOCÊ', 'YOU') : L('RIVAL', 'RIVAL')) + ' · ' + c.n, 22, 26);
       x.fillStyle = '#fff'; x.font = '800 28px "Chakra Petch",sans-serif';
       x.fillText(String(uG(u)), 22, 56);
       if (u.bonus) { x.fillStyle = '#7dffa8'; x.font = '700 18px "Chakra Petch",sans-serif'; x.fillText('+' + u.bonus, 22 + x.measureText(String(uG(u))).width * 1.6, 57); }
+      if (u.dmg) { x.fillStyle = '#ff6f8a'; x.font = '800 18px "Chakra Petch",sans-serif'; x.textAlign = 'right'; x.fillText('−' + u.dmg, w - 100, 57); x.textAlign = 'left'; }
       (c.el || []).slice(0, 2).forEach((e, i) => {
         const cx = w - 34 - i * 40, cy = 54;
         x.fillStyle = ELC[e]; x.beginPath(); x.arc(cx, cy, 17, 0, Math.PI * 2); x.fill();
@@ -1132,20 +1221,33 @@
     if (PORT.phase !== 'load') return false;
     P3.host = host;
     P3.r = dh.mkRenderer ? dh.mkRenderer() : new T.WebGLRenderer({ antialias: true });
-    P3.r.setClearColor(0xcfd3f6, 1);
+    P3.r.setClearColor(0x1b1442, 1);
     P3.r.domElement.className = 'px-canvas';
     host.appendChild(P3.r.domElement);
     const sc = P3.sc = new T.Scene();
-    sc.fog = new T.Fog(0xd6d4f4, 34, 110);
+    sc.fog = new T.Fog(0x2c2163, 36, 125);
 
     // céu
     const sky = new T.Mesh(new T.SphereGeometry(120, 32, 16), new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { a: { value: new T.Color('#3c47b8') }, b: { value: new T.Color('#efeaff') }, c: { value: new T.Color('#9a8cf0') } },
+      uniforms: { a: { value: new T.Color('#0d0a2e') }, b: { value: new T.Color('#e27ab8') }, c: { value: new T.Color('#4a2c96') }, d: { value: new T.Color('#2f1a5e') } },
       vertexShader: 'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform vec3 a;uniform vec3 b;uniform vec3 c;varying vec3 vp;void main(){float h=clamp(vp.y*1.4+.05,0.,1.);vec3 col=mix(b,c,smoothstep(0.,.35,h));col=mix(col,a,smoothstep(.35,1.,h));gl_FragColor=vec4(col,1.);}',
+      fragmentShader: 'uniform vec3 a;uniform vec3 b;uniform vec3 c;uniform vec3 d;varying vec3 vp;void main(){float h=clamp(vp.y*1.4+.05,0.,1.);vec3 col=mix(b,c,smoothstep(0.,.3,h));col=mix(col,a,smoothstep(.3,1.,h));if(vp.y<0.)col=mix(b,d,clamp(-vp.y*3.,0.,1.));float n=sin(vp.x*9.+vp.z*7.)*sin(vp.z*11.-vp.y*5.)*.5+.5;col+=vec3(.16,.05,.22)*n*smoothstep(.1,.6,h)*(1.-smoothstep(.6,1.,h));gl_FragColor=vec4(col,1.);}',
     }));
     sc.add(sky);
+    // estrelas
+    {
+      const N = 700, pos = new Float32Array(N * 3), colA = new Float32Array(N * 3), tc = new T.Color();
+      for (let i = 0; i < N; i++) {
+        const a = Math.random() * Math.PI * 2, y = 0.12 + Math.pow(Math.random(), 0.7) * 0.88, r = Math.sqrt(1 - y * y);
+        pos[i * 3] = Math.cos(a) * r * 112; pos[i * 3 + 1] = y * 112; pos[i * 3 + 2] = Math.sin(a) * r * 112;
+        tc.setHSL(0.55 + Math.random() * 0.35, 0.6, 0.75 + Math.random() * 0.25).multiplyScalar(0.55 + Math.random() * 0.45);
+        colA[i * 3] = tc.r; colA[i * 3 + 1] = tc.g; colA[i * 3 + 2] = tc.b;
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(colA, 3));
+      const stars = new T.Points(g, new T.PointsMaterial({ size: 2.2, vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, sizeAttenuation: false }));
+      sc.add(stars); P3.stars = stars;
+    }
     const vt = vortexTex();
     const vortex = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: vt, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
     vortex.position.set(26, 20, -80); vortex.lookAt(0, 4, 12);
@@ -1153,7 +1255,7 @@
     const ct = cloudTex();
     P3.clouds = [];
     for (let i = 0; i < 16; i++) {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, opacity: 0.75, fog: false }));
+      const s = new T.Sprite(new T.SpriteMaterial({ map: ct, color: i % 3 ? 0xb592e8 : 0xff9ccf, transparent: true, depthWrite: false, opacity: 0.42, fog: false }));
       const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, r = 60 + Math.random() * 25;
       s.position.set(Math.cos(a) * r, -4 + Math.random() * 14, Math.sin(a) * r);
       s.scale.set(40 + Math.random() * 30, 16 + Math.random() * 10, 1);
@@ -1162,13 +1264,33 @@
     }
 
     // luzes
-    sc.add(new T.HemisphereLight(0xe4e8ff, 0x2a2440, 0.95));
-    const sun = new T.DirectionalLight(0xffffff, 0.95);
+    sc.add(new T.HemisphereLight(0xd6d2ff, 0x3a2a58, 0.78));
+    const sun = new T.DirectionalLight(0xfff0e0, 1.05);
     sun.position.set(7, 16, 9); sun.castShadow = true;
     const shm = (DH().GFX && DH().GFX.shm) || 1024;
     sun.shadow.mapSize.set(shm, shm);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
     sc.add(sun);
+    // luz de contorno (rosa, por trás) e de preenchimento (ciano, pela frente): destaca as criaturas no crepúsculo
+    const rim = new T.DirectionalLight(0xff7ad9, 0.42); rim.position.set(-6, 12, -8); sc.add(rim);
+    const fill = new T.DirectionalLight(0x6fe8ff, 0.32); fill.position.set(10, 5, 12); sc.add(fill);
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+    // reflexos: mapa de ambiente gerado do próprio céu (esferas, chão e criaturas brilham de verdade)
+    try {
+      const es = new T.Scene();
+      es.add(new T.Mesh(new T.SphereGeometry(10, 24, 12), new T.ShaderMaterial({ side: T.BackSide,
+        vertexShader: 'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'varying vec3 vp;void main(){float h=vp.y;vec3 c=mix(vec3(.42,.3,.5),vec3(.3,.28,.5),smoothstep(0.,.6,h));c=mix(c,vec3(.36,.38,.55),smoothstep(.6,1.,h));if(h<0.)c=mix(vec3(.42,.3,.5),vec3(.1,.08,.16),clamp(-h*3.,0.,1.));gl_FragColor=vec4(c,1.);}' })));
+      for (const [x, y, z, c, w] of [[6, 7, 4, 0x8f8a9a, 3], [-7, 3, -5, 0x803d6c, 4], [3, 2, -8, 0x2f7880, 4]]) {
+        const m = new T.Mesh(new T.PlaneGeometry(w, w * 0.6), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
+        m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m);
+      }
+      const pm = new T.PMREMGenerator(P3.r);
+      const rt = pm.fromScene(es, 0.03);
+      sc.environment = rt.texture; P3.tex.push(rt.texture); P3.envRT = rt;
+      pm.dispose();
+      es.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    } catch (e) { console.warn('portal env', e); }
 
     // plataforma octogonal
     const base = new T.Mesh(new T.CylinderGeometry(RA, RA + 0.6, 1.6, 8), new T.MeshStandardMaterial({ color: 0x1c1b26, roughness: 0.7, metalness: 0.2 }));
@@ -1177,7 +1299,7 @@
     const under = new T.Mesh(new T.CylinderGeometry(RA + 0.6, 4, 6, 8), new T.MeshStandardMaterial({ color: 0x2a2738, roughness: 0.8 }));
     under.rotation.y = Math.PI / 8; under.position.y = -4.6; sc.add(under);
     const ft = floorTex();
-    const floor = new T.Mesh(new T.CircleGeometry(RA - 0.02, 8, Math.PI / 8), new T.MeshStandardMaterial({ map: ft, roughness: 0.55, metalness: 0.15 }));
+    const floor = new T.Mesh(new T.CircleGeometry(RA - 0.02, 8, Math.PI / 8), new T.MeshStandardMaterial({ map: ft, roughness: 0.5, metalness: 0.3, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: ft, emissiveIntensity: 0.2 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; floor.receiveShadow = true;
     sc.add(floor);
     P3.floor = floor;
@@ -1270,7 +1392,7 @@
       if (!md) { const m = new T.Mesh(new T.CapsuleGeometry(0.35, 1.1, 4, 8), new T.MeshStandardMaterial({ color: s === 'p' ? 0x5ef0ff : 0xff5c8a })); m.position.y = 0.9; md = { root: new T.Group() }; md.root.add(m); }
       md.root.position.set(DUEL[s].x, 0, DUEL[s].z);
       md.root.rotation.y = s === 'p' ? Math.PI : 0;
-      md.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      md.root.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material || [])) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.25; } } });
       sc.add(md.root); P3.hum[s] = md;
     }
 
@@ -1287,6 +1409,8 @@
     P3.glowTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
     try { buildDeco(sc); } catch (e) { console.warn('portal deco', e); }
     try { buildTitan(sc); } catch (e) { console.warn('portal titan', e); P3.titan = null; }
+    try { buildRamps(sc); } catch (e) { console.warn('portal ramps', e); }
+    try { buildMotes(sc); } catch (e) { console.warn('portal motes', e); }
     try {
       const warm = [];
       for (const s of ['p', 'a']) for (const u of PORT.units[s]) { const md = monFor(u); md.root.position.set(0, 0, 0); sc.add(md.root); warm.push(md.root); }
@@ -1304,6 +1428,7 @@
       for (const o of warm) sc.remove(o);
     } catch (e) { console.warn('portal warm', e); }
     P3.ro = new ResizeObserver(fit); P3.ro.observe(host);
+    try { const G = DH().GFX || {}; P3.bloom = G.q ? G.q !== 'baixa' : true; } catch (e) { P3.bloom = false; }
     P3.view = { frame: frame };
     P3.on = true;
     if (dh.VIEWS) dh.VIEWS.add(P3.view);
@@ -1392,6 +1517,137 @@
       sc.add(o);
       D.push(t => { o.position.y = y0 + Math.sin(t * 1.1 + ph) * 0.5; o.rotation.y = t * 0.8 + ph; o.rotation.z = Math.sin(t * 0.7 + ph) * 0.3; });
     }
+  }
+  /* ============ rampas de salto e anéis turbo ============ */
+  function buildRamps(sc) {
+    const T = window.THREE, D = P3.deco;
+    P3.rampM = []; P3.turboM = [];
+    const W = RAMPS[0].w, Lr = RAMPS[0].l;
+    // textura do topo: setas amarelas saindo da crista para os dois lados
+    const topT = canvasTex(256, 512, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#191636'); g.addColorStop(0.5, '#3a2f6e'); g.addColorStop(1, '#191636');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      // faixas de perigo nas bordas
+      for (const ex of [0, w - 26]) for (let y = -26; y < h; y += 26) {
+        x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(ex, y); x.lineTo(ex + 26, y + 13); x.lineTo(ex + 26, y + 26); x.lineTo(ex, y + 13); x.fill();
+      }
+      x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = '#ffd23f'; x.shadowBlur = 18;
+      for (const dir of [-1, 1]) for (let k = 0; k < 3; k++) {
+        const y = h / 2 + dir * (70 + k * 62);
+        x.strokeStyle = k === 0 ? '#fff3a0' : '#ffd23f'; x.lineWidth = 20 - k * 3; x.globalAlpha = 1 - k * 0.22;
+        x.beginPath(); x.moveTo(60, y - dir * 34); x.lineTo(w / 2, y + dir * 10); x.lineTo(w - 60, y - dir * 34); x.stroke();
+      }
+      x.globalAlpha = 1; x.shadowBlur = 0;
+      x.fillStyle = '#fff6c8'; x.fillRect(30, h / 2 - 5, w - 60, 10);
+    });
+    const topG = new T.PlaneGeometry(W * 2, Lr * 2, 1, 18); topG.rotateX(-Math.PI / 2);
+    { const p = topG.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), q = z / Lr; p.setY(i, RAMP_H * (1 - q * q) + 0.012); } topG.computeVertexNormals(); }
+    const sh = new T.Shape(); sh.moveTo(-Lr, 0);
+    for (let i = 0; i <= 18; i++) { const u = -Lr + 2 * Lr * i / 18, q = u / Lr; sh.lineTo(u, RAMP_H * (1 - q * q)); }
+    sh.lineTo(Lr, 0); sh.lineTo(-Lr, 0);
+    const bodyG = new T.ExtrudeGeometry(sh, { depth: W * 2, bevelEnabled: false, steps: 1 }); bodyG.rotateY(Math.PI / 2); bodyG.translate(-W, 0, 0);
+    const bodyM = new T.MeshStandardMaterial({ color: 0x2a2552, roughness: 0.35, metalness: 0.6, emissive: 0x0d0a2a });
+    const pts = []; for (let i = 0; i <= 12; i++) { const u = -Lr + 2 * Lr * i / 12, q = u / Lr; pts.push(new T.Vector3(0, RAMP_H * (1 - q * q) + 0.02, u)); }
+    const edgeG = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 16, 0.05, 6, false);
+    const crestG = new T.BoxGeometry(W * 2 + 0.12, 0.06, 0.1);
+    const postG = new T.CylinderGeometry(0.06, 0.09, 1.0, 8), knobG = new T.SphereGeometry(0.11, 12, 8);
+    const postM = new T.MeshStandardMaterial({ color: 0x1d1a33, metalness: 0.7, roughness: 0.3 });
+    const labT = canvasTex(256, 96, (x, w, h) => {
+      x.fillStyle = 'rgba(20,14,46,.82)'; x.strokeStyle = '#ffd23f'; x.lineWidth = 5;
+      x.beginPath(); x.moveTo(18, 8); x.lineTo(w - 18, 8); x.lineTo(w - 4, h / 2); x.lineTo(w - 18, h - 8); x.lineTo(18, h - 8); x.lineTo(4, h / 2); x.closePath(); x.fill(); x.stroke();
+      x.font = '900 46px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#ffd23f'; x.fillText(L('▲ SALTO', '▲ JUMP'), w / 2, h / 2 + 3);
+    });
+    RAMPS.forEach((R, i) => {
+      const g = new T.Group(); g.position.set(R.x, 0, R.z); g.rotation.y = R.a;
+      const topM = new T.MeshStandardMaterial({ map: topT, emissive: 0xffffff, emissiveMap: topT, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.35 });
+      const top = new T.Mesh(topG, topM); top.receiveShadow = true;
+      const body = new T.Mesh(bodyG, bodyM); body.castShadow = true; body.receiveShadow = true;
+      const edM = new T.MeshBasicMaterial({ color: 0xffd23f });
+      for (const sx of [-1, 1]) { const e = new T.Mesh(edgeG, edM); e.position.x = sx * (W + 0.01); g.add(e); }
+      const crest = new T.Mesh(crestG, new T.MeshBasicMaterial({ color: 0xfff3a0 })); crest.position.y = RAMP_H + 0.03; g.add(crest);
+      for (const sx of [-1, 1]) {
+        const p = new T.Mesh(postG, postM); p.position.set(sx * (W + 0.2), 0.5, 0); p.castShadow = true; g.add(p);
+        const k = new T.Mesh(knobG, edM); k.position.set(sx * (W + 0.2), 1.05, 0); g.add(k);
+        const kg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xffd23f, transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending }));
+        kg.scale.set(0.9, 0.9, 1); kg.position.copy(k.position); g.add(kg);
+      }
+      const fg = new T.Mesh(new T.PlaneGeometry(W * 2 + 1.4, Lr * 2 + 1.6), new T.MeshBasicMaterial({ map: P3.glowTex, color: 0xffb020, transparent: true, opacity: 0.38, depthWrite: false, blending: T.AdditiveBlending }));
+      fg.rotation.x = -Math.PI / 2; fg.position.y = 0.02; g.add(fg);
+      const lab = new T.Sprite(new T.SpriteMaterial({ map: labT, transparent: true, depthWrite: false }));
+      lab.scale.set(1.05, 0.39, 1); lab.position.set(0, 1.35, 0); g.add(lab);
+      g.add(top, body);
+      sc.add(g);
+      const M = { g, topM, crest, lab, flash: 0, ph: i * 1.3 };
+      P3.rampM.push(M);
+      D.push(t => {
+        M.flash = Math.max(0, M.flash - 0.035);
+        topM.emissiveIntensity = 0.5 + Math.sin(t * 3 + M.ph) * 0.12 + M.flash * 1.6;
+        crest.scale.y = 1 + M.flash * 2;
+        lab.position.y = 1.35 + Math.sin(t * 2 + M.ph) * 0.06;
+        if (P3.cam) lab.visible = Math.hypot(P3.cam.position.x - R.x, P3.cam.position.z - R.z) > 5.5;
+      });
+    });
+    // anéis turbo
+    const archG = new T.TorusGeometry(1.32, 0.1, 10, 36, Math.PI), archInG = new T.TorusGeometry(1.2, 0.045, 8, 36, Math.PI);
+    const archM = new T.MeshStandardMaterial({ color: 0x232042, metalness: 0.75, roughness: 0.25 });
+    const padT = canvasTex(256, 256, (x, w, h) => {
+      x.fillStyle = '#0f1430'; x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(125,255,214,.6)'; x.lineWidth = 6; x.strokeRect(8, 8, w - 16, h - 16);
+      x.font = '900 52px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.save(); x.translate(w / 2, h / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#7dffd6'; x.shadowColor = '#7dffd6'; x.shadowBlur = 16; x.fillText('TURBO', 0, 4); x.restore();
+    });
+    const barG = new T.BoxGeometry(TURBOS[0].w * 1.6, 0.04, 0.12);
+    TURBOS.forEach((R, i) => {
+      const g = new T.Group(); g.position.set(R.x, 0, R.z); g.rotation.y = R.a;
+      const inM = new T.MeshBasicMaterial({ color: 0x7dffd6, transparent: true, opacity: 0.9 });
+      for (const uz of [-0.42, 0.42]) {
+        const a = new T.Mesh(archG, archM); a.position.z = uz; a.castShadow = true; g.add(a);
+        const b = new T.Mesh(archInG, inM); b.position.z = uz; g.add(b);
+      }
+      const pad = new T.Mesh(new T.PlaneGeometry(R.w * 2, R.l * 2 + 0.9), new T.MeshStandardMaterial({ map: padT, emissive: 0xffffff, emissiveMap: padT, emissiveIntensity: 0.6, roughness: 0.4, metalness: 0.3 }));
+      pad.rotation.x = -Math.PI / 2; pad.position.y = 0.015; pad.receiveShadow = true; g.add(pad);
+      const bars = [];
+      for (const uz of [-0.9, -0.62, -0.34, 0.34, 0.62, 0.9]) {
+        const b = new T.Mesh(barG, new T.MeshBasicMaterial({ color: 0x7dffd6, transparent: true, opacity: 0.3 })); b.position.set(0, 0.03, uz * (R.l + 0.45) / 0.9); g.add(b); bars.push([b, Math.abs(uz)]);
+      }
+      const glow = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x7dffd6, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending }));
+      glow.scale.set(3.4, 3.4, 1); glow.position.y = 0.9; g.add(glow);
+      sc.add(g);
+      const M = { g, inM, flash: 0 };
+      P3.turboM.push(M);
+      D.push(t => {
+        M.flash = Math.max(0, M.flash - 0.03);
+        for (const [b, d] of bars) { const k = (Math.sin(t * 8 - d * 7) + 1) / 2; b.material.opacity = 0.18 + k * 0.7 + M.flash * 0.4; }
+        inM.opacity = 0.65 + Math.sin(t * 5) * 0.2 + M.flash * 0.3;
+        glow.material.opacity = 0.28 + M.flash * 0.6;
+      });
+    });
+  }
+  // poeira de luz subindo pela arena
+  function buildMotes(sc) {
+    const T = window.THREE, N = 90;
+    const pos = new Float32Array(N * 3), cl = new Float32Array(N * 3), sp = [], tc = new T.Color();
+    const pal = ['#5ef0ff', '#ff7ad9', '#b98cff', '#ffd23f'];
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (RA + 6);
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 7; pos[i * 3 + 2] = Math.sin(a) * r;
+      tc.set(pal[i % pal.length]); cl[i * 3] = tc.r; cl[i * 3 + 1] = tc.g; cl[i * 3 + 2] = tc.b;
+      sp.push(0.25 + Math.random() * 0.5);
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(cl, 3));
+    const m = new T.Points(g, new T.PointsMaterial({ size: 0.16, map: P3.glowTex, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending }));
+    m.frustumCulled = false; sc.add(m); P3.motes = m;
+    P3.deco.push(t => {
+      const dt = 1 / 60;
+      for (let i = 0; i < N; i++) {
+        let y = pos[i * 3 + 1] + sp[i] * dt;
+        if (y > 7.5) y = 0;
+        pos[i * 3 + 1] = y; pos[i * 3] += Math.sin(t * 0.7 + i) * 0.004;
+      }
+      g.attributes.position.needsUpdate = true;
+    });
   }
   function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); if (P3.titan) titanFrame(dt); }
 
@@ -1611,7 +1867,7 @@
   function gemCheck(R) {
     if (!P3.gems) return;
     for (const G of P3.gems) {
-      if (G.dead || G.gone || Math.hypot(G.x - R.b.x, G.z - R.b.z) > 0.66) continue;
+      if (G.dead || G.gone || Math.hypot(G.x - R.b.x, G.z - R.b.z) > 0.66 || (R.y || 0) > 1.5) continue;
       G.dead = 0.0001;
       R.gem = (R.gem || 0) + GEM_V;
       const at = new window.THREE.Vector3(G.x, 0.6, G.z);
@@ -1773,7 +2029,10 @@
     if (P3.ro) { try { P3.ro.disconnect(); } catch (e) {} P3.ro = null; }
     if (P3.view && DH().VIEWS) DH().VIEWS.delete(P3.view);
     for (const t of P3.tex.splice(0)) { try { t.dispose(); } catch (e) {} }
+    if (P3.envRT) { try { P3.envRT.dispose(); } catch (e) {} P3.envRT = null; }
+    P3.stars = null; P3.rampM = null; P3.turboM = null; P3.motes = null;
     if (P3.r) {
+      try { if (P3.r.userData && P3.r.userData.post) { P3.r.userData.post.dispose(); P3.r.userData.post = null; } } catch (e) {}
       try { P3.r.dispose(); P3.r.forceContextLoss(); } catch (e) {}
       if (P3.r.domElement && P3.r.domElement.parentNode) P3.r.domElement.parentNode.removeChild(P3.r.domElement);
     }
@@ -1880,8 +2139,10 @@
     if (P3.vortex) P3.vortex.rotateZ(dt * 0.12);
     if (P3.ball && P3.ball.userData.rainbow) P3.ball.userData.top.material.color.setHSL((P3.t * 0.35) % 1, 0.85, 0.55);
     for (const c of P3.clouds) { c.userData.a += dt * 0.004; c.position.x = Math.cos(c.userData.a) * c.userData.r; c.position.z = Math.sin(c.userData.a) * c.userData.r; }
+    if (P3.stars) P3.stars.rotation.y += dt * 0.004;
     camFrame(dt);
-    P3.r.render(P3.sc, P3.cam);
+    const pr = DH().pRender;
+    if (pr && P3.bloom) pr(P3.r, P3.sc, P3.cam, true); else P3.r.render(P3.sc, P3.cam);
   }
 
   /* cronômetro: com portal no campo, o jogador tem CLOCK segundos para arremessar */
@@ -1932,8 +2193,9 @@
       const b = P3.ball.position, r = P3.roll;
       let vx = r ? r.b.vx : 0, vz = r ? r.b.vz : -1; const vl = Math.hypot(vx, vz);
       if (vl > 0.3) { vx /= vl; vz /= vl; P3.fdir = { x: vx, z: vz }; } else if (P3.fdir) { vx = P3.fdir.x; vz = P3.fdir.z; } else { vx = 0; vz = -1; }
-      P.set(b.x - vx * 4.2 + vz * 0.8, 2.4, b.z - vz * 4.2 - vx * 0.8);
-      Lk.set(b.x + vx * 1.5, 0.3, b.z + vz * 1.5);
+      const ly = Math.max(0, b.y - BR);
+      P.set(b.x - vx * 4.4 + vz * 0.8, 2.9 + ly * 0.7, b.z - vz * 4.4 - vx * 0.8);
+      Lk.set(b.x + vx * 1.6, 0.3 + ly * 0.55, b.z + vz * 1.6);
     } else if (m === 'battle' && P3.battleC) {
       const c = P3.battleC, a = P3.battleA + (P3.t - P3.battleT) * 0.035;
       const big = P3.battleBig || 1, R = 5.6 * big;
@@ -1977,6 +2239,21 @@
       else { const a = s.a * f * f; P3.cam.position.x += (Math.random() - 0.5) * 2 * a; P3.cam.position.y += (Math.random() - 0.5) * 1.2 * a; P3.cam.position.z += (Math.random() - 0.5) * 2 * a; }
     }
     P3.cam.lookAt(P3.camAt.l);
+    for (const sd of ['p', 'a']) {
+      const h = P3.hum[sd]; if (!h || !h.root) continue;
+      const hp = h.root.position, c = P3.cam.position, l = P3.camAt.l;
+      const d = Math.hypot(c.x - hp.x, (c.y - 1.3) * 0.8, c.z - hp.z);
+      // distância da cabeça do duelista até a linha câmera → alvo
+      const ax = l.x - c.x, ay = l.y - c.y, az = l.z - c.z, al = ax * ax + ay * ay + az * az || 1;
+      const t = ((hp.x - c.x) * ax + (hp.y + 1.2 - c.y) * ay + (hp.z - c.z) * az) / al;
+      let blk = false;
+      if (t > 0 && t < 1 && P3.camMode !== 'aim' && P3.camMode !== 'aimA') {
+        const qx = c.x + ax * t - hp.x, qy = c.y + ay * t - (hp.y + 1.2), qz = c.z + az * t - hp.z;
+        blk = Math.hypot(qx, qy, qz) < 1.0 && Math.sqrt(al) * t < 6;
+      }
+      const near = (P3.camMode === 'follow' || P3.camMode === 'ride') && Math.hypot(c.x - hp.x, c.z - hp.z) < 3.2 && c.y < hp.y + 3.4;
+      h.root.visible = d > 1.45 && !blk && !near;
+    }
   }
   function camSnap() { const g = camGoal(); P3.camAt.p.copy(g.P); P3.camAt.l.copy(g.Lk); }
 
@@ -2027,7 +2304,7 @@
     const pts = [];
     simulate(PORT.sol.k, START.p, PORT.sol.th, PORT.sol.p * PORT.sol.k.vmax, obstacles(), pts);
     const T = window.THREE, arr = [];
-    for (let i = 0; i < pts.length; i += 2) arr.push(new T.Vector3(pts[i], 0.07, pts[i + 1]));
+    for (let i = 0; i < pts.length; i += 3) arr.push(new T.Vector3(pts[i], 0.07 + pts[i + 1], pts[i + 2]));
     if (P3.path) {
       P3.path.geometry.dispose();
       P3.path.geometry = new T.BufferGeometry().setFromPoints(arr);
@@ -2183,7 +2460,13 @@
       PORT.phase = 'aim';
       P3.camMode = 'aim';
       PORT.clock = CLOCK; PORT.clockS = CLOCK + 1;
-      hudMsg(fieldSlots().length ? (PORT.round <= 6 ? L('Mire num portal, ou no arco rosa do Dragão Titã (à esquerda) para subir nele e pegar Poder!', 'Aim at a portal, or at the Titan Dragon\'s pink arch (left) to ride it and grab Power!') : L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.')) : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
+      const tips = [
+        L('Mire num portal, ou no arco rosa do Dragão Titã (à esquerda) para subir nele e pegar Poder!', 'Aim at a portal, or at the Titan Dragon\'s pink arch (left) to ride it and grab Power!'),
+        L('Passe rápido pelas RAMPAS amarelas para pular por cima das criaturas (+' + JUMP_V + ' de Poder)!', 'Cross the yellow RAMPS fast to jump over creatures (+' + JUMP_V + ' Power)!'),
+        L('Bata direto numa criatura rival para tirar Poder dela, mas a esfera perde o bônus de abertura.', 'Hit a rival creature directly to drain its Power, but the sphere loses its opening bonus.'),
+        L('Os ANÉIS TURBO nas laterais aceleram a esfera (+' + TURBO_V + ' de Poder).', 'The side TURBO RINGS speed up the sphere (+' + TURBO_V + ' Power).'),
+      ];
+      hudMsg(fieldSlots().length ? (PORT.round <= 10 ? tips[Math.floor((PORT.round - 1) / 2) % tips.length] : L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.')) : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
       banner(L('SUA VEZ', 'YOUR TURN'), 'turn', '#5ef0ff');
       updateLock(); recalcShot(); hudAll(); hudTarget();
       sfx('turn');
@@ -2314,6 +2597,7 @@
   function openPress() {
     const R = P3.roll;
     if (!R || R.pressed || R.ride || PORT.phase !== 'roll' || R.side !== 'p') return;
+    if (R.noOpen) { sfx('deny'); toast(L('Batida direta: esta esfera não tem bônus de abertura.', 'Direct hit: this sphere has no opening bonus.')); return; }
     R.pressed = true;
     judgeRing(R);
     hudBot();
@@ -2422,6 +2706,10 @@
       spin.add(st);
     }
     g.add(spin);
+    if (P3.glowTex) {
+      const halo = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+      halo.scale.set(BR * 4.2, BR * 4.2, 1); g.add(halo);
+    }
     g.userData = { spin, top, bot, band, gem, col, rainbow: !!pref.rainbow };
     return g;
   }
@@ -2501,6 +2789,7 @@
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h0 = R.b.hit || 0;
     for (let i = 0; i < n && !R.b.stop && !R.b.rideHit; i++) stepBall(R.b, dt / n, obs);
+    if (R.b.ev && R.b.ev.length) for (const e of R.b.ev.splice(0)) { try { rollEvent(R, e); } catch (er) { console.warn('portal ev', er); } }
     if (R.b.rideHit) { R.b.rideHit = 0; if (P3.titan) { startRide(R); return; } }
     const sp = Math.hypot(R.b.vx, R.b.vz);
     if ((R.b.hit || 0) > h0) {
@@ -2511,15 +2800,19 @@
       R.vy = Math.max(R.vy, 1.3 + Math.min(sp, 7) * 0.3);
       if (sp > 2.5) shake(Math.min(0.16, sp * 0.02), 0.25);
     }
-    // quique (só visual: a física do chão continua 2D)
+    // quique (só visual: a física do chão continua 2D); no ar segue o arco do salto
+    if (R.b.air > 0) { R.y = BR + ballLift(R.b); R.vy = 0; }
+    else {
+    const fl = BR + rampH(R.b.x, R.b.z);
     R.vy -= 22 * dt; R.y += R.vy * dt;
-    if (R.y <= BR) {
-      R.y = BR;
+    if (R.y <= fl) {
+      R.y = fl;
       if (R.vy < -1.8) {
         if (R.bn++ < 3) sfx('move');
         P3.parts.emit(new T.Vector3(R.b.x, 0.08, R.b.z), '#e8e2ff', 5 + Math.round(-R.vy), 1 - R.vy * 0.25, 0.6, { g: 3, life: 1.3 });
         R.vy = -R.vy * 0.42;
       } else R.vy = 0;
+    }
     }
     ball.position.set(R.b.x, R.y, R.b.z);
     gemCheck(R);
@@ -2533,7 +2826,7 @@
     }
     // anel de tempo: aparece perto de parar
     const tLeft = sp / R.k.dec;
-    if (!R.ringOn && tLeft < 1.05 && slotAt(R.b.x, R.b.z, 1.2) >= 0) R.ringOn = true;
+    if (!R.ringOn && !R.noOpen && !(R.b.air > 0) && tLeft < 1.05 && slotAt(R.b.x, R.b.z, 1.2) >= 0) R.ringOn = true;
     if (R.ringOn) {
       R.ringS = 0.55 + 1.85 * clamp(tLeft / 1.05, 0, 1);
       const rg = P3.ring.g;
@@ -2555,6 +2848,79 @@
       r(R);
     }
   }
+  // eventos da física: salto, pouso, turbo e batida direta
+  function bonusHud(R) {
+    const c = $('#pxGemC');
+    if (c) { c.querySelector('b').textContent = '+' + (R.gem || 0); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  }
+  function rollEvent(R, e) {
+    const T = window.THREE, ball = P3.ball;
+    const at = new T.Vector3(R.b.x, RAMP_H + 0.1, R.b.z);
+    if (e.t === 'jump') {
+      sfx('launch');
+      const col = ball ? ball.userData.top.material.color : '#5ef0ff';
+      P3.parts.emit(at, '#ffd23f', 18, 3.2, 0.6, { g: 5, life: 1.1 });
+      P3.parts.emit(at, col, 12, 2.4, 0.8, { g: 2, life: 1.4 });
+      shake(0.05, 0.2);
+      const rp = P3.rampM && P3.rampM[e.i]; if (rp) rp.flash = 1;
+      if (e.first) {
+        R.gem = (R.gem || 0) + JUMP_V; bonusHud(R);
+        popAt(L('SALTO +', 'JUMP +') + JUMP_V, at.clone().setY(1.6), 'up gem');
+        if (R.side === 'p' && !P3.jumpTold) { P3.jumpTold = 1; banner(L('SALTO!', 'JUMP!'), 'ok', '#ffd23f'); }
+      }
+    } else if (e.t === 'land') {
+      sfx('hit');
+      const g = new T.Vector3(R.b.x, 0.08, R.b.z);
+      P3.parts.emit(g, '#e8e2ff', 16, 2.6, 0.5, { g: 4, life: 1.1 });
+      fxRing(g, '#ffffff', 0.2, 1.6, 360, 0.7);
+      shake(0.06 + (e.h || 0) * 0.04, 0.25);
+      R.y = BR; R.vy = 1.4 + (e.h || 0) * 1.2;
+    } else if (e.t === 'turbo') {
+      sfx('launch');
+      const tb = P3.turboM && P3.turboM[e.i]; if (tb) tb.flash = 1;
+      const d = Math.hypot(R.b.vx, R.b.vz) || 1;
+      P3.parts.emit(new T.Vector3(R.b.x, 0.4, R.b.z), '#7dffd6', 24, 6, 0, { dir: new T.Vector3(-R.b.vx / d, 0.15, -R.b.vz / d), spread: 0.35, g: 0, life: 0.9 });
+      R.gem = (R.gem || 0) + TURBO_V; bonusHud(R);
+      popAt('TURBO +' + TURBO_V, new T.Vector3(R.b.x, 1.4, R.b.z), 'up gem');
+      shake(0.05, 0.2);
+    } else if (e.t === 'hit') onDirectHit(R, e);
+  }
+  function onDirectHit(R, e) {
+    const T = window.THREE, u = e.u;
+    if (!u || u.state !== 'field' || !u.pos) return;
+    const floor = Math.round(gPow(u.cid) * 0.3);
+    let dmg = Math.round((30 + e.v * 7 + 4 * R.k.st.vel) / 5) * 5;
+    dmg = Math.max(0, Math.min(dmg, HIT_MAX, uMax(u) - (u.dmg || 0) - floor));
+    u.dmg = (u.dmg || 0) + dmg;
+    R.noOpen = true; R.dmg = (R.dmg || 0) + dmg;
+    R.ringOn = false; if (P3.ring) P3.ring.g.visible = false;
+    const at = new T.Vector3(u.pos.x, 0.9, u.pos.z);
+    hitstop(0.13); shake(0.26, 0.4); sfx('clash'); sfx('hit');
+    P3.parts.emit(at, '#ff3d5a', 34, 5.5, 1, { g: 6, life: 1.2 });
+    P3.parts.emit(at, '#ffffff', 16, 4);
+    fxRing(new T.Vector3(u.pos.x, 0.08, u.pos.z), '#ff3d5a', 0.4, 2.8, 460, 0.95);
+    fxGlow(at, '#ff5a6a', 0.6, 3.4, 320, 0.9);
+    popAt('−' + dmg, at.clone().setY(2.1), 'down hitp');
+    banner(L('BATIDA DIRETA! −', 'DIRECT HIT! −') + dmg, R.side === 'p' ? 'ok' : 'bad', '#ff4a6a');
+    hudMsg(R.side === 'p'
+      ? L(CARD()[u.cid].n + ' perdeu ' + dmg + ' de Poder! Mas esta esfera ficou sem bônus de abertura.', CARD()[u.cid].n + ' lost ' + dmg + ' Power! But this sphere has no opening bonus.')
+      : L('O rival acertou ' + CARD()[u.cid].n + ' em cheio: −' + dmg + ' de Poder!', 'The rival hit ' + CARD()[u.cid].n + ' directly: −' + dmg + ' Power!'));
+    const md = u.md;
+    if (md && md.root) {
+      try { if (md.ctl) md.ctl.once('hit'); } catch (er) {}
+      const d = Math.hypot(R.b.vx, R.b.vz) || 1, kx = -R.b.vx / d, kz = -R.b.vz / d;
+      const x0 = md.root.position.x, z0 = md.root.position.z, s0 = md.root.scale.x;
+      // empurrão e tremida
+      tw(380, p => {
+        const k = Math.sin(p * Math.PI) * (1 - p) * 0.9;
+        md.root.position.x = x0 - kx * k + Math.sin(p * 40) * 0.05 * (1 - p);
+        md.root.position.z = z0 - kz * k;
+        md.root.scale.set(s0 * (1 + 0.12 * Math.sin(p * Math.PI)), s0 * (1 - 0.1 * Math.sin(p * Math.PI)), s0 * (1 + 0.12 * Math.sin(p * Math.PI)));
+      }).then(() => { md.root.position.x = x0; md.root.position.z = z0; md.root.scale.setScalar(s0); });
+    }
+    setLabel(u);
+    hudBot();
+  }
   async function afterRoll(R) {
     const T = window.THREE, u = R.u, side = R.side, ball = P3.ball;
     const slot = slotAt(R.b.x, R.b.z);
@@ -2568,7 +2934,8 @@
       await wait(250);
       return endThrow(side);
     }
-    if (!R.pressed) { R.q = 0; banner(L('ABRIU SOZINHA', 'AUTO OPEN'), 'bad', '#c9d3ff'); }
+    if (R.noOpen) { R.q = 0; banner(L('SEM BÔNUS DE ABERTURA', 'NO OPENING BONUS'), 'bad', '#ff8aa0'); }
+    else if (!R.pressed) { R.q = 0; banner(L('ABRIU SOZINHA', 'AUTO OPEN'), 'bad', '#c9d3ff'); }
     u.bonus = (R.q === 2 ? 50 : R.q === 1 ? 20 : 0) + (R.impact ? 30 + 6 * R.k.st.vel : 0) + (R.gem || 0);
     u.state = 'field'; u.slot = slot;
     P3.landC = SLOTS[slot]; P3.landS = side; P3.camMode = 'land';
@@ -2642,7 +3009,7 @@
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
     const k = 1 / (u.md.fit || 1);
     sp.userData.pxLabel = 1;
-    sp.scale.set(1.9 * k, 0.6 * k, 1); sp.position.y = ((u.md.hw || u.md.h || 1.8) + 0.5) * k; sp.renderOrder = 20;
+    sp.scale.set(1.9 * k, 0.712 * k, 1); sp.position.y = ((u.md.hw || u.md.h || 1.8) + 0.56) * k; sp.renderOrder = 20;
     u.md.root.add(sp); u.label = sp;
   }
   function slotPositions(slot) {
@@ -2675,7 +3042,7 @@
   }
   async function recall(u) {
     await shrinkAway(u);
-    u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0;
+    u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0;
     hudBot();
   }
 
@@ -3323,7 +3690,7 @@
         await tw(300, p => md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))));
         P3.sc.remove(md.root); P3.mons.delete(md);
       }
-      u.md = null; u.label = null; u.state = 'out'; u.slot = -1; u.pos = null; u.bonus = 0;
+      u.md = null; u.label = null; u.state = 'out'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0;
     }
     // portal capturado voa para o vencedor
     const D = DUEL[win], c0 = cm.g.position.clone();
@@ -3339,7 +3706,7 @@
     hideBattle();
     hudTop();
     // vencedores voltam para a mão
-    for (const u of B.u[win]) { await shrinkAway(u); u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0; }
+    for (const u of B.u[win]) { await shrinkAway(u); u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0; }
     hudBot();
     await wait(150);
   }
@@ -3524,6 +3891,37 @@
         }
       }
     }
+    // às vezes o rival salta numa rampa ou bate direto numa criatura sua
+    let alt = null;
+    if (!ride) {
+      try {
+        const foesF = PORT.units.p.filter(x => x.state === 'field' && x.pos);
+        if (foesF.length && (PORT.forceHit || Math.random() < (PORT.custom ? 0.2 : 0.26))) alt = aiHitPlan(plan.u, foesF, evalTarget);
+        if (!alt && (PORT.forceJump || Math.random() < 0.4)) alt = aiJumpPlan(plan.u, plan.slot, evalTarget);
+      } catch (e) { console.warn('portal ai', e); alt = null; }
+    }
+    if (alt) {
+      plan.u = alt.u || plan.u;
+      hudMsg(alt.kind === 'hit' ? L('O rival mira direto na sua criatura ' + CARD()[alt.foe.cid].n + '!', 'The rival aims straight at your ' + CARD()[alt.foe.cid].n + '!')
+        : L('O rival vai usar a rampa para saltar!', 'The rival will use the ramp to jump!'));
+      banner(alt.kind === 'hit' ? L('RIVAL VAI BATER!', 'RIVAL GOES FOR A HIT!') : L('RIVAL VAI SALTAR!', 'RIVAL GOES FOR A JUMP!'), 'turn', alt.kind === 'hit' ? '#ff4a6a' : '#ffd23f');
+      const ax0 = PORT.aim.x, az0 = PORT.aim.z, A = alt.aim;
+      if (PORT.heroes.a) P3.aiHold = plan.u;
+      await tw(620, p => { PORT.aim.x = ax0 + (A.x - ax0) * p; PORT.aim.z = az0 + (A.z - az0) * p; }, eio);
+      PORT.lock = -1;
+      await wait(260);
+      const pn = clamp(alt.p + (Math.random() - 0.5) * 0.02, 0.05, 1);
+      PORT.phase = 'roll'; PORT.aimSide = null;
+      hudBot();
+      const thr = doThrow('a', plan.u, alt.th + (Math.random() - 0.5) * 0.006, pn, SHOTS[0]);
+      if (alt.kind !== 'hit') {
+        const r = Math.random(), aiAt = r < 0.45 ? 1.0 : r < 0.8 ? 1.0 + (Math.random() < 0.5 ? -1 : 1) * 0.33 : 0.3;
+        const setAi = () => { if (P3.roll && P3.roll.side === 'a') P3.roll.aiAt = aiAt; else if (P3.on && PORT.phase === 'roll') setTimeout(setAi, 60); };
+        setTimeout(setAi, 50);
+      }
+      await thr;
+      return;
+    }
     // mira
     const S = ride ? TIT.aim : SLOTS[plan.slot];
     const shot = ride ? SHOTS[0] : (() => {
@@ -3561,6 +3959,57 @@
     const setAi = () => { if (P3.roll && P3.roll.side === 'a') P3.roll.aiAt = aiAt; else if (P3.on && PORT.phase === 'roll') setTimeout(setAi, 60); };
     setTimeout(setAi, 50);
     await thr;
+  }
+
+  // procura um arremesso que passe por uma rampa e termine num portal bom
+  function aiJumpPlan(u, slot, evalTarget) {
+    const k = kin(u.cid, SHOTS[0]), st = START.a, obs = obstacles();
+    let best = null;
+    for (const R of RAMPS) {
+      for (const off of [-0.45, 0, 0.45]) {
+        const ax = R.x + off * R.dz, az = R.z - off * R.dx;
+        const th = Math.atan2(ax - st.x, az - st.z);
+        const ok = [];
+        for (let f = 0.34; f <= 1.0001; f += 0.03) {
+          const e = simulate(k, st, th, f * k.vmax, obs, null, true);
+          if (!e.jumps) { ok.push(null); continue; }
+          const sl = slotAt(e.x, e.z);
+          if (sl < 0 || !PORT.field[sl]) { ok.push(null); continue; }
+          ok.push({ f, sl, e });
+        }
+        // usa o meio de uma faixa de forças que dão certo (aguenta o erro da mão do rival)
+        for (let i = 1; i < ok.length - 1; i++) {
+          const a = ok[i - 1], c = ok[i], d = ok[i + 1];
+          if (!a || !c || !d || a.sl !== c.sl || d.sl !== c.sl) continue;
+          const sc = evalTarget(c.sl, u) + (c.sl === slot ? 6 : 0) + 10 + (c.e.jumps ? JUMP_V * 0.6 : 0);
+          if (!best || sc > best.s) best = { s: sc, th, p: clamp(c.f * k.vmax / k.vmax, 0.05, 1), aim: { x: ax, z: az }, kind: 'jump', slot: c.sl };
+        }
+      }
+    }
+    if (!best) return null;
+    best.p = clamp(best.p, 0.05, 1);
+    return best;
+  }
+  // procura um arremesso forte que acerte em cheio uma criatura do jogador
+  function aiHitPlan(u, foes, evalTarget) {
+    const k = kin(u.cid, SHOTS[0]), st = START.a, obs = obstacles();
+    let best = null;
+    for (const foe of foes) {
+      const base = Math.atan2(foe.pos.x - st.x, foe.pos.z - st.z);
+      for (const da of [0, -0.012, 0.012]) for (const f of [0.62, 0.72, 0.82, 0.92]) {
+        const th = base + da;
+        const e = simulate(k, st, th, f * k.vmax, obs, null, true);
+        const h = (e.hitU || []).find(x => x.u === foe);
+        if (!h) continue;
+        // precisa acertar também com um pouco de erro de mira
+        const e2 = simulate(k, st, th + 0.01, f * k.vmax, obs, null, true), e3 = simulate(k, st, th - 0.01, f * k.vmax, obs, null, true);
+        if (!(e2.hitU || []).some(x => x.u === foe) || !(e3.hitU || []).some(x => x.u === foe)) continue;
+        const sl = slotAt(e.x, e.z);
+        const sc = Math.min(HIT_MAX, 30 + h.v * 7) * 0.5 + uG(foe) * 0.04 + (sl >= 0 && PORT.field[sl] ? evalTarget(sl, u) * 0.6 : -12);
+        if (!best || sc > best.s) best = { s: sc, th, p: f, aim: { x: foe.pos.x, z: foe.pos.z }, kind: 'hit', foe };
+      }
+    }
+    return best;
   }
 
   /* ============ fim de partida ============ */
@@ -3995,6 +4444,8 @@ body.px-live{padding:0!important;overflow:hidden}
 .px-pop{position:absolute;inset:0;pointer-events:none}
 .px-p{position:absolute;transform:translate(-50%,-50%);font:900 30px "Chakra Petch",sans-serif;font-style:italic;color:#7dffa8;-webkit-text-stroke:1.5px #063;paint-order:stroke fill;animation:pxPop 1.3s ease forwards}
 .px-p.down{color:#ff6f8a;-webkit-text-stroke-color:#600}
+.px-p.hitp{font-size:44px;color:#ff4a6a;-webkit-text-stroke:2px #3a0010;text-shadow:0 0 18px rgba(255,74,106,.8)}
+.px-act.noopen{filter:grayscale(.85) brightness(.75)}
 @keyframes pxPop{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
 .px-battle{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top,0px)) + 100px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 max(12px,3vw);pointer-events:none}
 .px-bc{display:flex;align-items:center;gap:8px}
@@ -4062,5 +4513,5 @@ body.px-live{padding:0!important;overflow:hidden}
     dh._portalPatched = true;
   }
   (function waitBoot() { if (window.__DH && window.__DH.show) { patchGame(); return; } setTimeout(waitBoot, 50); })();
-  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo, BALLS, ballPref, ballOwn, ballHTML };
+  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo, BALLS, ballPref, ballOwn, ballHTML, _throw: doThrow, RAMPS, TURBOS, START, SLOTS, obstacles, slotAt };
 })();

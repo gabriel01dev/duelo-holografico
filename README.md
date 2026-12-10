@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **44**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **45**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,15 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 45
+
+- Gráficos novos na arena do Campo de Portais: céu de crepúsculo com estrelas, brilho neon (bloom, desligado na qualidade Baixa), reflexos no chão, ladrilhos hexagonais, luzes de contorno nas criaturas e poeira de luz no ar
+- Rampas de SALTO: a esfera que cruza a crista com velocidade voa por cima das criaturas da fileira da frente (+15 de Poder por rampa); a trajetória prevista mostra o salto
+- Anéis TURBO nas laterais: aceleram a esfera (+5 de Poder)
+- Batida direta: acertar em cheio uma criatura do rival tira Poder (vida) dela, até 120; em troca, a esfera fica sem o bônus de abertura no momento certo
+- O rival também salta nas rampas e tenta batidas diretas
+- Barra de vida em cima das criaturas em campo; a câmera esconde o duelista quando ele taparia a visão
 
 ## Novidades da versão 44
 

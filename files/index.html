@@ -2932,7 +2932,7 @@ const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TY={cri:{n:'Criatura',pl:'Criaturas'},eq:{n:'Equipamento',pl:'Equipamentos'},mug:{n:'Magia',pl:'Magias'},atq:{n:'Ataque',pl:'Ataques'},loc:{n:'Local',pl:'Locais'}};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=44,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=45,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[
@@ -6058,9 +6058,9 @@ function mkPost(r){
  P.dispose=()=>{rt.dispose();L.flat().forEach(x=>x.dispose());[bright,blur,comp].forEach(m=>m.dispose());q.geometry.dispose()};
  return P;
 }
-function pRender(r,sc,cam){
- if(!GFX.bloom){r.render(sc,cam);return}
- try{if(!r.userData)r.userData={};if(!r.userData.post)r.userData.post=mkPost(r);r.userData.post.render(sc,cam)}catch(e){console.warn('bloom',e);GFX.bloom=0;r.setRenderTarget(null);r.render(sc,cam)}
+function pRender(r,sc,cam,force){
+ if((!GFX.bloom&&!force)||(r.userData&&r.userData.nobloom)){r.render(sc,cam);return}
+ try{if(!r.userData)r.userData={};if(!r.userData.post)r.userData.post=mkPost(r);r.userData.post.render(sc,cam)}catch(e){console.warn('bloom',e);GFX.bloom=0;try{r.userData.nobloom=1}catch(e2){}r.setRenderTarget(null);r.render(sc,cam)}
 }
 function arMusic(a){const g=S.g;if(g&&g.tower&&g.tower.boss)return 'boss';return a&&a.id==='pinhal'?'winter':'battle'}
 
@@ -8469,7 +8469,7 @@ document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.clos
 }
 window.claude?.hot?.snapshot(()=>({S:JSON.parse(JSON.stringify(S))}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-window.__DH={renderShop,closeModal,S,weekMyth,mwPrice,shopFeat,packsHTML,fsHTML,fsIs,fsSet,quitHTML,MYTH,mythOpen,mythMd,myShopHTML,DLY,dlyOpen,dlyGet,mmBot,firstTime,v31Welcome,pmOf,settingsPanel,ACI,acSync,cloudPush,cloudPull,accSwitch,snapSave,acModal,walSync,walApply,earnFlush,premFlush,CR,ACC,SHOP,COS,crAdd,accReg,hsCur,hsOwn,itemOf,buyDo,premClaim,PREM,clanOpen,shopOpen,api,duelReport,DKU,dkFill,dk16Render,dkReplace,UPD,updCheck,updGate,vsHTML,DH_VER,DK,DPK,dkSwitch,dkSave,dkInit,dpOf,dpApply,AU,SND,samp,sfx,ac,fetchSnd,BX3,bxOpenStage,bxOpen,bxAll,bxClose,TWR,TOWER,twStart,renderTower,renderArena,SUP,GFX,HD,doSupreme,stTick,mkMonster,mkHuman,MONX,runCombat,UI,cineVictory,PASS,passAdd,passEv,COL,MM,mmStart,openBox,deckPower,giveBox,colEnsure,inspect,NET,PROF,challenge,lvOf,CTH,cthMake,initFirst,optAttacks,LOCS,CRI,ATQ,PRE,shuffle,regenOf,armorOf,ELMUL,TF,h3test,show,computeDamage,elMatch,elEdge,CARD,opts,TUT,AU,MS,finish,S,newGame,startGame,validate,boardClick,B3,A3,H3,AS,ARENAS,pickArena,T3:()=>T3P,HAS3:()=>!!HAS3,need,MON_MDL,HERO_MDL,glb,gReady,instGLB,tfPlay,TF,a3open,a3close,a3transform,openArena,closeArena,runCombat,computeDamage,optAttacks,ATQ,EQ,EL,TR,TY,ST,makeUnits,draw,alive,cardHTML,handHTML,renderArena,mkRenderer,VIEWS,kick,tween,sleep,esc,getSPD:()=>SPD,AVS,WP,WEAP,SPL,doSupreme,M3,DH_ART_API,shuffle,pick,setMsg,music};
+window.__DH={renderShop,closeModal,S,weekMyth,mwPrice,shopFeat,packsHTML,fsHTML,fsIs,fsSet,quitHTML,MYTH,mythOpen,mythMd,myShopHTML,DLY,dlyOpen,dlyGet,mmBot,firstTime,v31Welcome,pmOf,settingsPanel,ACI,acSync,cloudPush,cloudPull,accSwitch,snapSave,acModal,walSync,walApply,earnFlush,premFlush,CR,ACC,SHOP,COS,crAdd,accReg,hsCur,hsOwn,itemOf,buyDo,premClaim,PREM,clanOpen,shopOpen,api,duelReport,DKU,dkFill,dk16Render,dkReplace,UPD,updCheck,updGate,vsHTML,DH_VER,DK,DPK,dkSwitch,dkSave,dkInit,dpOf,dpApply,AU,SND,samp,sfx,ac,fetchSnd,BX3,bxOpenStage,bxOpen,bxAll,bxClose,TWR,TOWER,twStart,renderTower,renderArena,SUP,GFX,HD,doSupreme,stTick,mkMonster,mkHuman,MONX,runCombat,UI,cineVictory,PASS,passAdd,passEv,COL,MM,mmStart,openBox,deckPower,giveBox,colEnsure,inspect,NET,PROF,challenge,lvOf,CTH,cthMake,initFirst,optAttacks,LOCS,CRI,ATQ,PRE,shuffle,regenOf,armorOf,ELMUL,TF,h3test,show,computeDamage,elMatch,elEdge,CARD,opts,TUT,AU,MS,finish,S,newGame,startGame,validate,boardClick,B3,A3,H3,AS,ARENAS,pickArena,T3:()=>T3P,HAS3:()=>!!HAS3,need,MON_MDL,HERO_MDL,glb,gReady,instGLB,tfPlay,TF,a3open,a3close,a3transform,openArena,closeArena,runCombat,computeDamage,optAttacks,ATQ,EQ,EL,TR,TY,ST,makeUnits,draw,alive,cardHTML,handHTML,renderArena,mkRenderer,pRender,VIEWS,kick,tween,sleep,esc,getSPD:()=>SPD,AVS,WP,WEAP,SPL,doSupreme,M3,DH_ART_API,shuffle,pick,setMsg,music};
 }
 </script>
 <script src="portal-mode.js"></script>

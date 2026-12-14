@@ -658,7 +658,7 @@
     const sc = PV.sc = new T.Scene();
     PV.cam = new T.PerspectiveCamera(32, 1, 0.1, 100);
     PV.cam.position.set(0, 1.45, 5.1); PV.cam.lookAt(0, 0.9, 0);
-    sc.add(new T.HemisphereLight(0xeef2ff, 0x141c24, 1.0));
+    sc.add(new T.HemisphereLight(0xeef2ff, 0x30285a, 1.0));
     const key = new T.DirectionalLight(0xffffff, 1.1); key.position.set(3, 6, 5); sc.add(key);
     const rim = new T.DirectionalLight(0x9fe8ff, 0.9); rim.position.set(-4, 3, -4); sc.add(rim); PV.rim = rim;
     // pedestal holográfico
@@ -787,7 +787,7 @@
     const T = window.THREE;
     try {
       const sc = new T.Scene();
-      sc.add(new T.HemisphereLight(0xffffff, 0x2a3540, 1.7));
+      sc.add(new T.HemisphereLight(0xffffff, 0x5a5090, 1.7));
       const dl = new T.DirectionalLight(0xffffff, 1.35); dl.position.set(2, 4, 5); sc.add(dl);
       const cam = new T.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 1.15, 4.1); cam.lookAt(0, 0.78, 0);
       for (const c of CRI()) {
@@ -1111,7 +1111,7 @@
     return canvasTex(N, N, (x, w) => {
       const c = w / 2;
       const g = x.createRadialGradient(c, c, 0, c, c, c);
-      g.addColorStop(0, '#2d363b'); g.addColorStop(0.55, '#1d2327'); g.addColorStop(1, '#131719');
+      g.addColorStop(0, '#2e2a48'); g.addColorStop(0.55, '#1d1a30'); g.addColorStop(1, '#121020');
       x.fillStyle = g; x.fillRect(0, 0, w, w);
       // ladrilhos hexagonais
       {
@@ -1121,24 +1121,24 @@
           for (let xx = (row % 2) * hs * 0.75; xx < w + hs; xx += hs * 1.5) {
             const d = Math.hypot(xx - c, y - c) / c;
             if (d > 0.84) continue;
-            x.strokeStyle = 'rgba(157,189,207,' + (0.05 + 0.07 * (1 - d)).toFixed(3) + ')';
+            x.strokeStyle = 'rgba(140,150,255,' + (0.05 + 0.07 * (1 - d)).toFixed(3) + ')';
             x.beginPath();
             for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x.lineTo(xx + Math.cos(a) * hs * 0.48, y + Math.sin(a) * hs * 0.48); }
             x.closePath(); x.stroke();
-            if (((row * 7 + Math.round(xx)) % 23) === 0) { x.fillStyle = 'rgba(128,170,193,.05)'; x.fill(); }
+            if (((row * 7 + Math.round(xx)) % 23) === 0) { x.fillStyle = 'rgba(94,240,255,.05)'; x.fill(); }
           }
         }
       }
       // halo do centro
       const g2 = x.createRadialGradient(c, c, 0, c, c, c * 0.5);
-      g2.addColorStop(0, 'rgba(138,176,198,.16)'); g2.addColorStop(1, 'rgba(138,176,198,0)');
+      g2.addColorStop(0, 'rgba(150,110,255,.16)'); g2.addColorStop(1, 'rgba(150,110,255,0)');
       x.fillStyle = g2; x.fillRect(0, 0, w, w);
-      x.strokeStyle = 'rgba(125,148,160,.10)'; x.lineWidth = w / 700;
+      x.strokeStyle = 'rgba(120,140,190,.10)'; x.lineWidth = w / 700;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; x.beginPath(); x.moveTo(c + Math.cos(a) * c * 0.1, c + Math.sin(a) * c * 0.1); x.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c); x.stroke(); }
-      for (const [r, col, lw] of [[0.97, 'rgba(126,168,191,.55)', 5], [0.80, 'rgba(126,168,191,.45)', 4], [0.62, 'rgba(255,255,255,.08)', 3], [0.15, 'rgba(126,168,191,.25)', 3]]) {
+      for (const [r, col, lw] of [[0.97, 'rgba(90,240,255,.55)', 5], [0.80, 'rgba(90,240,255,.45)', 4], [0.62, 'rgba(255,255,255,.08)', 3], [0.15, 'rgba(90,240,255,.25)', 3]]) {
         x.strokeStyle = col; x.lineWidth = w / 1000 * lw; x.beginPath(); x.arc(c, c, c * r, 0, Math.PI * 2); x.stroke();
       }
-      const cols = ['#74a1bb', '#80aac1', '#ffffff', '#8bb1c6', '#88afc4'];
+      const cols = ['#ffb04a', '#5ef0ff', '#ffffff', '#ff6fb1', '#c3ff6a'];
       x.lineCap = 'round';
       for (let i = 0; i < 56; i++) {
         const a = i / 56 * Math.PI * 2, rr = c * 0.885;
@@ -1154,13 +1154,13 @@
         x.shadowColor = ELC[e]; x.shadowBlur = w / 40;
         x.fillStyle = ELC[e]; x.globalAlpha = 0.85;
         x.beginPath(); x.arc(cx, cy, s * 1.25, 0, Math.PI * 2); x.fill();
-        x.globalAlpha = 1; x.fillStyle = '#15181a'; x.beginPath(); x.arc(cx, cy, s * 1.02, 0, Math.PI * 2); x.fill();
+        x.globalAlpha = 1; x.fillStyle = '#16151e'; x.beginPath(); x.arc(cx, cy, s * 1.02, 0, Math.PI * 2); x.fill();
         x.fillStyle = ELC[e]; x.strokeStyle = ELC[e]; elIcon(x, e, cx, cy, s * 0.6);
         x.restore();
       });
       // marcas de lançamento
       for (const sgn of [1, -1]) {
-        x.strokeStyle = sgn > 0 ? 'rgba(126,168,191,.7)' : 'rgba(127,169,192,.7)'; x.lineWidth = w / 400;
+        x.strokeStyle = sgn > 0 ? 'rgba(90,240,255,.7)' : 'rgba(255,92,138,.7)'; x.lineWidth = w / 400;
         x.beginPath(); x.arc(c, c + sgn * c * 0.84, c * 0.05, 0, Math.PI * 2); x.stroke();
       }
     });
@@ -1168,13 +1168,13 @@
   function cardBackTex() {
     return canvasTex(256, 334, (x, w, h) => {
       const g = x.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#80aac1'); g.addColorStop(0.5, '#9dbdcf'); g.addColorStop(1, '#8bb1c6');
+      g.addColorStop(0, '#5ef0ff'); g.addColorStop(0.5, '#b98cff'); g.addColorStop(1, '#ff6fb1');
       x.fillStyle = g; x.fillRect(0, 0, w, h);
-      x.fillStyle = '#161c20'; x.fillRect(10, 10, w - 20, h - 20);
-      x.strokeStyle = 'rgba(128,170,193,.35)'; x.lineWidth = 2;
+      x.fillStyle = '#10142a'; x.fillRect(10, 10, w - 20, h - 20);
+      x.strokeStyle = 'rgba(94,240,255,.35)'; x.lineWidth = 2;
       for (let i = -h; i < w + h; i += 22) { x.beginPath(); x.moveTo(i, 10); x.lineTo(i + h, h - 10); x.stroke(); }
       const cx = w / 2, cy = h / 2;
-      x.fillStyle = '#161c20'; x.beginPath();
+      x.fillStyle = '#10142a'; x.beginPath();
       for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; x.lineTo(cx + Math.cos(a) * 78, cy + Math.sin(a) * 78); }
       x.closePath(); x.fill();
       x.strokeStyle = g; x.lineWidth = 6; x.stroke();
@@ -1194,7 +1194,7 @@
     const col = gateColor(gid), G = GATES[gid];
     return canvasTex(256, 334, (x, w, h) => {
       x.fillStyle = col; x.fillRect(0, 0, w, h);
-      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#21292d'); g.addColorStop(1, '#101517');
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b1f3a'); g.addColorStop(1, '#0c0f1f');
       x.fillStyle = g; x.fillRect(10, 10, w - 20, h - 20);
       x.fillStyle = col; x.globalAlpha = 0.18; x.beginPath(); x.arc(w / 2, 150, 90, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1;
       x.fillStyle = col; x.strokeStyle = col;
@@ -1222,7 +1222,7 @@
         }
       }
       const g = x.createRadialGradient(0, 0, 0, 0, 0, c);
-      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.08, 'rgba(194,214,225,.5)'); g.addColorStop(0.3, 'rgba(126,168,191,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.08, 'rgba(255,200,255,.5)'); g.addColorStop(0.3, 'rgba(160,90,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       x.fillStyle = g; x.fillRect(-c, -c, w, w);
     });
   }
@@ -1237,29 +1237,29 @@
     });
   }
   function labelTex(u) {
-    const c = CARD()[u.cid], col = u.side === 'p' ? '#80aac1' : '#7fa9c0';
+    const c = CARD()[u.cid], col = u.side === 'p' ? '#5ef0ff' : '#ff5c8a';
     return canvasTex(256, 96, (x, w, h0) => {
       const h = 80;
-      x.fillStyle = 'rgba(13,18,20,.78)';
+      x.fillStyle = 'rgba(8,12,28,.78)';
       x.beginPath(); x.moveTo(14, 6); x.lineTo(w - 6, 6); x.lineTo(w - 14, h - 6); x.lineTo(6, h - 6); x.closePath(); x.fill();
       // barra de vida (Poder atual / Poder cheio)
       const fr = clamp(uG(u) / Math.max(1, uMax(u)), 0, 1);
-      x.fillStyle = 'rgba(13,18,20,.85)'; x.fillRect(10, 82, w - 20, 12);
-      x.fillStyle = fr > 0.6 ? '#759db4' : fr > 0.35 ? '#6d9db7' : '#74a1bb'; x.fillRect(12, 84, (w - 24) * fr, 8);
-      if (fr < 1) { x.fillStyle = 'rgba(116,161,187,.35)'; x.fillRect(12 + (w - 24) * fr, 84, (w - 24) * (1 - fr), 8); }
+      x.fillStyle = 'rgba(8,12,28,.85)'; x.fillRect(10, 82, w - 20, 12);
+      x.fillStyle = fr > 0.6 ? '#53f08a' : fr > 0.35 ? '#ffd23f' : '#ff4a6a'; x.fillRect(12, 84, (w - 24) * fr, 8);
+      if (fr < 1) { x.fillStyle = 'rgba(255,74,106,.35)'; x.fillRect(12 + (w - 24) * fr, 84, (w - 24) * (1 - fr), 8); }
       x.strokeStyle = col; x.lineWidth = 2; x.strokeRect(10, 82, w - 20, 12);
       x.strokeStyle = col; x.lineWidth = 3; x.stroke();
       x.fillStyle = col; x.font = '700 22px "Chakra Petch",sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
       x.fillText((u.side === 'p' ? L('VOCÊ', 'YOU') : L('RIVAL', 'RIVAL')) + ' · ' + c.n, 22, 26);
       x.fillStyle = '#fff'; x.font = '800 28px "Chakra Petch",sans-serif';
       x.fillText(String(uG(u)), 22, 56);
-      if (u.bonus) { x.fillStyle = '#94b6ca'; x.font = '700 18px "Chakra Petch",sans-serif'; x.fillText('+' + u.bonus, 22 + x.measureText(String(uG(u))).width * 1.6, 57); }
-      if (u.dmg) { x.fillStyle = '#8bb1c6'; x.font = '800 18px "Chakra Petch",sans-serif'; x.textAlign = 'right'; x.fillText('−' + u.dmg, w - 100, 57); x.textAlign = 'left'; }
+      if (u.bonus) { x.fillStyle = '#7dffa8'; x.font = '700 18px "Chakra Petch",sans-serif'; x.fillText('+' + u.bonus, 22 + x.measureText(String(uG(u))).width * 1.6, 57); }
+      if (u.dmg) { x.fillStyle = '#ff6f8a'; x.font = '800 18px "Chakra Petch",sans-serif'; x.textAlign = 'right'; x.fillText('−' + u.dmg, w - 100, 57); x.textAlign = 'left'; }
       (c.el || []).slice(0, 2).forEach((e, i) => {
         const cx = w - 34 - i * 40, cy = 54;
         x.fillStyle = ELC[e]; x.beginPath(); x.arc(cx, cy, 17, 0, Math.PI * 2); x.fill();
-        x.lineWidth = 3; x.strokeStyle = '#151d22'; x.stroke();
-        x.fillStyle = '#151d22'; x.strokeStyle = '#151d22'; elIcon(x, e, cx, cy + 1, 10);
+        x.lineWidth = 3; x.strokeStyle = '#0b1430'; x.stroke();
+        x.fillStyle = '#0b1430'; x.strokeStyle = '#0b1430'; elIcon(x, e, cx, cy + 1, 10);
       });
     });
   }
@@ -1283,18 +1283,18 @@
     // com o bloom ligado a imagem final é um quadro de pós-processo com MSAA próprio: o antisserrilhado da tela seria trabalho dobrado
     let noAA = false; try { const G = dh.GFX || {}; noAA = (G.q ? G.q !== 'baixa' : true) && typeof WebGL2RenderingContext !== 'undefined'; } catch (e) {}
     P3.r = dh.mkRenderer ? dh.mkRenderer(false, noAA) : new T.WebGLRenderer({ antialias: true });
-    P3.r.setClearColor(0x0a0f13, 1);
+    P3.r.setClearColor(0x1b1442, 1);
     P3.r.domElement.className = 'px-canvas';
     host.appendChild(P3.r.domElement);
     const sc = P3.sc = new T.Scene();
-    sc.fog = new T.Fog(0x111a20, 34, 118);
+    sc.fog = new T.Fog(0x2c2163, 36, 125);
 
     // céu
     const sky = new T.Mesh(new T.SphereGeometry(120, 32, 16), new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { a: { value: new T.Color('#05080b') }, b: { value: new T.Color('#34444f') }, c: { value: new T.Color('#16212a') }, d: { value: new T.Color('#0b1116') } },
+      uniforms: { a: { value: new T.Color('#0d0a2e') }, b: { value: new T.Color('#e27ab8') }, c: { value: new T.Color('#4a2c96') }, d: { value: new T.Color('#2f1a5e') } },
       vertexShader: 'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform vec3 a;uniform vec3 b;uniform vec3 c;uniform vec3 d;varying vec3 vp;void main(){float h=clamp(vp.y*1.4+.05,0.,1.);vec3 col=mix(b,c,smoothstep(0.,.3,h));col=mix(col,a,smoothstep(.3,1.,h));if(vp.y<0.)col=mix(b,d,clamp(-vp.y*3.,0.,1.));float n=sin(vp.x*9.+vp.z*7.)*sin(vp.z*11.-vp.y*5.)*.5+.5;col+=vec3(.03,.045,.06)*n*smoothstep(.1,.6,h)*(1.-smoothstep(.6,1.,h));gl_FragColor=vec4(col,1.);}',
+      fragmentShader: 'uniform vec3 a;uniform vec3 b;uniform vec3 c;uniform vec3 d;varying vec3 vp;void main(){float h=clamp(vp.y*1.4+.05,0.,1.);vec3 col=mix(b,c,smoothstep(0.,.3,h));col=mix(col,a,smoothstep(.3,1.,h));if(vp.y<0.)col=mix(b,d,clamp(-vp.y*3.,0.,1.));float n=sin(vp.x*9.+vp.z*7.)*sin(vp.z*11.-vp.y*5.)*.5+.5;col+=vec3(.16,.05,.22)*n*smoothstep(.1,.6,h)*(1.-smoothstep(.6,1.,h));gl_FragColor=vec4(col,1.);}',
     }));
     sc.add(sky);
     // estrelas
@@ -1303,7 +1303,7 @@
       for (let i = 0; i < N; i++) {
         const a = Math.random() * Math.PI * 2, y = 0.12 + Math.pow(Math.random(), 0.7) * 0.88, r = Math.sqrt(1 - y * y);
         pos[i * 3] = Math.cos(a) * r * 112; pos[i * 3 + 1] = y * 112; pos[i * 3 + 2] = Math.sin(a) * r * 112;
-        tc.setHSL(0.55 + Math.random() * 0.06, 0.25, 0.75 + Math.random() * 0.25).multiplyScalar(0.55 + Math.random() * 0.45);
+        tc.setHSL(0.55 + Math.random() * 0.35, 0.6, 0.75 + Math.random() * 0.25).multiplyScalar(0.55 + Math.random() * 0.45);
         colA[i * 3] = tc.r; colA[i * 3 + 1] = tc.g; colA[i * 3 + 2] = tc.b;
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(colA, 3));
@@ -1311,13 +1311,13 @@
       sc.add(stars); P3.stars = stars;
     }
     const vt = vortexTex();
-    const vortex = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: vt, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, color: 0x2c3a44, opacity: 0.5 }));
+    const vortex = new T.Mesh(new T.PlaneGeometry(110, 110), new T.MeshBasicMaterial({ map: vt, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
     vortex.position.set(26, 20, -80); vortex.lookAt(0, 4, 12);
     sc.add(vortex); P3.vortex = vortex;
     const ct = cloudTex();
     P3.clouds = [];
     for (let i = 0; i < 16; i++) {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: ct, color: i % 3 ? 0x3c4a55 : 0x46545f, transparent: true, depthWrite: false, opacity: 0.38, fog: false }));
+      const s = new T.Sprite(new T.SpriteMaterial({ map: ct, color: i % 3 ? 0xb592e8 : 0xff9ccf, transparent: true, depthWrite: false, opacity: 0.42, fog: false }));
       const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, r = 60 + Math.random() * 25;
       s.position.set(Math.cos(a) * r, -4 + Math.random() * 14, Math.sin(a) * r);
       s.scale.set(40 + Math.random() * 30, 16 + Math.random() * 10, 1);
@@ -1326,24 +1326,24 @@
     }
 
     // luzes
-    sc.add(new T.HemisphereLight(0xc4d2de, 0x161e24, 0.66));
-    const sun = new T.DirectionalLight(0xdfe8f2, 0.98);
+    sc.add(new T.HemisphereLight(0xd6d2ff, 0x3a2a58, 0.78));
+    const sun = new T.DirectionalLight(0xfff0e0, 1.05);
     sun.position.set(7, 16, 9); sun.castShadow = true;
     const shm = (DH().GFX && DH().GFX.shm) || 1024;
     sun.shadow.mapSize.set(shm, shm);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
     sc.add(sun);
     // luz de contorno (rosa, por trás) e de preenchimento (ciano, pela frente): destaca as criaturas no crepúsculo
-    const rim = new T.DirectionalLight(0x92b5c9, 0.42); rim.position.set(-6, 12, -8); sc.add(rim);
-    const fill = new T.DirectionalLight(0x8bb1c6, 0.32); fill.position.set(10, 5, 12); sc.add(fill);
+    const rim = new T.DirectionalLight(0xff7ad9, 0.42); rim.position.set(-6, 12, -8); sc.add(rim);
+    const fill = new T.DirectionalLight(0x6fe8ff, 0.32); fill.position.set(10, 5, 12); sc.add(fill);
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     // reflexos: mapa de ambiente gerado do próprio céu (esferas, chão e criaturas brilham de verdade)
     try {
       const es = new T.Scene();
       es.add(new T.Mesh(new T.SphereGeometry(10, 24, 12), new T.ShaderMaterial({ side: T.BackSide,
         vertexShader: 'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader: 'varying vec3 vp;void main(){float h=vp.y;vec3 c=mix(vec3(.24,.27,.31),vec3(.19,.22,.27),smoothstep(0.,.6,h));c=mix(c,vec3(.27,.31,.36),smoothstep(.6,1.,h));if(h<0.)c=mix(vec3(.24,.27,.31),vec3(.05,.06,.08),clamp(-h*3.,0.,1.));gl_FragColor=vec4(c,1.);}' })));
-      for (const [x, y, z, c, w] of [[6, 7, 4, 0x7d8790, 3], [-7, 3, -5, 0x495b65, 4], [3, 2, -8, 0x415560, 4]]) {
+        fragmentShader: 'varying vec3 vp;void main(){float h=vp.y;vec3 c=mix(vec3(.42,.3,.5),vec3(.3,.28,.5),smoothstep(0.,.6,h));c=mix(c,vec3(.36,.38,.55),smoothstep(.6,1.,h));if(h<0.)c=mix(vec3(.42,.3,.5),vec3(.1,.08,.16),clamp(-h*3.,0.,1.));gl_FragColor=vec4(c,1.);}' })));
+      for (const [x, y, z, c, w] of [[6, 7, 4, 0x8f8a9a, 3], [-7, 3, -5, 0x803d6c, 4], [3, 2, -8, 0x2f7880, 4]]) {
         const m = new T.Mesh(new T.PlaneGeometry(w, w * 0.6), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
         m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m);
       }
@@ -1355,10 +1355,10 @@
     } catch (e) { console.warn('portal env', e); }
 
     // plataforma octogonal
-    const base = new T.Mesh(new T.CylinderGeometry(RA, RA + 0.6, 1.6, 8), new T.MeshStandardMaterial({ color: 0x1b1f21, roughness: 0.7, metalness: 0.2 }));
+    const base = new T.Mesh(new T.CylinderGeometry(RA, RA + 0.6, 1.6, 8), new T.MeshStandardMaterial({ color: 0x1c1b26, roughness: 0.7, metalness: 0.2 }));
     base.rotation.y = Math.PI / 8; base.position.y = -0.81; base.receiveShadow = true;
     sc.add(base);
-    const under = new T.Mesh(new T.CylinderGeometry(RA + 0.6, 4, 6, 8), new T.MeshStandardMaterial({ color: 0x272d31, roughness: 0.8 }));
+    const under = new T.Mesh(new T.CylinderGeometry(RA + 0.6, 4, 6, 8), new T.MeshStandardMaterial({ color: 0x2a2738, roughness: 0.8 }));
     under.rotation.y = Math.PI / 8; under.position.y = -4.6; sc.add(under);
     const ft = floorTex();
     const floor = new T.Mesh(new T.CircleGeometry(RA - 0.02, 8, Math.PI / 8), new T.MeshStandardMaterial({ map: ft, roughness: 0.5, metalness: 0.3, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: ft, emissiveIntensity: 0.2 }));
@@ -1366,7 +1366,7 @@
     sc.add(floor);
     P3.floor = floor;
     // grades vermelhas (abertas nas pontas onde ficam os duelistas)
-    const railM = new T.MeshStandardMaterial({ color: 0x4b7289, roughness: 0.4, metalness: 0.3, emissive: 0x121d24 });
+    const railM = new T.MeshStandardMaterial({ color: 0xd2142a, roughness: 0.4, metalness: 0.3, emissive: 0x3a0008 });
     const side = 2 * RA * Math.sin(Math.PI / 8), ap = RA * Math.cos(Math.PI / 8);
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4;
@@ -1386,16 +1386,16 @@
       sc.add(rail);
     }
     // varandas dos duelistas
-    const balcM = new T.MeshStandardMaterial({ color: 0x2f3538, roughness: 0.6, metalness: 0.3 });
+    const balcM = new T.MeshStandardMaterial({ color: 0x34313f, roughness: 0.6, metalness: 0.3 });
     for (const s of ['p', 'a']) {
       const z = DUEL[s].z, sg = Math.sign(z);
       const bal = new T.Mesh(new T.BoxGeometry(6, 0.4, 3.2), balcM);
       bal.position.set(0, -0.2, z + sg * 0.3); bal.receiveShadow = true; sc.add(bal);
-      const glow = new T.Mesh(new T.BoxGeometry(5.6, 0.05, 0.12), new T.MeshBasicMaterial({ color: s === 'p' ? 0x80aac1 : 0x7fa9c0 }));
+      const glow = new T.Mesh(new T.BoxGeometry(5.6, 0.05, 0.12), new T.MeshBasicMaterial({ color: s === 'p' ? 0x5ef0ff : 0xff5c8a }));
       glow.position.set(0, 0.02, z - sg * 1.3); sc.add(glow);
     }
     // torres de plateia
-    const towM = new T.MeshStandardMaterial({ color: 0x515a60, roughness: 0.7, metalness: 0.2 });
+    const towM = new T.MeshStandardMaterial({ color: 0x5a5868, roughness: 0.7, metalness: 0.2 });
     for (const [x, z] of [[-19, -11], [19, -11], [0, -24], [-24, 4], [24, 4]]) {
       const g = new T.Group();
       const c1 = new T.Mesh(new T.CylinderGeometry(2.2, 2.6, 4, 10), towM); c1.position.y = 0; g.add(c1);
@@ -1407,22 +1407,22 @@
 
     // retícula de mira
     const ret = new T.Group();
-    const r1 = new T.Mesh(new T.RingGeometry(0.62, 0.76, 40), new T.MeshBasicMaterial({ color: 0x80aac1, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false }));
+    const r1 = new T.Mesh(new T.RingGeometry(0.62, 0.76, 40), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false }));
     r1.rotation.x = -Math.PI / 2;
-    const r2 = new T.Mesh(new T.RingGeometry(0.95, 1.02, 4, 1, 0, Math.PI * 2), new T.MeshBasicMaterial({ color: 0x80aac1, transparent: true, opacity: 0.7, side: T.DoubleSide, depthWrite: false }));
+    const r2 = new T.Mesh(new T.RingGeometry(0.95, 1.02, 4, 1, 0, Math.PI * 2), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.7, side: T.DoubleSide, depthWrite: false }));
     r2.rotation.x = -Math.PI / 2;
-    const beam = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 3, 6), new T.MeshBasicMaterial({ color: 0x80aac1, transparent: true, opacity: 0.35, depthWrite: false }));
+    const beam = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 3, 6), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.35, depthWrite: false }));
     beam.position.y = 1.5;
     ret.add(r1, r2, beam); ret.position.y = 0.04; ret.renderOrder = 3;
     sc.add(ret); P3.reticle = { g: ret, r1, r2, beam, x: 0, z: 0 };
     // trajetória prevista
-    const pathM = new T.LineDashedMaterial({ color: 0x80aac1, dashSize: 0.28, gapSize: 0.2, transparent: true, opacity: 0.85, depthWrite: false });
+    const pathM = new T.LineDashedMaterial({ color: 0x5ef0ff, dashSize: 0.28, gapSize: 0.2, transparent: true, opacity: 0.85, depthWrite: false });
     P3.path = new T.Line(new T.BufferGeometry(), pathM);
     P3.path.visible = false; P3.path.renderOrder = 2; sc.add(P3.path);
     // anel de tempo
     const ring = new T.Group();
     const rr = new T.Mesh(new T.RingGeometry(0.9, 1, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: T.DoubleSide, depthTest: false, depthWrite: false }));
-    const rt = new T.Mesh(new T.RingGeometry(0.97, 1.02, 48), new T.MeshBasicMaterial({ color: 0x94b6ca, transparent: true, opacity: 0.55, side: T.DoubleSide, depthTest: false, depthWrite: false }));
+    const rt = new T.Mesh(new T.RingGeometry(0.97, 1.02, 48), new T.MeshBasicMaterial({ color: 0x7dffa8, transparent: true, opacity: 0.55, side: T.DoubleSide, depthTest: false, depthWrite: false }));
     ring.add(rr, rt); ring.visible = false; ring.renderOrder = 10;
     sc.add(ring); P3.ring = { g: ring, rr, rt };
     // partículas
@@ -1451,7 +1451,7 @@
       const av = (dh.AVS || []).find(a => a.id === PORT.heroes[s]) || (dh.AVS || [])[0];
       let md = null;
       try { if (av && dh.mkHuman) md = dh.mkHuman(av, null, 1, s === 'p' && dh.hsCur ? (dh.hsCur(av.id) || '') : ''); } catch (e) { console.warn('duelista', e); }
-      if (!md) { const m = new T.Mesh(new T.CapsuleGeometry(0.35, 1.1, 4, 8), new T.MeshStandardMaterial({ color: s === 'p' ? 0x80aac1 : 0x7fa9c0 })); m.position.y = 0.9; md = { root: new T.Group() }; md.root.add(m); }
+      if (!md) { const m = new T.Mesh(new T.CapsuleGeometry(0.35, 1.1, 4, 8), new T.MeshStandardMaterial({ color: s === 'p' ? 0x5ef0ff : 0xff5c8a })); m.position.y = 0.9; md = { root: new T.Group() }; md.root.add(m); }
       md.root.position.set(DUEL[s].x, 0, DUEL[s].z);
       md.root.rotation.y = s === 'p' ? Math.PI : 0;
       md.root.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material || [])) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.25; } } });
@@ -1481,7 +1481,7 @@
       const gl = mkGlow('#ffffff'); sc.add(gl); warm.push(gl);
       {
         const a = new T.Mesh(new T.PlaneGeometry(1, 1), addMat('#ffffff', 0.5)), b = new T.Mesh(new T.PlaneGeometry(1, 1), addMat('#ffffff', 0.5, P3.fxTex.streak));
-        const c = new T.Mesh(new T.ConeGeometry(0.2, 1, 6), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x1e1f21, flatShading: true, transparent: true }));
+        const c = new T.Mesh(new T.ConeGeometry(0.2, 1, 6), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x222222, flatShading: true, transparent: true }));
         const d = new T.Sprite(new T.SpriteMaterial({ map: P3.fxTex.slash, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending }));
         const e = new T.Mesh(new T.SphereGeometry(0.2, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));
         for (const o of [a, b, c, d, e]) { o.position.set(0, -5, 0); sc.add(o); warm.push(o); }
@@ -1509,12 +1509,12 @@
     const rand = (a, b) => a + Math.random() * (b - a);
     // borda brilhante do campo (mostra o limite onde a esfera quica)
     const rv = (WALL + 0.25) / Math.cos(Math.PI / 8), rv2 = (WALL + 0.5) / Math.cos(Math.PI / 8);
-    const edgeM = new T.MeshBasicMaterial({ color: 0x80aac1, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const edgeM = new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
     const edge = new T.Mesh(new T.RingGeometry(rv, rv2, 8, 1, Math.PI / 8), edgeM);
     edge.rotation.x = -Math.PI / 2; edge.position.y = 0.03; sc.add(edge);
     D.push(t => { edgeM.opacity = 0.55 + Math.sin(t * 2.2) * 0.25; });
     // pilares dos 4 elementos nas diagonais
-    const stone = new T.MeshStandardMaterial({ color: 0x2a3236, roughness: 0.75, metalness: 0.25, flatShading: true });
+    const stone = new T.MeshStandardMaterial({ color: 0x2b2840, roughness: 0.75, metalness: 0.25, flatShading: true });
     const els = ['fogo', 'agua', 'terra', 'ar'];
     els.forEach((el, i) => {
       const a = Math.PI / 4 + i * Math.PI / 2, R = RA + 3.4, x = Math.sin(a) * R, z = Math.cos(a) * R;
@@ -1528,7 +1528,7 @@
       glow.scale.set(4.2, 4.2, 1); glow.position.y = 6.0; g.add(glow);
       const beamM = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
       const beam = new T.Mesh(new T.CylinderGeometry(0.28, 0.5, 46, 10, 1, true), beamM); beam.position.y = 29; g.add(beam);
-      const embT = canvasTex(128, 128, (x2) => { x2.fillStyle = 'rgba(14,19,21,.85)'; x2.beginPath(); x2.arc(64, 64, 58, 0, Math.PI * 2); x2.fill(); x2.lineWidth = 7; x2.strokeStyle = ELC[el]; x2.stroke(); x2.fillStyle = ELC[el]; x2.strokeStyle = ELC[el]; elIcon(x2, el, 64, 66, 34); });
+      const embT = canvasTex(128, 128, (x2) => { x2.fillStyle = 'rgba(8,10,30,.85)'; x2.beginPath(); x2.arc(64, 64, 58, 0, Math.PI * 2); x2.fill(); x2.lineWidth = 7; x2.strokeStyle = ELC[el]; x2.stroke(); x2.fillStyle = ELC[el]; x2.strokeStyle = ELC[el]; elIcon(x2, el, 64, 66, 34); });
       const emb = new T.Sprite(new T.SpriteMaterial({ map: embT, transparent: true, depthWrite: false, fog: false }));
       emb.scale.set(2.3, 2.3, 1); emb.position.y = 8.2; g.add(emb);
       const crM = new T.MeshStandardMaterial({ color: col, emissive: col.clone().multiplyScalar(0.55), roughness: 0.25, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
@@ -1542,7 +1542,7 @@
       D.push(t => { const s = 1 + Math.sin(t * 2.4 + ph) * 0.1; orb.scale.setScalar(s); glow.scale.set(4.2 * s, 4.2 * s, 1); emb.position.y = 8.2 + Math.sin(t * 1.3 + ph) * 0.25; orb.rotation.y = t; beamM.opacity = 0.14 + Math.sin(t * 3 + ph) * 0.06; });
     });
     // aglomerados de cristais em volta da arena
-    const pal = [0x6c9cb7, 0x76a2bb, 0x80aac1, 0x81aac1, 0x7fa9c0];
+    const pal = [0xff3d8b, 0xb04dff, 0x5ef0ff, 0xff5fbf, 0x7a5cff];
     const crMs = pal.map(c => new T.MeshStandardMaterial({ color: c, emissive: new T.Color(c).multiplyScalar(0.45), roughness: 0.3, flatShading: true }));
     const coneG = new T.ConeGeometry(1, 1, 5);
     for (let i = 0; i < 16; i++) {
@@ -1559,7 +1559,7 @@
       sc.add(g);
     }
     // rochas e cristais flutuando no céu
-    const rockM = new T.MeshStandardMaterial({ color: 0x364045, roughness: 0.85, flatShading: true, emissive: 0x11161a });
+    const rockM = new T.MeshStandardMaterial({ color: 0x3a3452, roughness: 0.85, flatShading: true, emissive: 0x120a24 });
     const rockG = new T.DodecahedronGeometry(1, 0);
     for (let i = 0; i < 12; i++) {
       const o = new T.Mesh(rockG, rockM), s = rand(0.7, 2.2);
@@ -1589,20 +1589,20 @@
     // textura do topo: setas amarelas saindo da crista para os dois lados
     const topT = canvasTex(256, 512, (x, w, h) => {
       const g = x.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#1d2529'); g.addColorStop(0.5, '#3c4c55'); g.addColorStop(1, '#1d2529');
+      g.addColorStop(0, '#191636'); g.addColorStop(0.5, '#3a2f6e'); g.addColorStop(1, '#191636');
       x.fillStyle = g; x.fillRect(0, 0, w, h);
       // faixas de perigo nas bordas
       for (const ex of [0, w - 26]) for (let y = -26; y < h; y += 26) {
-        x.fillStyle = '#6d9db7'; x.beginPath(); x.moveTo(ex, y); x.lineTo(ex + 26, y + 13); x.lineTo(ex + 26, y + 26); x.lineTo(ex, y + 13); x.fill();
+        x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(ex, y); x.lineTo(ex + 26, y + 13); x.lineTo(ex + 26, y + 26); x.lineTo(ex, y + 13); x.fill();
       }
-      x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = '#6d9db7'; x.shadowBlur = 18;
+      x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = '#ffd23f'; x.shadowBlur = 18;
       for (const dir of [-1, 1]) for (let k = 0; k < 3; k++) {
         const y = h / 2 + dir * (70 + k * 62);
-        x.strokeStyle = k === 0 ? '#a9c5d5' : '#6d9db7'; x.lineWidth = 20 - k * 3; x.globalAlpha = 1 - k * 0.22;
+        x.strokeStyle = k === 0 ? '#fff3a0' : '#ffd23f'; x.lineWidth = 20 - k * 3; x.globalAlpha = 1 - k * 0.22;
         x.beginPath(); x.moveTo(60, y - dir * 34); x.lineTo(w / 2, y + dir * 10); x.lineTo(w - 60, y - dir * 34); x.stroke();
       }
       x.globalAlpha = 1; x.shadowBlur = 0;
-      x.fillStyle = '#c2d6e1'; x.fillRect(30, h / 2 - 5, w - 60, 10);
+      x.fillStyle = '#fff6c8'; x.fillRect(30, h / 2 - 5, w - 60, 10);
     });
     const topG = new T.PlaneGeometry(W * 2, Lr * 2, 1, 18); topG.rotateX(-Math.PI / 2);
     { const p = topG.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), q = z / Lr; p.setY(i, RAMP_H * (1 - q * q) + 0.012); } topG.computeVertexNormals(); }
@@ -1610,33 +1610,33 @@
     for (let i = 0; i <= 18; i++) { const u = -Lr + 2 * Lr * i / 18, q = u / Lr; sh.lineTo(u, RAMP_H * (1 - q * q)); }
     sh.lineTo(Lr, 0); sh.lineTo(-Lr, 0);
     const bodyG = new T.ExtrudeGeometry(sh, { depth: W * 2, bevelEnabled: false, steps: 1 }); bodyG.rotateY(Math.PI / 2); bodyG.translate(-W, 0, 0);
-    const bodyM = new T.MeshStandardMaterial({ color: 0x2e3940, roughness: 0.35, metalness: 0.6, emissive: 0x12191d });
+    const bodyM = new T.MeshStandardMaterial({ color: 0x2a2552, roughness: 0.35, metalness: 0.6, emissive: 0x0d0a2a });
     const pts = []; for (let i = 0; i <= 12; i++) { const u = -Lr + 2 * Lr * i / 12, q = u / Lr; pts.push(new T.Vector3(0, RAMP_H * (1 - q * q) + 0.02, u)); }
     const edgeG = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 16, 0.05, 6, false);
     const crestG = new T.BoxGeometry(W * 2 + 0.12, 0.06, 0.1);
     const postG = new T.CylinderGeometry(0.06, 0.09, 1.0, 8), knobG = new T.SphereGeometry(0.11, 12, 8);
-    const postM = new T.MeshStandardMaterial({ color: 0x1e2529, metalness: 0.7, roughness: 0.3 });
+    const postM = new T.MeshStandardMaterial({ color: 0x1d1a33, metalness: 0.7, roughness: 0.3 });
     const labT = canvasTex(256, 96, (x, w, h) => {
-      x.fillStyle = 'rgba(22,29,33,.82)'; x.strokeStyle = '#6d9db7'; x.lineWidth = 5;
+      x.fillStyle = 'rgba(20,14,46,.82)'; x.strokeStyle = '#ffd23f'; x.lineWidth = 5;
       x.beginPath(); x.moveTo(18, 8); x.lineTo(w - 18, 8); x.lineTo(w - 4, h / 2); x.lineTo(w - 18, h - 8); x.lineTo(18, h - 8); x.lineTo(4, h / 2); x.closePath(); x.fill(); x.stroke();
       x.font = '900 46px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = '#6d9db7'; x.fillText(L('▲ SALTO', '▲ JUMP'), w / 2, h / 2 + 3);
+      x.fillStyle = '#ffd23f'; x.fillText(L('▲ SALTO', '▲ JUMP'), w / 2, h / 2 + 3);
     });
     RAMPS.forEach((R, i) => {
       const g = new T.Group(); g.position.set(R.x, 0, R.z); g.rotation.y = R.a;
       const topM = new T.MeshStandardMaterial({ map: topT, emissive: 0xffffff, emissiveMap: topT, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.35 });
       const top = new T.Mesh(topG, topM); top.receiveShadow = true;
       const body = new T.Mesh(bodyG, bodyM); body.castShadow = true; body.receiveShadow = true;
-      const edM = new T.MeshBasicMaterial({ color: 0x6d9db7 });
+      const edM = new T.MeshBasicMaterial({ color: 0xffd23f });
       for (const sx of [-1, 1]) { const e = new T.Mesh(edgeG, edM); e.position.x = sx * (W + 0.01); g.add(e); }
-      const crest = new T.Mesh(crestG, new T.MeshBasicMaterial({ color: 0xa9c5d5 })); crest.position.y = RAMP_H + 0.03; g.add(crest);
+      const crest = new T.Mesh(crestG, new T.MeshBasicMaterial({ color: 0xfff3a0 })); crest.position.y = RAMP_H + 0.03; g.add(crest);
       for (const sx of [-1, 1]) {
         const p = new T.Mesh(postG, postM); p.position.set(sx * (W + 0.2), 0.5, 0); p.castShadow = true; g.add(p);
         const k = new T.Mesh(knobG, edM); k.position.set(sx * (W + 0.2), 1.05, 0); g.add(k);
-        const kg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x6d9db7, transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending }));
+        const kg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xffd23f, transparent: true, opacity: 0.8, depthWrite: false, blending: T.AdditiveBlending }));
         kg.scale.set(0.9, 0.9, 1); kg.position.copy(k.position); g.add(kg);
       }
-      const fg = new T.Mesh(new T.PlaneGeometry(W * 2 + 1.4, Lr * 2 + 1.6), new T.MeshBasicMaterial({ map: P3.glowTex, color: 0x5a90ae, transparent: true, opacity: 0.38, depthWrite: false, blending: T.AdditiveBlending }));
+      const fg = new T.Mesh(new T.PlaneGeometry(W * 2 + 1.4, Lr * 2 + 1.6), new T.MeshBasicMaterial({ map: P3.glowTex, color: 0xffb020, transparent: true, opacity: 0.38, depthWrite: false, blending: T.AdditiveBlending }));
       fg.rotation.x = -Math.PI / 2; fg.position.y = 0.02; g.add(fg);
       const lab = new T.Sprite(new T.SpriteMaterial({ map: labT, transparent: true, depthWrite: false }));
       lab.scale.set(1.05, 0.39, 1); lab.position.set(0, 1.35, 0); g.add(lab);
@@ -1654,17 +1654,17 @@
     });
     // anéis turbo
     const archG = new T.TorusGeometry(1.32, 0.1, 10, 36, Math.PI), archInG = new T.TorusGeometry(1.2, 0.045, 8, 36, Math.PI);
-    const archM = new T.MeshStandardMaterial({ color: 0x262f34, metalness: 0.75, roughness: 0.25 });
+    const archM = new T.MeshStandardMaterial({ color: 0x232042, metalness: 0.75, roughness: 0.25 });
     const padT = canvasTex(256, 256, (x, w, h) => {
-      x.fillStyle = '#171f23'; x.fillRect(0, 0, w, h);
-      x.strokeStyle = 'rgba(148,182,202,.6)'; x.lineWidth = 6; x.strokeRect(8, 8, w - 16, h - 16);
+      x.fillStyle = '#0f1430'; x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(125,255,214,.6)'; x.lineWidth = 6; x.strokeRect(8, 8, w - 16, h - 16);
       x.font = '900 52px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.save(); x.translate(w / 2, h / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#94b6ca'; x.shadowColor = '#94b6ca'; x.shadowBlur = 16; x.fillText('TURBO', 0, 4); x.restore();
+      x.save(); x.translate(w / 2, h / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#7dffd6'; x.shadowColor = '#7dffd6'; x.shadowBlur = 16; x.fillText('TURBO', 0, 4); x.restore();
     });
     const barG = new T.BoxGeometry(TURBOS[0].w * 1.6, 0.04, 0.12);
     TURBOS.forEach((R, i) => {
       const g = new T.Group(); g.position.set(R.x, 0, R.z); g.rotation.y = R.a;
-      const inM = new T.MeshBasicMaterial({ color: 0x94b6ca, transparent: true, opacity: 0.9 });
+      const inM = new T.MeshBasicMaterial({ color: 0x7dffd6, transparent: true, opacity: 0.9 });
       for (const uz of [-0.42, 0.42]) {
         const a = new T.Mesh(archG, archM); a.position.z = uz; a.castShadow = true; g.add(a);
         const b = new T.Mesh(archInG, inM); b.position.z = uz; g.add(b);
@@ -1673,9 +1673,9 @@
       pad.rotation.x = -Math.PI / 2; pad.position.y = 0.015; pad.receiveShadow = true; g.add(pad);
       const bars = [];
       for (const uz of [-0.9, -0.62, -0.34, 0.34, 0.62, 0.9]) {
-        const b = new T.Mesh(barG, new T.MeshBasicMaterial({ color: 0x94b6ca, transparent: true, opacity: 0.3 })); b.position.set(0, 0.03, uz * (R.l + 0.45) / 0.9); g.add(b); bars.push([b, Math.abs(uz)]);
+        const b = new T.Mesh(barG, new T.MeshBasicMaterial({ color: 0x7dffd6, transparent: true, opacity: 0.3 })); b.position.set(0, 0.03, uz * (R.l + 0.45) / 0.9); g.add(b); bars.push([b, Math.abs(uz)]);
       }
-      const glow = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x94b6ca, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending }));
+      const glow = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x7dffd6, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending }));
       glow.scale.set(3.4, 3.4, 1); glow.position.y = 0.9; g.add(glow);
       sc.add(g);
       const M = { g, inM, flash: 0 };
@@ -1692,7 +1692,7 @@
   function buildBumps(sc) {
     const T = window.THREE; P3.bumpM = [];
     const baseG = new T.CylinderGeometry(0.78, 0.9, 0.22, 6), crG = new T.OctahedronGeometry(0.5, 0), ringG = new T.TorusGeometry(0.72, 0.045, 6, 36);
-    const baseM = new T.MeshStandardMaterial({ color: 0x1d262b, metalness: 0.6, roughness: 0.35, emissive: 0x0d1418 });
+    const baseM = new T.MeshStandardMaterial({ color: 0x2a1f4a, metalness: 0.6, roughness: 0.35, emissive: 0x140a26 });
     BUMPS.forEach((B, i) => {
       const g = new T.Group(); g.position.set(B.x, 0, B.z);
       const base = new T.Mesh(baseG, baseM); base.position.y = 0.11; base.castShadow = base.receiveShadow = true; g.add(base);
@@ -1716,7 +1716,7 @@
   // arena maior: obeliscos de energia ao redor, telões com o placar e um anel de runas no céu
   function buildArenaPlus(sc) {
     const T = window.THREE;
-    const obM = new T.MeshStandardMaterial({ color: 0x1a2328, metalness: 0.55, roughness: 0.4, emissive: 0x0b1216 });
+    const obM = new T.MeshStandardMaterial({ color: 0x251a44, metalness: 0.55, roughness: 0.4, emissive: 0x120822 });
     const obG = new T.CylinderGeometry(0.35, 0.75, 7.5, 6), capG = new T.OctahedronGeometry(0.6, 0);
     const beamG = new T.CylinderGeometry(0.08, 0.35, 26, 8, 1, true);
     const obs = [];
@@ -1726,9 +1726,9 @@
       if (x < -RA && Math.abs(z) < 9) continue; // deixa o Dragão Titã livre
       const g = new T.Group(); g.position.set(x, -0.6, z);
       const ob = new T.Mesh(obG, obM); ob.position.y = 3.75; g.add(ob);
-      const cpM = new T.MeshBasicMaterial({ color: 0x8fe6ff }); const cp = new T.Mesh(capG, cpM); cp.position.y = 8.1; g.add(cp);
-      const bm = new T.Mesh(beamG, new T.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); bm.position.y = 21; g.add(bm);
-      const gl = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x8fe6ff, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(3.2, 3.2, 1); gl.position.y = 8.1; g.add(gl);
+      const oc = [0x5ef0ff, 0xff7ad9, 0xb98cff, 0xffd23f][i % 4], cpM = new T.MeshBasicMaterial({ color: oc }); const cp = new T.Mesh(capG, cpM); cp.position.y = 8.1; g.add(cp);
+      const bm = new T.Mesh(beamG, new T.MeshBasicMaterial({ color: oc, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); bm.position.y = 21; g.add(bm);
+      const gl = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: oc, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(3.2, 3.2, 1); gl.position.y = 8.1; g.add(gl);
       sc.add(g); obs.push({ cp, bm, gl, i });
     }
     // telões holográficos com o placar
@@ -1738,7 +1738,7 @@
       const tx = new T.CanvasTexture(cv);
       const m = new T.Mesh(new T.PlaneGeometry(7.2, 3.6), new T.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.92, depthWrite: false, side: T.DoubleSide }));
       m.position.set(x, 8.6, z); m.rotation.y = ry; sc.add(m);
-      const fr = new T.Mesh(new T.PlaneGeometry(7.6, 4.0), new T.MeshBasicMaterial({ color: 0x0a1218, transparent: true, opacity: 0.7, side: T.DoubleSide })); fr.position.copy(m.position); fr.rotation.y = ry; fr.translateZ(-0.05); sc.add(fr);
+      const fr = new T.Mesh(new T.PlaneGeometry(7.6, 4.0), new T.MeshBasicMaterial({ color: 0x160a2a, transparent: true, opacity: 0.7, side: T.DoubleSide })); fr.position.copy(m.position); fr.rotation.y = ry; fr.translateZ(-0.05); sc.add(fr);
       scr.push({ cv, tx, m });
     };
     mkScreen(RA + 4.5, 0, -Math.PI / 2);
@@ -1750,12 +1750,12 @@
       for (const S of scr) {
         const x = S.cv.getContext('2d'), w = 512, h = 256;
         x.clearRect(0, 0, w, h);
-        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(12,30,40,.92)'); g.addColorStop(1, 'rgba(6,14,20,.92)');
+        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(40,20,90,.92)'); g.addColorStop(1, 'rgba(16,8,40,.92)');
         x.fillStyle = g; x.fillRect(0, 0, w, h);
-        x.strokeStyle = 'rgba(127,220,255,.8)'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);
-        x.fillStyle = 'rgba(127,220,255,.08)'; for (let y = 10; y < h; y += 6) x.fillRect(8, y, w - 16, 2);
+        x.strokeStyle = 'rgba(185,140,255,.85)'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);
+        x.fillStyle = 'rgba(185,140,255,.1)'; for (let y = 10; y < h; y += 6) x.fillRect(8, y, w - 16, 2);
         x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.font = '700 26px "Chakra Petch",sans-serif'; x.fillStyle = '#9fdcf0'; x.fillText(L('CAMPO DE PORTAIS', 'PORTAL FIELD'), w / 2, 40);
+        x.font = '700 26px "Chakra Petch",sans-serif'; x.fillStyle = '#ffd23f'; x.fillText(L('CAMPO DE PORTAIS', 'PORTAL FIELD'), w / 2, 40);
         x.font = '900 110px "Chakra Petch",sans-serif';
         x.fillStyle = '#5ef0ff'; x.shadowColor = '#5ef0ff'; x.shadowBlur = 18; x.fillText(String(PORT.caps.p.length), w * 0.27, 145);
         x.fillStyle = '#ff7a9c'; x.shadowColor = '#ff7a9c'; x.fillText(String(PORT.caps.a.length), w * 0.73, 145);
@@ -1781,7 +1781,7 @@
   function buildMotes(sc) {
     const T = window.THREE, N = 90;
     const pos = new Float32Array(N * 3), cl = new Float32Array(N * 3), sp = [], tc = new T.Color();
-    const pal = ['#80aac1', '#92b5c9', '#9dbdcf', '#6d9db7'];
+    const pal = ['#5ef0ff', '#ff7ad9', '#b98cff', '#ffd23f'];
     for (let i = 0; i < N; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (RA + 6);
       pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 7; pos[i * 3 + 2] = Math.sin(a) * r;
@@ -1818,17 +1818,17 @@
     P3.titan = { curve };
     const N = 110, M = 16;
     // v48: escamas de verdade (textura + relevo) e veios de energia brilhando
-    const bodyM = new T.MeshStandardMaterial({ color: 0x36434a, roughness: 0.55, metalness: 0.25, flatShading: true, emissive: 0x0f161a });
+    const bodyM = new T.MeshStandardMaterial({ color: 0x3d2f5c, roughness: 0.55, metalness: 0.25, flatShading: true, emissive: 0x150626 });
     const scT = canvasTex(512, 256, (x, w, h) => {
-      const bg = x.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#26343b'); bg.addColorStop(0.5, '#41545d'); bg.addColorStop(1, '#26343b');
+      const bg = x.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2e1f52'); bg.addColorStop(0.5, '#4a3280'); bg.addColorStop(1, '#2e1f52');
       x.fillStyle = bg; x.fillRect(0, 0, w, h);
       const R0 = 16;
       for (let r = -1; r < h / (R0 * 0.9) + 1; r++) for (let c = -1; c < w / (R0 * 1.6) + 1; c++) {
         const cx = c * R0 * 1.6 + (r % 2 ? R0 * 0.8 : 0), cy = r * R0 * 0.9;
         const g = x.createRadialGradient(cx, cy - R0 * 0.4, 2, cx, cy, R0 * 1.1);
-        g.addColorStop(0, 'rgba(150,180,192,.9)'); g.addColorStop(0.6, 'rgba(70,92,102,.95)'); g.addColorStop(1, 'rgba(18,26,30,1)');
+        g.addColorStop(0, 'rgba(200,150,255,.9)'); g.addColorStop(0.6, 'rgba(104,62,170,.95)'); g.addColorStop(1, 'rgba(30,14,56,1)');
         x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI); x.closePath(); x.fill();
-        x.strokeStyle = 'rgba(8,12,14,.8)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI); x.stroke();
+        x.strokeStyle = 'rgba(16,6,30,.8)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI); x.stroke();
       }
     });
     scT.wrapS = scT.wrapT = T.RepeatWrapping; scT.repeat.set(30, 3);
@@ -1842,7 +1842,7 @@
       }
     });
     vnT.wrapS = vnT.wrapT = T.RepeatWrapping; vnT.repeat.set(8, 2);
-    const skinM = new T.MeshStandardMaterial({ map: scT, bumpMap: scT, bumpScale: 0.08, color: 0xb6c8d0, roughness: 0.48, metalness: 0.3, emissive: 0x47c8ff, emissiveMap: vnT, emissiveIntensity: 0.75 });
+    const skinM = new T.MeshStandardMaterial({ map: scT, bumpMap: scT, bumpScale: 0.08, color: 0xe4d6ff, roughness: 0.48, metalness: 0.3, emissive: 0xff4fd8, emissiveMap: vnT, emissiveIntensity: 0.75 });
     const geo = new T.TubeGeometry(curve, N, TIT.RT, M, false);
     const pa = geo.attributes.position, v = new T.Vector3();
     for (let i = 0; i <= N; i++) {
@@ -1856,7 +1856,7 @@
     const runeG = new T.BoxGeometry(0.5, 0.05, 0.32);
     for (let i = 0; i < 26; i++) {
       const u = 0.06 + i * 0.035; if (u > 0.97) break;
-      const m = new T.Mesh(runeG, new T.MeshBasicMaterial({ color: 0x4fd0ff, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }));
+      const m = new T.Mesh(runeG, new T.MeshBasicMaterial({ color: 0xc08cff, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }));
       const p = titPosL(u, 0); p.y += 0.02 - BR + 0.04;
       m.position.copy(p); const tg = curve.getTangentAt(u); m.lookAt(p.clone().add(tg)); m.rotateY(Math.PI / 2);
       sc.add(m); runes.push({ m, lit: 0 });
@@ -1864,15 +1864,15 @@
     // asas gigantes de membrana, presas no meio do corpo
     const wings = [];
     try {
-      const boneM = new T.MeshStandardMaterial({ color: 0x5d7480, roughness: 0.4, metalness: 0.35, emissive: 0x1a3440 });
+      const boneM = new T.MeshStandardMaterial({ color: 0x6e4f96, roughness: 0.4, metalness: 0.35, emissive: 0x2a1246 });
       const memT = canvasTex(256, 256, (x, w, h) => {
-        const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1d2d36'); g.addColorStop(0.6, '#2b4656'); g.addColorStop(1, '#4a7d94');
+        const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2a1446'); g.addColorStop(0.6, '#5a2a86'); g.addColorStop(1, '#c04fb0');
         x.fillStyle = g; x.fillRect(0, 0, w, h);
-        x.strokeStyle = 'rgba(120,220,255,.35)'; x.lineWidth = 1.5;
+        x.strokeStyle = 'rgba(255,150,235,.38)'; x.lineWidth = 1.5;
         for (let i = 0; i < 26; i++) { x.beginPath(); let px = Math.random() * w, py = Math.random() * h; x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (Math.random() - 0.3) * 40; py += (Math.random() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
       });
-      const memM = new T.MeshStandardMaterial({ map: memT, color: 0xe2f2fa, roughness: 0.6, metalness: 0.05, emissive: 0x2fa8d8, emissiveMap: memT, emissiveIntensity: 1.1, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false });
-      const edgeM = new T.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
+      const memM = new T.MeshStandardMaterial({ map: memT, color: 0xf6e6ff, roughness: 0.6, metalness: 0.05, emissive: 0xd04fc8, emissiveMap: memT, emissiveIntensity: 1.1, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false });
+      const edgeM = new T.MeshBasicMaterial({ color: 0xff8ae8, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
       const pts = { root: [0, 0], el: [2.6, 2.3], wr: [5.3, 3.5], f1: [9.4, 4.4], f2: [8.9, 1.2], f3: [7.2, -1.5], f4: [4.5, -2.6], tail: [1.1, -1.1] };
       const sh = new T.Shape(); const P = k => pts[k];
       sh.moveTo(...P('root')); sh.lineTo(...P('el')); sh.lineTo(...P('wr')); sh.lineTo(...P('f1'));
@@ -1905,10 +1905,10 @@
     } catch (e) { console.warn('titan wings', e); }
     // trilho brilhante nas costas (mostra o caminho da esfera)
     const top = []; for (let i = 0; i <= 60; i++) { const u = i / 60; top.push(curve.getPointAt(u).add(new T.Vector3(0, TIT.RT * titF(u) + 0.03, 0))); }
-    const railM = new T.MeshBasicMaterial({ color: 0x81aac1, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+    const railM = new T.MeshBasicMaterial({ color: 0xff5fe0, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
     sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(top), 80, 0.07, 5, false), railM));
     // espinhos de cristal dos lados
-    const spM = new T.MeshStandardMaterial({ color: 0x6295b2, emissive: 0x253d4b, roughness: 0.25, flatShading: true });
+    const spM = new T.MeshStandardMaterial({ color: 0xff2d7a, emissive: 0x7a0035, roughness: 0.25, flatShading: true });
     const coneG = new T.ConeGeometry(1, 1, 5), up = new T.Vector3(0, 1, 0);
     for (let u = 0.07; u < 0.985; u += 0.042) {
       const c = curve.getPointAt(u), tg = curve.getTangentAt(u), f = titF(u);
@@ -1929,40 +1929,40 @@
     const skull = new T.Mesh(new T.DodecahedronGeometry(1, 0), bodyM); skull.scale.set(1.45, 1.1, 1.75); hg.add(skull);
     // chifres extras, espinhos nas bochechas e boca brilhando
     for (const sg of [-1, 1]) {
-      for (let i = 0; i < 3; i++) { const hn = new T.Mesh(new T.ConeGeometry(1, 1, 5), new T.MeshStandardMaterial({ color: 0x8fb6c9, emissive: 0x23485a, roughness: 0.3, flatShading: true })); hn.scale.set(0.16 - i * 0.03, 1.1 - i * 0.2, 0.16 - i * 0.03); hn.position.set(sg * (1.05 + i * 0.12), 0.35 - i * 0.18, -0.4 - i * 0.45); hn.rotation.set(-1.3, 0, sg * -1.0); hg.add(hn); }
+      for (let i = 0; i < 3; i++) { const hn = new T.Mesh(new T.ConeGeometry(1, 1, 5), new T.MeshStandardMaterial({ color: 0xb08ad8, emissive: 0x3a1c5a, roughness: 0.3, flatShading: true })); hn.scale.set(0.16 - i * 0.03, 1.1 - i * 0.2, 0.16 - i * 0.03); hn.position.set(sg * (1.05 + i * 0.12), 0.35 - i * 0.18, -0.4 - i * 0.45); hn.rotation.set(-1.3, 0, sg * -1.0); hg.add(hn); }
       const ck = new T.Mesh(new T.ConeGeometry(0.14, 0.7, 4), bodyM); ck.position.set(sg * 0.95, -0.35, 0.6); ck.rotation.set(-0.6, 0, sg * -1.3); hg.add(ck);
     }
     const mouthP = new T.Object3D(); mouthP.position.set(0, -0.15, 2.9); hg.add(mouthP);
-    const mouthL = new T.PointLight(0x7fdcff, 1.5, 9); mouthL.position.set(0, -0.2, 2.4); hg.add(mouthL);
-    const core = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x9fe8ff, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending })); core.scale.set(2.6, 2.6, 1); core.position.set(0, -0.2, 2.2); hg.add(core);
+    const mouthL = new T.PointLight(0xffd23f, 1.5, 9); mouthL.position.set(0, -0.2, 2.4); hg.add(mouthL);
+    const core = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xffe14a, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending })); core.scale.set(2.6, 2.6, 1); core.position.set(0, -0.2, 2.2); hg.add(core);
     const snout = new T.Mesh(new T.BoxGeometry(1.5, 0.75, 2.1), bodyM); snout.position.set(0, 0.1, 1.85); hg.add(snout);
     const jaw = new T.Group(); jaw.position.set(0, -0.35, 0.7); hg.add(jaw);
     const jm = new T.Mesh(new T.BoxGeometry(1.3, 0.38, 2.3), bodyM); jm.position.set(0, -0.2, 1.15); jaw.add(jm);
-    const toothM = new T.MeshStandardMaterial({ color: 0xf6f4f9, roughness: 0.4, flatShading: true });
+    const toothM = new T.MeshStandardMaterial({ color: 0xf4eeff, roughness: 0.4, flatShading: true });
     for (let i = 0; i < 5; i++) for (const sg of [-1, 1]) {
       const t1 = new T.Mesh(coneG, toothM); t1.scale.set(0.09, 0.3, 0.09); t1.position.set(sg * 0.6, -0.12, 1.0 + i * 0.4); t1.rotation.x = Math.PI; hg.add(t1);
       const t2 = new T.Mesh(coneG, toothM); t2.scale.set(0.08, 0.26, 0.08); t2.position.set(sg * 0.52, 0.08, 0.6 + i * 0.4); jaw.add(t2);
     }
     for (const sg of [-1, 1]) {
       const horn = new T.Mesh(coneG, spM); horn.scale.set(0.28, 1.9, 0.28); horn.position.set(sg * 0.75, 0.95, -0.7); horn.rotation.set(-1.05, 0, sg * -0.35); hg.add(horn);
-      const eye = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xbff3ff })); eye.position.set(sg * 0.66, 0.45, 1.05); hg.add(eye);
-      const eg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x5fd8ff, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending })); eg.scale.set(1.3, 1.3, 1); eg.position.copy(eye.position); hg.add(eg);
+      const eye = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xffe14a })); eye.position.set(sg * 0.66, 0.45, 1.05); hg.add(eye);
+      const eg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xffd23f, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending })); eg.scale.set(1.3, 1.3, 1); eg.position.copy(eye.position); hg.add(eg);
       (P3.titEyes = P3.titEyes || []).push(eg);
     }
     for (let i = 0; i < 3; i++) { const cr = new T.Mesh(coneG, spM); cr.scale.set(0.2, 0.8 - i * 0.15, 0.2); cr.position.set(0, 1.05 - i * 0.08, 0.3 - i * 0.55); cr.rotation.x = -0.5; hg.add(cr); }
-    const mg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x81aac1, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending })); mg.scale.set(1.8, 1.8, 1); mg.position.set(0, -0.2, 2.0); hg.add(mg);
+    const mg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xff5fe0, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending })); mg.scale.set(1.8, 1.8, 1); mg.position.set(0, -0.2, 2.0); hg.add(mg);
     hg.traverse(o => { if (o.isMesh) o.castShadow = false; }); // a sombra da cabeça cairia fora da arena
     sc.add(head);
     // arco de entrada na grade + setas no chão
-    const archM = new T.MeshStandardMaterial({ color: 0x212b30, emissive: 0x6a9bb6, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 });
+    const archM = new T.MeshStandardMaterial({ color: 0x2a1840, emissive: 0xff3ad0, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 });
     const ax = -(WALL + 0.55);
     for (const sg of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(0.4, 3.8, 0.4), archM); p.position.set(ax, 1.9, sg * (TIT.gw + 0.3)); sc.add(p); }
     const beam = new T.Mesh(new T.BoxGeometry(0.45, 0.4, TIT.gw * 2 + 1.0), archM); beam.position.set(ax, 3.95, 0); sc.add(beam);
-    const signT = canvasTex(256, 96, (x, w, h) => { x.fillStyle = 'rgba(14,20,23,.9)'; x.fillRect(4, 4, w - 8, h - 8); x.lineWidth = 6; x.strokeStyle = '#81aac1'; x.strokeRect(4, 4, w - 8, h - 8); x.font = '900 46px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(L('TITÃ ▲', 'TITAN ▲'), w / 2, h / 2 + 3); });
+    const signT = canvasTex(256, 96, (x, w, h) => { x.fillStyle = 'rgba(20,6,34,.9)'; x.fillRect(4, 4, w - 8, h - 8); x.lineWidth = 6; x.strokeStyle = '#ff5fe0'; x.strokeRect(4, 4, w - 8, h - 8); x.font = '900 46px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(L('TITÃ ▲', 'TITAN ▲'), w / 2, h / 2 + 3); });
     const sign = new T.Sprite(new T.SpriteMaterial({ map: signT, transparent: true, depthWrite: false })); sign.scale.set(2.6, 0.98, 1); sign.position.set(ax + 0.2, 4.9, 0); sc.add(sign);
     const chT = canvasTex(128, 128, (x) => { x.strokeStyle = '#fff'; x.lineWidth = 16; x.lineCap = 'round'; x.lineJoin = 'round'; for (const y of [30, 78]) { x.beginPath(); x.moveTo(24, y + 26); x.lineTo(64, y - 8); x.lineTo(104, y + 26); x.stroke(); } });
     chT.wrapS = chT.wrapT = T.RepeatWrapping; chT.repeat.set(1, 2);
-    const chM = new T.MeshBasicMaterial({ map: chT, color: 0x81aac1, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false });
+    const chM = new T.MeshBasicMaterial({ map: chT, color: 0xff5fe0, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false });
     const ch = new T.Mesh(new T.PlaneGeometry(TIT.gw * 1.7, 3.2), chM); ch.rotation.x = -Math.PI / 2; ch.rotation.z = Math.PI / 2; ch.position.set(-(WALL - 1.5), 0.03, 0); sc.add(ch);
     // esferas de Poder nas costas do dragão
     const A = gemAssets(), orbs = [], offs = [0, -0.7, 0.7, 0, 0.75, -0.75, 0, 0.6];
@@ -1998,7 +1998,7 @@
       rn.m.material.opacity = 0.22 + rn.lit * 0.75 + Math.sin(t * 2 + rn.m.position.x) * 0.05;
       rn.m.material.color.setHex(rn.lit > 0.05 ? 0xff8af0 : 0x4fd0ff);
     }
-    for (const e of TT.eyes || []) { e.material.color.setHex(bst > 0.1 ? 0xff7ae6 : 0x5fd8ff); e.scale.setScalar(1.3 + bst * 0.9 + Math.sin(t * 6) * 0.08); }
+    for (const e of TT.eyes || []) { e.material.color.setHex(bst > 0.1 ? 0xff5fe0 : 0xffd23f); e.scale.setScalar(1.3 + bst * 0.9 + Math.sin(t * 6) * 0.08); }
     if (TT.mouthL) TT.mouthL.intensity = 1.2 + r * 7 + bst * 2;
     if (TT.core) TT.core.material.opacity = Math.min(1, r * 1.1 + bst * 0.3);
     for (const o of TT.orbs) {
@@ -2016,12 +2016,12 @@
     const T = window.THREE, TT = P3.titan; if (!TT || !TT.mouthP) return;
     const at = TT.mouthP.getWorldPosition(new T.Vector3());
     const dir = new T.Vector3(TIT.L.x - at.x, -at.y * 0.6, TIT.L.z - at.z).normalize();
-    P3.parts.emit(at, '#7fdcff', 46, 9, 0, { dir, spread: 0.22, g: 0, life: 0.7, drag: 0.94 });
-    P3.parts.emit(at, '#ff8af0', 26, 7, 0, { dir, spread: 0.3, g: 0, life: 0.8, drag: 0.94 });
+    P3.parts.emit(at, '#ff8af0', 46, 9, 0, { dir, spread: 0.22, g: 0, life: 0.7, drag: 0.94 });
+    P3.parts.emit(at, '#ffd23f', 26, 7, 0, { dir, spread: 0.3, g: 0, life: 0.8, drag: 0.94 });
     P3.parts.emit(at, '#ffffff', 18, 5, 0, { dir, spread: 0.15, g: 0, life: 0.5 });
-    if (P3.big) P3.big.emit(at, '#9fe8ff', 10, 4, 0, { dir, spread: 0.3, g: 0, life: 0.6 });
-    flash('#dff8ff', 160); shake(0.16, 0.45);
-    banner(L('SOPRO DO TITÃ!', 'TITAN BREATH!'), 'big', '#7fdcff');
+    if (P3.big) P3.big.emit(at, '#ff9bf0', 10, 4, 0, { dir, spread: 0.3, g: 0, life: 0.6 });
+    flash('#ffe0f8', 160); shake(0.16, 0.45);
+    banner(L('SOPRO DO TITÃ!', 'TITAN BREATH!'), 'big', '#ff5fe0');
   }
   function startRide(R) {
     const TT = P3.titan;
@@ -2095,12 +2095,12 @@
   function gemAssets() {
     if (P3.gemA) return P3.gemA;
     const T = window.THREE;
-    const lab = canvasTex(128, 64, (x, w, h) => { x.font = '900 44px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#121d24'; x.strokeText('+' + GEM_V, w / 2, h / 2 + 2); x.fillStyle = '#74a1bb'; x.fillText('+' + GEM_V, w / 2, h / 2 + 2); });
+    const lab = canvasTex(128, 64, (x, w, h) => { x.font = '900 44px "Lilita One","Chakra Petch",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#3a1d00'; x.strokeText('+' + GEM_V, w / 2, h / 2 + 2); x.fillStyle = '#ffd84a'; x.fillText('+' + GEM_V, w / 2, h / 2 + 2); });
     P3.gemA = {
       geo: new T.OctahedronGeometry(0.24, 0),
-      mat: new T.MeshStandardMaterial({ color: 0x6d9db7, emissive: 0x3d657b, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.25, flatShading: true }),
+      mat: new T.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc88a00, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.25, flatShading: true }),
       ringG: new T.RingGeometry(0.34, 0.46, 24),
-      ringM: new T.MeshBasicMaterial({ color: 0x6d9db7, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
+      ringM: new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
       labM: new T.SpriteMaterial({ map: lab, transparent: true, depthWrite: false }),
     };
     return P3.gemA;
@@ -2430,7 +2430,6 @@
     const pr = DH().pRender;
     if (pr && P3.bloom) {
       const po = P3.r.userData && P3.r.userData.post;
-      if (po && po.comp && !po.cold) { const u = po.comp.uniforms; po.cold = 1; po.sk = 0.62; u.sat.value = 0.5; u.vg.value = 0.62; if (u.tn) u.tn.value.set(0.86, 0.96, 1.1); }
       pr(P3.r, P3.sc, P3.cam, true);
     } else P3.r.render(P3.sc, P3.cam);
     P3.r.domElement.classList.toggle('px-flat', !(pr && P3.bloom));
@@ -4740,74 +4739,74 @@
 body.px-live #tbar,body.px-live #tabbar{display:none!important}
 body[data-scr=portal] #tabbar{display:none!important}
 .px-bot.rolling .px-mid{visibility:hidden}
-.px-trl{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#86c9d7;text-shadow:0 1px 2px #000000;white-space:nowrap}
+.px-trl{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#5ef0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
 .px-tray{position:relative}
-.px-ball{background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 7%,transparent 16%),radial-gradient(circle at 50% 45%,var(--ec) 0 42%,color-mix(in srgb,var(--ec) 45%,#000000) 78%)!important;border-color:color-mix(in srgb,var(--ec) 60%,#ffffff 40%)!important;overflow:visible}
-.px-ball::before{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:5px;margin-top:-2.5px;background:#86c9d7;box-shadow:0 0 8px #86c9d7;border-radius:3px;z-index:0}
-.px-ball span{inset:9px!important;z-index:1;background:radial-gradient(circle,#253d45,#0a1417);box-shadow:inset 0 0 0 2px #ffffff,0 0 0 2px rgba(0,0,0,.4)!important}
+.px-ball{background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 7%,transparent 16%),radial-gradient(circle at 50% 45%,var(--ec) 0 42%,color-mix(in srgb,var(--ec) 45%,#000) 78%)!important;border-color:color-mix(in srgb,var(--ec) 60%,#fff 40%)!important;overflow:visible}
+.px-ball::before{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:5px;margin-top:-2.5px;background:#5ef0ff;box-shadow:0 0 8px #5ef0ff;border-radius:3px;z-index:0}
+.px-ball span{inset:9px!important;z-index:1;background:radial-gradient(circle,#1a2a50,#050a1c);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px rgba(0,0,0,.4)!important}
 .px-ball span img{object-fit:contain!important;transform:scale(1.15)}
 .px-bel{position:absolute;top:-6px;right:-8px;display:flex;gap:1px;z-index:3}
-.px-bel u{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ec);color:#122329;border:2px solid #122329;box-shadow:0 0 8px var(--ec)}
+.px-bel u{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ec);color:#0b1430;border:2px solid #0b1430;box-shadow:0 0 8px var(--ec)}
 .px-bel u .px-eli{width:12px;height:12px;filter:none}
 .px-ball b{z-index:3}
-.px-ball.on{transform:translateY(-8px) scale(1.14)!important;box-shadow:0 0 0 3px #ffffff,0 0 22px var(--ec)!important}
-.px-ball.on::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px dashed #ffffff;animation:pxSel 2.4s linear infinite;pointer-events:none}
+.px-ball.on{transform:translateY(-8px) scale(1.14)!important;box-shadow:0 0 0 3px #fff,0 0 22px var(--ec)!important}
+.px-ball.on::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px dashed #fff;animation:pxSel 2.4s linear infinite;pointer-events:none}
 @keyframes pxSel{to{transform:rotate(360deg)}}
 .px-gauge{width:150px!important;height:104px!important;opacity:.55!important}
 .px-gauge.vis{opacity:1!important}
-.px-gauge .bg{fill:none;stroke:rgba(10,21,25,.75);stroke-width:24;stroke-linecap:round}
+.px-gauge .bg{fill:none;stroke:rgba(5,10,30,.75);stroke-width:24;stroke-linecap:round}
 .px-gauge .s{fill:none;stroke-width:16!important;transition:stroke .05s}
-.px-gauge .z{fill:none;stroke:#ffffff!important;stroke-width:4!important;opacity:.95!important;stroke-linecap:round}
-.px-gauge .z.in{stroke:#9edbde!important;stroke-width:6!important;filter:drop-shadow(0 0 4px #9edbde)}
-.px-gauge .zs{fill:#ffffff;font:900 13px sans-serif;text-anchor:middle;filter:drop-shadow(0 1px 1px #000000)}
-.px-gauge .n{stroke:#ffffff;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 1px 2px #000000)}
-.px-gauge .nc{fill:#ffffff;stroke:#122329;stroke-width:2}
-.px-gauge span{bottom:4px!important;font:900 12px "Chakra Petch",sans-serif!important;letter-spacing:.1em;color:#dbeef3}
-.px-gauge span.on{bottom:-2px!important;font:900 15px "Lilita One","Chakra Petch",sans-serif!important;color:#ffffff}
+.px-gauge .z{fill:none;stroke:#fff!important;stroke-width:4!important;opacity:.95!important;stroke-linecap:round}
+.px-gauge .z.in{stroke:#7dffa8!important;stroke-width:6!important;filter:drop-shadow(0 0 4px #7dffa8)}
+.px-gauge .zs{fill:#fff;font:900 13px sans-serif;text-anchor:middle;filter:drop-shadow(0 1px 1px #000)}
+.px-gauge .n{stroke:#fff;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 1px 2px #000)}
+.px-gauge .nc{fill:#fff;stroke:#0b1430;stroke-width:2}
+.px-gauge span{bottom:4px!important;font:900 12px "Chakra Petch",sans-serif!important;letter-spacing:.1em;color:#cfeaff}
+.px-gauge span.on{bottom:-2px!important;font:900 15px "Lilita One","Chakra Petch",sans-serif!important;color:#fff}
 .px-gauge span b{font-size:24px}
-.px-act{position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0!important;width:96px;height:96px;padding:0!important;border-radius:50%!important;border:4px solid #122329!important;background:conic-gradient(from -90deg,#6fcfbe calc(var(--pw,0)*360deg),rgba(255,255,255,.18) 0) !important;box-shadow:0 5px 0 #122329,0 10px 22px rgba(0,0,0,.4)!important}
-.px-act::before{content:"";position:absolute;inset:7px;border-radius:50%;background:linear-gradient(180deg,#6bceb8,#b34956);z-index:0}
-.px-act.aim::before{background:linear-gradient(180deg,#87c7d7,#4a9ab5)}
-.px-act.open::before{background:linear-gradient(180deg,#9edcde,#388085)}
+.px-act{position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0!important;width:96px;height:96px;padding:0!important;border-radius:50%!important;border:4px solid #0b1430!important;background:conic-gradient(from -90deg,#ffd23f calc(var(--pw,0)*360deg),rgba(255,255,255,.18) 0) !important;box-shadow:0 5px 0 #0b1430,0 10px 22px rgba(0,0,0,.4)!important}
+.px-act::before{content:"";position:absolute;inset:7px;border-radius:50%;background:linear-gradient(180deg,#ff9a3a,#d2402a);z-index:0}
+.px-act.aim::before{background:linear-gradient(180deg,#5fd0ff,#2763d8)}
+.px-act.open::before{background:linear-gradient(180deg,#7dff9a,#1f9e52)}
 .px-act b{position:relative;z-index:1;font:900 15px "Lilita One","Chakra Petch",sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.4)}
-.px-aball{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#ffffff 0 12%,var(--ec) 32%,color-mix(in srgb,var(--ec) 40%,#000000) 90%);box-shadow:0 0 10px var(--ec),inset 0 -2px 0 rgba(0,0,0,.3)}
-.px-aball::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:3px;margin-top:-1.5px;background:#86c9d7;border-radius:2px}
+.px-aball{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 12%,var(--ec) 32%,color-mix(in srgb,var(--ec) 40%,#000) 90%);box-shadow:0 0 10px var(--ec),inset 0 -2px 0 rgba(0,0,0,.3)}
+.px-aball::after{content:"";position:absolute;left:-1px;right:-1px;top:50%;height:3px;margin-top:-1.5px;background:#5ef0ff;border-radius:2px}
 .px-act.pw .px-aball{animation:pxSpin .35s linear infinite}
 @keyframes pxSpin{to{transform:rotate(360deg)}}
 .px-roll{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top,0px)) + 112px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;pointer-events:none;z-index:3}
 .px-roll[hidden]{display:none}
 .px-spd{display:flex;flex-direction:column;align-items:center;gap:3px}
-.px-spd span{font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#ffffff;text-shadow:0 1px 2px #000000}
-.px-spd div{width:min(46vw,220px);height:14px;border-radius:8px;background:rgba(10,21,25,.7);border:2px solid #ffffff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.px-spd i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9edcde,#6fcfbe 55%,#c6737d);transition:width .06s linear}
-.px-roll.a .px-spd i{background:linear-gradient(90deg,#e2b7bc,#cb7e88)}
-.px-gemc{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 6px;border-radius:20px;background:rgba(10,21,25,.75);border:2px solid #6fcfbe;color:#6fcfbe;font:900 18px "Lilita One","Chakra Petch",sans-serif;box-shadow:0 0 12px rgba(111,207,190,.4)}
-.px-gemc i{width:16px;height:16px;background:#6fcfbe;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:0 0 8px #6fcfbe}
-.px-gemc small{font:700 10px "Chakra Petch",sans-serif;color:#b8e7df}
+.px-spd span{font:900 10px "Chakra Petch",sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 1px 2px #000}
+.px-spd div{width:min(46vw,220px);height:14px;border-radius:8px;background:rgba(5,10,30,.7);border:2px solid #fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.px-spd i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dff9a,#ffd23f 55%,#ff5a3a);transition:width .06s linear}
+.px-roll.a .px-spd i{background:linear-gradient(90deg,#ff9ab8,#ff4a7a)}
+.px-gemc{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 6px;border-radius:20px;background:rgba(5,10,30,.75);border:2px solid #ffd23f;color:#ffd23f;font:900 18px "Lilita One","Chakra Petch",sans-serif;box-shadow:0 0 12px rgba(255,210,63,.4)}
+.px-gemc i{width:16px;height:16px;background:#ffd23f;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:0 0 8px #ffd23f}
+.px-gemc small{font:700 10px "Chakra Petch",sans-serif;color:#ffe9a0}
 .px-gemc.bump{animation:pxBump .35s ease}
 @keyframes pxBump{40%{transform:scale(1.3)}}
-.px-roll.a .px-gemc{border-color:#d08b93}
+.px-roll.a .px-gemc{border-color:#ff5c8a}
 .px-steer{position:absolute;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + 205px);display:flex;align-items:center;justify-content:space-between;padding:0 max(10px,env(safe-area-inset-left,0px));pointer-events:none;z-index:4}
 .px-steer[hidden]{display:none}
-.px-steer button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:4px solid #ffffff;background:radial-gradient(circle at 40% 35%,rgba(134,201,215,.55),rgba(40,85,100,.55));color:#ffffff;display:grid;place-items:center;cursor:pointer;touch-action:none;box-shadow:0 0 0 3px rgba(10,21,25,.45),0 0 20px rgba(134,201,215,.5);animation:pxStB 1s ease-in-out infinite alternate;-webkit-user-select:none;user-select:none}
+.px-steer button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 40% 35%,rgba(94,240,255,.55),rgba(20,60,120,.55));color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:none;box-shadow:0 0 0 3px rgba(5,10,30,.45),0 0 20px rgba(94,240,255,.5);animation:pxStB 1s ease-in-out infinite alternate;-webkit-user-select:none;user-select:none}
 .px-steer button svg{width:38px;height:38px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
-.px-steer button.on{background:radial-gradient(circle,#6fcfbe,#6bceb8);transform:scale(.92);animation:none}
-@keyframes pxStB{to{box-shadow:0 0 0 3px rgba(10,21,25,.45),0 0 34px rgba(134,201,215,.95)}}
-.px-sthint{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s;text-align:center;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-radius:12px;background:rgba(10,21,25,.72);border:2px solid #86c9d7;max-width:46vw}
+.px-steer button.on{background:radial-gradient(circle,#ffd23f,#ff9a3a);transform:scale(.92);animation:none}
+@keyframes pxStB{to{box-shadow:0 0 0 3px rgba(5,10,30,.45),0 0 34px rgba(94,240,255,.95)}}
+.px-sthint{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s;text-align:center;display:flex;flex-direction:column;gap:2px;padding:6px 12px;border-radius:12px;background:rgba(5,10,30,.72);border:2px solid #5ef0ff;max-width:46vw}
 .px-sthint.on{opacity:1;transform:none;animation:pxHint 0.8s ease-in-out infinite alternate}
-.px-sthint b{font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#ffffff;text-shadow:0 0 10px #86c9d7}
-.px-sthint small{font:600 10.5px "Chakra Petch",sans-serif;color:#dbeef3}
+.px-sthint b{font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#fff;text-shadow:0 0 10px #5ef0ff}
+.px-sthint small{font:600 10.5px "Chakra Petch",sans-serif;color:#cfeaff}
 @keyframes pxHint{to{transform:scale(1.05)}}
-.px-p.gem{color:#6fcfbe!important;font-size:26px!important;text-shadow:0 2px 0 #17443a,0 0 12px #6fcfbe!important}
-.px-tgt.ride{border-color:#87b0d7!important;box-shadow:0 0 18px rgba(135,176,215,.45)}
-.px-tgt.ride .px-tg-h span{background:#87b0d7;color:#101c24}
-.px-tg-ride{font:600 11.5px/1.35 "Chakra Petch",sans-serif;color:#eaf1f8;max-width:210px}
-.px-tg-ride b{color:#6fcfbe}
+.px-p.gem{color:#ffd23f!important;font-size:26px!important;text-shadow:0 2px 0 #5a3a00,0 0 12px #ffd23f!important}
+.px-tgt.ride{border-color:#ff5fe0!important;box-shadow:0 0 18px rgba(255,95,224,.45)}
+.px-tgt.ride .px-tg-h span{background:#ff5fe0;color:#200a2a}
+.px-tg-ride{font:600 11.5px/1.35 "Chakra Petch",sans-serif;color:#ffe3fa;max-width:210px}
+.px-tg-ride b{color:#ffd23f}
 .px-tg-el{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}
 .px-tg-el .px-elc{height:19px}.px-tg-el .px-elc b{font-size:10px}
 .px-bel2{display:flex;justify-content:center;gap:4px;margin:2px 0}
 .px-bel2 .px-elc{height:19px}.px-bel2 .px-elc b{font-size:10px}
-.px-tm{border-left:4px solid var(--ec,#86c9d7)!important}
+.px-tm{border-left:4px solid var(--ec,#5ef0ff)!important}
 @media (max-width:640px){
  .px-act{width:84px!important;height:84px!important}.px-act b{font-size:13px}
  .px-gauge{width:128px!important;height:88px!important}
@@ -4818,45 +4817,45 @@ body[data-scr=portal] #tabbar{display:none!important}
 body[data-scr=portal]{padding-bottom:0!important}
 .pv-pick{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
 .px-cards{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
-.pv-show{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:stretch;border-radius:22px;overflow:hidden;padding:10px;margin:4px 0 10px;background:radial-gradient(90% 80% at 30% 70%,color-mix(in srgb,var(--ec) 38%,transparent),transparent 70%),radial-gradient(60% 60% at 85% 10%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#182b32,#0c1619);border:2px solid color-mix(in srgb,var(--ec) 70%,#ffffff 10%);box-shadow:0 0 0 3px rgba(10,21,25,.5),0 12px 30px rgba(0,0,0,.45),inset 0 0 40px color-mix(in srgb,var(--ec) 25%,transparent);transition:background .4s,border-color .4s}
+.pv-show{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:stretch;border-radius:22px;overflow:hidden;padding:10px;margin:4px 0 10px;background:radial-gradient(90% 80% at 30% 70%,color-mix(in srgb,var(--ec) 38%,transparent),transparent 70%),radial-gradient(60% 60% at 85% 10%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#10183a,#070b1e);border:2px solid color-mix(in srgb,var(--ec) 70%,#fff 10%);box-shadow:0 0 0 3px rgba(5,10,30,.5),0 12px 30px rgba(0,0,0,.45),inset 0 0 40px color-mix(in srgb,var(--ec) 25%,transparent);transition:background .4s,border-color .4s}
 .pv-stage{position:relative;min-height:260px;border-radius:16px;overflow:hidden;background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 22px)}
 .pv-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab}
-.pv-load{position:absolute;inset:0;display:grid;place-items:center;font:700 13px "Chakra Petch",sans-serif;color:#dbeef3;opacity:.85;animation:pvBlink 1s infinite alternate}
+.pv-load{position:absolute;inset:0;display:grid;place-items:center;font:700 13px "Chakra Petch",sans-serif;color:#cfeaff;opacity:.85;animation:pvBlink 1s infinite alternate}
 @keyframes pvBlink{to{opacity:.35}}
-.pv-hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:600 11px "Chakra Petch",sans-serif;color:#ffffff;opacity:.7;text-shadow:0 1px 2px #000000;pointer-events:none}
+.pv-hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:600 11px "Chakra Petch",sans-serif;color:#fff;opacity:.7;text-shadow:0 1px 2px #000;pointer-events:none}
 .pv-flat{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain}
 .pv-info{display:flex;flex-direction:column;gap:7px;min-width:0;padding:4px 2px}
-.pv-nm b{display:block;font:900 22px/1.05 "Lilita One","Chakra Petch",sans-serif;color:#ffffff;text-shadow:0 2px 0 #122329,0 0 18px var(--ec)}
+.pv-nm b{display:block;font:900 22px/1.05 "Lilita One","Chakra Petch",sans-serif;color:#fff;text-shadow:0 2px 0 #0b1430,0 0 18px var(--ec)}
 .pv-nm small{display:inline-block;margin-top:3px;font:700 11px "Chakra Petch",sans-serif;color:var(--tc);text-transform:uppercase;letter-spacing:.05em}
 .pv-elrow{display:flex;flex-wrap:wrap;gap:5px}
-.px-elc{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px 0 4px;border-radius:12px;background:color-mix(in srgb,var(--ec) 30%,#0f1b1f);border:1.5px solid var(--ec);color:var(--ec);box-shadow:0 0 10px color-mix(in srgb,var(--ec) 55%,transparent)}
-.px-elc b{font:800 11px "Chakra Petch",sans-serif;color:#ffffff;text-transform:uppercase;letter-spacing:.03em}
+.px-elc{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 7px 0 4px;border-radius:12px;background:color-mix(in srgb,var(--ec) 30%,#0a1024);border:1.5px solid var(--ec);color:var(--ec);box-shadow:0 0 10px color-mix(in srgb,var(--ec) 55%,transparent)}
+.px-elc b{font:800 11px "Chakra Petch",sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.03em}
 .px-eli{width:15px;height:15px;flex:0 0 auto;filter:drop-shadow(0 0 3px currentColor)}
 .pv-pw{display:flex;align-items:baseline;gap:5px}
-.pv-pw strong{font:900 28px/1 "Lilita One","Chakra Petch",sans-serif;color:#8cd9ca;text-shadow:0 2px 0 #17443a}
-.pv-pw span{font:700 12px "Chakra Petch",sans-serif;color:#8cd9ca;opacity:.85}
+.pv-pw strong{font:900 28px/1 "Lilita One","Chakra Petch",sans-serif;color:#ffd166;text-shadow:0 2px 0 #5a3a00}
+.pv-pw span{font:700 12px "Chakra Petch",sans-serif;color:#ffd166;opacity:.85}
 .pv-st{display:grid;gap:4px}
-.pv-st div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;font:600 10.5px "Chakra Petch",sans-serif;color:#dbedf3}
+.pv-st div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;font:600 10.5px "Chakra Petch",sans-serif;color:#cfe0ff}
 .pv-st i{height:7px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
 .pv-st u{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--ec),var(--ec2))}
-.pv-sup{font:700 11px "Chakra Petch",sans-serif;color:#a7e2d7;opacity:.95}
-.pv-add{margin-top:auto;appearance:none;border:3px solid #122329;border-radius:14px;padding:10px 8px;font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#ffffff;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:0 4px 0 #122329}
-.pv-add.go{background:linear-gradient(180deg,#9edcde,#40959a);animation:pvGo 1s infinite alternate}
-.pv-add.rm{background:linear-gradient(180deg,#ddacb2,#b9535f)}
-.pv-add.full{background:#43565d;opacity:.7}
-@keyframes pvGo{to{transform:scale(1.04);box-shadow:0 4px 0 #122329,0 0 18px #9edcde}}
+.pv-sup{font:700 11px "Chakra Petch",sans-serif;color:#ffe08a;opacity:.95}
+.pv-add{margin-top:auto;appearance:none;border:3px solid #0b1430;border-radius:14px;padding:10px 8px;font:900 15px "Lilita One","Chakra Petch",sans-serif;color:#fff;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:0 4px 0 #0b1430}
+.pv-add.go{background:linear-gradient(180deg,#7dff9a,#22b85a);animation:pvGo 1s infinite alternate}
+.pv-add.rm{background:linear-gradient(180deg,#ff8a8a,#d23a4a)}
+.pv-add.full{background:#3a4566;opacity:.7}
+@keyframes pvGo{to{transform:scale(1.04);box-shadow:0 4px 0 #0b1430,0 0 18px #7dff9a}}
 .pv-team{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
-.pv-slot{appearance:none;position:relative;height:74px;border-radius:16px;border:2px solid color-mix(in srgb,var(--ec,#86c9d7) 80%,#ffffff 0%);background:radial-gradient(circle at 50% 80%,color-mix(in srgb,var(--ec,#86c9d7) 45%,transparent),transparent 70%),#122329;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;cursor:pointer;padding:0}
+.pv-slot{appearance:none;position:relative;height:74px;border-radius:16px;border:2px solid color-mix(in srgb,var(--ec,#5ef0ff) 80%,#fff 0%);background:radial-gradient(circle at 50% 80%,color-mix(in srgb,var(--ec,#5ef0ff) 45%,transparent),transparent 70%),#0b1430;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;cursor:pointer;padding:0}
 .pv-slot img{position:absolute;inset:-4px 0 14px;width:100%;height:calc(100% - 10px);object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
-.pv-slot span{position:relative;z-index:1;width:100%;font:800 11px "Chakra Petch",sans-serif;color:#ffffff;background:rgba(10,21,25,.7);padding:2px 0}
-.pv-slot.fo{box-shadow:0 0 0 3px #ffffff,0 0 16px var(--ec)}
-.pv-slot.empty{border:2px dashed rgba(255,255,255,.25);background:rgba(16,29,34,.6);cursor:default;align-items:center}
+.pv-slot span{position:relative;z-index:1;width:100%;font:800 11px "Chakra Petch",sans-serif;color:#fff;background:rgba(5,10,30,.7);padding:2px 0}
+.pv-slot.fo{box-shadow:0 0 0 3px #fff,0 0 16px var(--ec)}
+.pv-slot.empty{border:2px dashed rgba(255,255,255,.25);background:rgba(10,18,40,.6);cursor:default;align-items:center}
 .pv-slot.empty i{font:900 24px "Lilita One",sans-serif;color:rgba(255,255,255,.25);font-style:normal}
 .pv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.pv-card{appearance:none;position:relative;border-radius:18px;padding:8px 8px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:#ffffff;border:2px solid color-mix(in srgb,var(--ec) 55%,#253c45);background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 42%,transparent),transparent 62%),radial-gradient(80% 50% at 90% 0%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#1b2e35,#101c20);box-shadow:0 4px 0 rgba(10,21,25,.6);transition:transform .12s,box-shadow .12s}
+.pv-card{appearance:none;position:relative;border-radius:18px;padding:8px 8px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;border:2px solid color-mix(in srgb,var(--ec) 55%,#1a2550);background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 42%,transparent),transparent 62%),radial-gradient(80% 50% at 90% 0%,color-mix(in srgb,var(--ec2) 30%,transparent),transparent 70%),linear-gradient(180deg,#121b3e,#0a0f26);box-shadow:0 4px 0 rgba(5,10,30,.6);transition:transform .12s,box-shadow .12s}
 .pv-card:active{transform:scale(.97)}
-.pv-card.fo{border-color:#ffffff;box-shadow:0 0 0 3px var(--ec),0 0 22px color-mix(in srgb,var(--ec) 70%,transparent)}
-.pv-card.on{background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 60%,transparent),transparent 62%),linear-gradient(180deg,#24414b,#122328)}
+.pv-card.fo{border-color:#fff;box-shadow:0 0 0 3px var(--ec),0 0 22px color-mix(in srgb,var(--ec) 70%,transparent)}
+.pv-card.on{background:radial-gradient(120% 75% at 50% 18%,color-mix(in srgb,var(--ec) 60%,transparent),transparent 62%),linear-gradient(180deg,#173058,#0a1630)}
 .pv-pic{width:100%;height:112px;display:block;position:relative}
 .pv-pic::after{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:12px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ec) 70%,transparent),transparent);z-index:0}
 .pv-pic img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
@@ -4864,9 +4863,9 @@ body[data-scr=portal]{padding-bottom:0!important}
 .pv-els.in{position:static;margin-top:3px}
 .pv-els .px-elc{height:24px;padding:0 4px}
 .pv-mn{font:800 15px "Chakra Petch",sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.4)}
-.pv-chk{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:900 14px "Lilita One",sans-serif;font-style:normal;color:#122329;background:linear-gradient(180deg,#9edcde,#4a9fa5);border:2px solid #122329}
-.pv-dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:linear-gradient(0deg,rgba(11,21,25,.98),rgba(16,29,34,.92));border-top:2px solid rgba(134,201,215,.35);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
-.pv-dock span{font:700 14px "Chakra Petch",sans-serif;color:#dbeef3;white-space:nowrap}.pv-dock b{color:#8cd9ca;font-size:17px}
+.pv-chk{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:900 14px "Lilita One",sans-serif;font-style:normal;color:#0b1430;background:linear-gradient(180deg,#7dff9a,#2bc46a);border:2px solid #0b1430}
+.pv-dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:linear-gradient(0deg,rgba(6,10,30,.98),rgba(10,16,40,.92));border-top:2px solid rgba(94,240,255,.35);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+.pv-dock span{font:700 14px "Chakra Petch",sans-serif;color:#cfeaff;white-space:nowrap}.pv-dock b{color:#ffd166;font-size:17px}
 .pv-dock .btn{flex:1 1 auto;max-width:320px;min-width:0;margin:0}
 body.px-live .pv-dock{display:none}
 @media (max-width:640px){
@@ -4881,25 +4880,25 @@ body.px-live .pv-dock{display:none}
  .pv-pic{height:100px}
 }
 body.px-live{padding:0!important;overflow:hidden}
-.px-gp{font:700 14px "Chakra Petch",sans-serif;color:#8cd9ca}.px-gp small{font-size:10px;opacity:.7;color:#d9f0f2}
+.px-gp{font:700 14px "Chakra Petch",sans-serif;color:#ffd166}.px-gp small{font-size:10px;opacity:.7;color:#cfe}
 .px-cards{max-width:1100px}
 .px-team{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
-.px-tm{display:flex;gap:10px;align-items:center;background:linear-gradient(160deg,#1a2c30,#0f1a1d);border:1px solid var(--line,#29393d);border-radius:14px;padding:8px 12px 8px 8px;flex:1 1 220px}
-.px-tm img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #86c9d7;background:#000000}
-.px-tm b{display:block;font:700 14px "Chakra Petch",sans-serif}.px-tm span{font:600 12px "Chakra Petch",sans-serif;color:#8cd9ca}
-.px-mst{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:3px}.px-mst i{font:600 10px monospace;font-style:normal;color:#b3dce6;letter-spacing:-1px}.px-mst u{text-decoration:none;color:#d3e3e7;margin-right:3px;letter-spacing:0;font-family:"Chakra Petch",sans-serif}
-.px-rules{background:rgba(17,33,37,.7);border:1px solid var(--line,#29393d);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:13px;line-height:1.45}
+.px-tm{display:flex;gap:10px;align-items:center;background:linear-gradient(160deg,#25307a,#141a4a);border:1px solid var(--line,#234);border-radius:14px;padding:8px 12px 8px 8px;flex:1 1 220px}
+.px-tm img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #5ef0ff;background:#000}
+.px-tm b{display:block;font:700 14px "Chakra Petch",sans-serif}.px-tm span{font:600 12px "Chakra Petch",sans-serif;color:#ffd166}
+.px-mst{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:3px}.px-mst i{font:600 10px monospace;font-style:normal;color:#9ef;letter-spacing:-1px}.px-mst u{text-decoration:none;color:#cde;margin-right:3px;letter-spacing:0;font-family:"Chakra Petch",sans-serif}
+.px-rules{background:rgba(26,32,96,.78);border:1px solid var(--line,#234);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:13px;line-height:1.45}
 .px-rules ol{margin:6px 0 0;padding-left:20px}
 .btn.sm{padding:3px 10px;font-size:12px;margin-left:8px;min-height:0}
 .px-cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
-.px-cc{appearance:none;text-align:left;border-radius:12px;border:1px solid var(--cc);background:#111d21;border:1px solid color-mix(in srgb,var(--cc) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--cc) 22%,#111d21),#0e171a);color:#eff7fa;padding:9px 10px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s}
+.px-cc{appearance:none;text-align:left;border-radius:12px;border:1px solid var(--cc);background:#0c1426;border:1px solid color-mix(in srgb,var(--cc) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--cc) 26%,#1a2266),#121848);color:#eaf6ff;padding:9px 10px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s}
 .px-cc:hover{transform:translateY(-2px)}
 .px-cc.on{box-shadow:0 0 0 2px var(--cc),0 8px 22px color-mix(in srgb,var(--cc) 30%,transparent)}
 .px-cc em{display:block;font:700 9px "Chakra Petch",sans-serif;letter-spacing:.12em;color:var(--cc);font-style:normal}
 .px-cc b{display:block;font:700 13px/1.2 "Chakra Petch",sans-serif;margin:2px 0 3px}
 .px-cc small{display:block;font-size:11px;line-height:1.3;opacity:.85}
-.px-cc i{display:block;margin-top:5px;font:700 12px "Chakra Petch",sans-serif;font-style:normal;color:#8cd9ca}
-.px-arena{position:fixed;inset:0;z-index:60;background:#d7e7ee;overflow:hidden;color:#eff7fa;font-family:"Chakra Petch",sans-serif;user-select:none;-webkit-user-select:none}
+.px-cc i{display:block;margin-top:5px;font:700 12px "Chakra Petch",sans-serif;font-style:normal;color:#ffd166}
+.px-arena{position:fixed;inset:0;z-index:60;background:#cfd3f6;overflow:hidden;color:#eaf6ff;font-family:"Chakra Petch",sans-serif;user-select:none;-webkit-user-select:none}
 .px-stage{position:absolute;inset:0;touch-action:none}
 .px-canvas{width:100%!important;height:100%!important;display:block;touch-action:none}
 .px-canvas.px-flat{filter:saturate(.5) brightness(.88) contrast(1.06)}
@@ -4908,95 +4907,95 @@ body.px-live{padding:0!important;overflow:hidden}
 .px-top{position:absolute;top:max(8px,env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(54px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .px-pl{display:flex;align-items:center;gap:6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 .px-pl.a{flex-direction:row-reverse;text-align:right}
-.px-av{width:54px;height:54px;clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%);background:linear-gradient(135deg,#86c9d7,#357485);padding:3px;flex:none}
-.px-pl.a .px-av{background:linear-gradient(135deg,#d08b93,#743038)}
-.px-av img{width:100%;height:100%;object-fit:cover;clip-path:inherit;background:#18282c}
-.px-pi{display:flex;flex-direction:column;gap:2px;background:linear-gradient(90deg,rgba(18,43,50,.85),rgba(18,43,50,.4));padding:4px 12px 4px 8px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
-.px-pl.a .px-pi{background:linear-gradient(270deg,rgba(48,20,23,.85),rgba(48,20,23,.4));padding:4px 8px 4px 12px;clip-path:polygon(0 0,100% 0,100% 100%,8% 100%);align-items:flex-end}
+.px-av{width:54px;height:54px;clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%);background:linear-gradient(135deg,#5ef0ff,#1a6aa0);padding:3px;flex:none}
+.px-pl.a .px-av{background:linear-gradient(135deg,#ff5c8a,#8a1a40)}
+.px-av img{width:100%;height:100%;object-fit:cover;clip-path:inherit;background:#123}
+.px-pi{display:flex;flex-direction:column;gap:2px;background:linear-gradient(90deg,rgba(8,40,60,.85),rgba(8,40,60,.4));padding:4px 12px 4px 8px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+.px-pl.a .px-pi{background:linear-gradient(270deg,rgba(60,8,30,.85),rgba(60,8,30,.4));padding:4px 8px 4px 12px;clip-path:polygon(0 0,100% 0,100% 100%,8% 100%);align-items:flex-end}
 .px-pi b{font:800 13px "Chakra Petch",sans-serif;letter-spacing:.06em;text-transform:uppercase}
 .px-pi small{font-size:10px;opacity:.8}
 .px-caps{display:flex;gap:4px}
 .px-caps i{width:13px;height:17px;border:1.5px solid rgba(255,255,255,.55);border-radius:2px;transform:skewX(-12deg);background:rgba(0,0,0,.35)}
-.px-caps i.on{background:var(--cc,#9edbde);border-color:#ffffff;box-shadow:0 0 8px var(--cc,#9edbde)}
-.px-turn span{display:inline-block;font:800 12px "Chakra Petch",sans-serif;letter-spacing:.14em;padding:4px 12px;border-radius:4px;background:rgba(14,29,34,.7);border:1px solid #86c9d7;color:#86c9d7}
-.px-turn span.a{border-color:#d08b93;color:#ddacb2}
+.px-caps i.on{background:var(--cc,#7dffa8);border-color:#fff;box-shadow:0 0 8px var(--cc,#7dffa8)}
+.px-turn span{display:inline-block;font:800 12px "Chakra Petch",sans-serif;letter-spacing:.14em;padding:4px 12px;border-radius:4px;background:rgba(8,20,40,.7);border:1px solid #5ef0ff;color:#5ef0ff}
+.px-turn span.a{border-color:#ff5c8a;color:#ff8aa8}
 .px-balls{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
-.px-bs{display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:7px 4px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:rgba(15,25,29,.55);color:#ffffff;cursor:pointer;font:700 11px "Chakra Petch",sans-serif}
+.px-bs{display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:7px 4px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:rgba(10,16,34,.55);color:#fff;cursor:pointer;font:700 11px "Chakra Petch",sans-serif}
 .px-bs i{width:34px;height:34px;border-radius:50%;box-shadow:inset -4px -6px 0 rgba(0,0,0,.28),inset 3px 4px 0 rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.35);position:relative}
-.px-bs i::after{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:4px;margin-top:-2px;background:#86c9d7;box-shadow:0 0 6px #86c9d7}
-.px-bs.on{border-color:#86c9d7;background:rgba(134,201,215,.16)}
+.px-bs i::after{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:4px;margin-top:-2px;background:#5ef0ff;box-shadow:0 0 6px #5ef0ff}
+.px-bs.on{border-color:#5ef0ff;background:rgba(94,240,255,.16)}
 .px-bs.lk{opacity:.45;cursor:not-allowed}.px-bs.lk small::before{content:"🔒 "}
 .px-mut{opacity:.7;font-weight:500}
-.px-clock{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:900 19px "Chakra Petch",sans-serif;color:#ffffff;background:conic-gradient(#86c9d7 calc(var(--cp,1)*360deg),rgba(14,29,34,.55) 0);box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
-.px-clock::before{content:"";position:absolute;inset:4px;border-radius:50%;background:rgba(13,23,27,.88);z-index:-1}
+.px-clock{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:900 19px "Chakra Petch",sans-serif;color:#fff;background:conic-gradient(#5ef0ff calc(var(--cp,1)*360deg),rgba(8,20,40,.55) 0);box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.px-clock::before{content:"";position:absolute;inset:4px;border-radius:50%;background:rgba(8,14,32,.88);z-index:-1}
 .px-clock{isolation:isolate}
-.px-clock.hot{background:conic-gradient(#d08b93 calc(var(--cp,1)*360deg),rgba(34,14,16,.6) 0);color:#f1dee0}
+.px-clock.hot{background:conic-gradient(#ff5c5c calc(var(--cp,1)*360deg),rgba(40,8,8,.6) 0);color:#ffd0d0}
 .px-clock.beat{animation:pxBeat .35s ease}
 @keyframes pxBeat{0%{transform:translateX(-50%) scale(1.35)}100%{transform:translateX(-50%) scale(1)}}
 .px-emo{position:absolute;top:calc(max(10px,env(safe-area-inset-top,0px)) + 44px);right:max(10px,env(safe-area-inset-right,0px));width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(16,29,34,.6);color:#ffffff;cursor:pointer;display:grid;place-items:center;padding:0;z-index:3}
 .px-emo svg{width:22px;height:22px}
 .px-emo[hidden]{display:none}
-.px-quit{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(16,29,34,.6);color:#ffffff;font-size:16px;cursor:pointer}
-.px-msg{position:absolute;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);left:50%;transform:translateX(-50%);max-width:min(640px,88vw);text-align:center;font:600 13px/1.35 "Chakra Petch",sans-serif;background:rgba(14,26,30,.72);border:1px solid rgba(134,201,215,.35);border-radius:10px;padding:6px 12px;text-shadow:0 1px 2px #000000}
-.px-tgt{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(max(8px,env(safe-area-inset-top,0px)) + 104px);width:196px;background:linear-gradient(160deg,rgba(74,122,146,.9),rgba(35,58,69,.9));border:2px solid #bedbe9;border-radius:6px;padding:7px 9px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.px-tgt.p{background:linear-gradient(160deg,rgba(44,102,116,.9),rgba(20,49,58,.9));border-color:#86c9d7}
+.px-quit{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,20,40,.6);color:#fff;font-size:16px;cursor:pointer}
+.px-msg{position:absolute;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);left:50%;transform:translateX(-50%);max-width:min(640px,88vw);text-align:center;font:600 13px/1.35 "Chakra Petch",sans-serif;background:rgba(8,16,36,.72);border:1px solid rgba(94,240,255,.35);border-radius:10px;padding:6px 12px;text-shadow:0 1px 2px #000}
+.px-tgt{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(max(8px,env(safe-area-inset-top,0px)) + 104px);width:196px;background:linear-gradient(160deg,rgba(70,50,170,.9),rgba(30,24,80,.9));border:2px solid #b9a8ff;border-radius:6px;padding:7px 9px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.px-tgt.p{background:linear-gradient(160deg,rgba(20,110,140,.9),rgba(8,40,70,.9));border-color:#5ef0ff}
 .px-tgt.only{width:180px;padding:5px}
 .px-tg-h{display:flex;justify-content:space-between;align-items:center;font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase}
 .px-tg-h span{font-size:9px;letter-spacing:.1em;opacity:.8}
 .px-tg-m{display:flex;align-items:center;justify-content:space-between;margin:3px 0 5px}
-.px-tg-m img{width:44px;height:44px;border-radius:6px;object-fit:cover;background:#000000;border:1px solid rgba(255,255,255,.4)}
-.px-tg-m strong{font:900 30px/1 "Chakra Petch",sans-serif;font-style:italic;color:#ffffff;text-shadow:0 2px 0 #3d6477}
+.px-tg-m img{width:44px;height:44px;border-radius:6px;object-fit:cover;background:#000;border:1px solid rgba(255,255,255,.4)}
+.px-tg-m strong{font:900 30px/1 "Chakra Petch",sans-serif;font-style:italic;color:#fff;text-shadow:0 2px 0 #3a2a8a}
 .px-tg-s{display:grid;grid-template-columns:72px 1fr 12px;align-items:center;gap:5px;font:600 10px "Chakra Petch",sans-serif;text-transform:uppercase;margin:2px 0}
-.px-tg-s i{height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.px-tg-s u{display:block;height:100%;background:linear-gradient(90deg,#8cd9ca,#6bceb6)}
+.px-tg-s i{height:6px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden}.px-tg-s u{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#ff8a3a)}
 .px-tg-s b{text-align:right}
 .px-tg-x{font-size:10px;opacity:.85;margin-top:2px}
-.px-tg-g{margin-top:5px;border-left:3px solid var(--cc,#b3dce6);background:rgba(0,0,0,.3);padding:3px 6px;border-radius:3px}
-.px-tg-g b{display:block;font:700 11px "Chakra Petch",sans-serif;color:var(--cc,#ffffff)}.px-tg-g small{font-size:10px;opacity:.85}
-.px-tg-g.q{border-color:#888888}
+.px-tg-g{margin-top:5px;border-left:3px solid var(--cc,#9ef);background:rgba(0,0,0,.3);padding:3px 6px;border-radius:3px}
+.px-tg-g b{display:block;font:700 11px "Chakra Petch",sans-serif;color:var(--cc,#fff)}.px-tg-g small{font-size:10px;opacity:.85}
+.px-tg-g.q{border-color:#888}
 .px-bot{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-between;padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));gap:8px;transition:opacity .25s,transform .25s}
 .px-bot.gating .px-mid,.px-bot.gating .px-right{visibility:hidden}
 .px-bot.off{opacity:0;transform:translateY(20px);pointer-events:none}.px-bot.off *{pointer-events:none}
 .px-left,.px-right{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px}
 .px-mid{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.px-gbtn{display:flex;align-items:center;gap:7px;padding:8px 12px 8px 9px;border:2px solid #86c9d7;border-radius:10px;background:linear-gradient(180deg,rgba(46,109,124,.92),rgba(22,56,66,.92));color:#ffffff;cursor:pointer;font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase;box-shadow:0 4px 0 rgba(15,39,45,.7)}
+.px-gbtn{display:flex;align-items:center;gap:7px;padding:8px 12px 8px 9px;border:2px solid #5ef0ff;border-radius:10px;background:linear-gradient(180deg,rgba(20,120,150,.92),rgba(8,50,80,.92));color:#fff;cursor:pointer;font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase;box-shadow:0 4px 0 rgba(0,40,60,.7)}
 .px-gbtn:disabled{opacity:.45;cursor:default}
-.px-gbtn.need{animation:pxPulse 1s infinite}.px-gbtn.on{border-color:#8cd9ca;background:linear-gradient(180deg,#287264,#153d35)}
-.px-gbtn small{background:#ffffff;color:#1a404a;border-radius:9px;padding:0 6px;font-size:11px}
-.px-gi{width:16px;height:21px;border-radius:2px;background:linear-gradient(135deg,#86c9d7,#a9cde2,#d599a0);border:1.5px solid #ffffff}
-@keyframes pxPulse{50%{box-shadow:0 0 0 6px rgba(134,201,215,.35),0 4px 0 rgba(15,39,45,.7)}}
-.px-tray{display:flex;gap:8px;padding:6px 10px;border-radius:40px;background:linear-gradient(180deg,rgba(44,53,56,.88),rgba(20,26,28,.9));border:2px solid rgba(134,201,215,.5);box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.px-ball{position:relative;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.25);background:radial-gradient(circle at 35% 30%,#37565d,#0f1a1d);padding:0;cursor:pointer;transition:transform .12s,border-color .12s}
+.px-gbtn.need{animation:pxPulse 1s infinite}.px-gbtn.on{border-color:#ffd166;background:linear-gradient(180deg,#8a6a10,#4a3808)}
+.px-gbtn small{background:#fff;color:#0a3a5a;border-radius:9px;padding:0 6px;font-size:11px}
+.px-gi{width:16px;height:21px;border-radius:2px;background:linear-gradient(135deg,#5ef0ff,#b98cff,#ff6fb1);border:1.5px solid #fff}
+@keyframes pxPulse{50%{box-shadow:0 0 0 6px rgba(94,240,255,.35),0 4px 0 rgba(0,40,60,.7)}}
+.px-tray{display:flex;gap:8px;padding:6px 10px;border-radius:40px;background:linear-gradient(180deg,rgba(40,48,60,.88),rgba(18,22,30,.9));border:2px solid rgba(94,240,255,.5);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.px-ball{position:relative;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.25);background:radial-gradient(circle at 35% 30%,#2a5a6a,#0a1a22);padding:0;cursor:pointer;transition:transform .12s,border-color .12s}
 .px-ball span{position:absolute;inset:4px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 2px var(--ec)}
 .px-ball img{width:100%;height:100%;object-fit:cover}
-.px-ball b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font:800 11px "Chakra Petch",sans-serif;background:#101e22;border:1px solid var(--ec);border-radius:6px;padding:0 4px;color:#ffffff}
-.px-ball kbd{position:absolute;top:-4px;left:-2px;font:700 9px monospace;background:#ffffff;color:#000000;border-radius:4px;padding:0 3px}
+.px-ball b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font:800 11px "Chakra Petch",sans-serif;background:#0a1a28;border:1px solid var(--ec);border-radius:6px;padding:0 4px;color:#fff}
+.px-ball kbd{position:absolute;top:-4px;left:-2px;font:700 9px monospace;background:#fff;color:#000;border-radius:4px;padding:0 3px}
 .px-ball em{position:absolute;inset:0;display:grid;place-items:center;font:800 9px "Chakra Petch",sans-serif;font-style:normal;text-transform:uppercase;background:rgba(0,0,0,.55);border-radius:50%;text-align:center}
-.px-ball.on{border-color:#86c9d7;transform:translateY(-6px) scale(1.06);box-shadow:0 0 0 3px rgba(134,201,215,.35),0 0 18px #86c9d7}
+.px-ball.on{border-color:#5ef0ff;transform:translateY(-6px) scale(1.06);box-shadow:0 0 0 3px rgba(94,240,255,.35),0 0 18px #5ef0ff}
 .px-ball.out{filter:grayscale(1);opacity:.5}.px-ball:disabled{cursor:default}
-.px-shot{display:flex;align-items:center;gap:4px;background:rgba(14,26,30,.8);border:1px solid rgba(134,201,215,.4);border-radius:8px;padding:2px}
-.px-shot button{width:28px;height:28px;border:0;background:rgba(134,201,215,.2);color:#ffffff;border-radius:6px;cursor:pointer}
+.px-shot{display:flex;align-items:center;gap:4px;background:rgba(8,20,36,.8);border:1px solid rgba(94,240,255,.4);border-radius:8px;padding:2px}
+.px-shot button{width:28px;height:28px;border:0;background:rgba(94,240,255,.2);color:#fff;border-radius:6px;cursor:pointer}
 .px-shot button:disabled{opacity:.4}
 .px-shot span{min-width:150px;text-align:center;display:flex;flex-direction:column}
-.px-shot b{font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase;color:#86c9d7}.px-shot small{font-size:9.5px;opacity:.8;line-height:1.1}
+.px-shot b{font:800 13px "Chakra Petch",sans-serif;text-transform:uppercase;color:#5ef0ff}.px-shot small{font-size:9.5px;opacity:.8;line-height:1.1}
 .px-gauge{width:126px;height:76px;position:relative;opacity:0;transition:opacity .2s}
 .px-gauge.vis{opacity:1}
-.px-spin{position:absolute;inset:auto 0 6px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font:800 11px "Chakra Petch",sans-serif;color:#ffffff;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 1px 2px rgba(0,0,0,.6)}
-.px-spin div{width:100px;height:10px;border-radius:6px;background:rgba(12,21,26,.45);overflow:hidden;border:1.5px solid rgba(255,255,255,.7)}
-.px-spin i{display:block;height:100%;background:linear-gradient(90deg,#86c9d7,#8cd9ca);transition:width .08s linear}
+.px-spin{position:absolute;inset:auto 0 6px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font:800 11px "Chakra Petch",sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.px-spin div{width:100px;height:10px;border-radius:6px;background:rgba(10,8,30,.45);overflow:hidden;border:1.5px solid rgba(255,255,255,.7)}
+.px-spin i{display:block;height:100%;background:linear-gradient(90deg,#5ef0ff,#ffd166);transition:width .08s linear}
 .px-spin small{font-size:12px;opacity:.85}
 .px-lbox{position:absolute;inset:0;pointer-events:none;z-index:1}
-.px-lbox::before,.px-lbox::after{content:"";position:absolute;left:0;right:0;height:0;background:#070a0c;transition:height .35s ease}
+.px-lbox::before,.px-lbox::after{content:"";position:absolute;left:0;right:0;height:0;background:#06050e;transition:height .35s ease}
 .px-lbox::before{top:0}.px-lbox::after{bottom:0}
 .px-lbox.on::before,.px-lbox.on::after{height:10vh}
-.px-flash{position:absolute;inset:0;pointer-events:none;background:var(--fc,#ffffff);opacity:0;z-index:1}
+.px-flash{position:absolute;inset:0;pointer-events:none;background:var(--fc,#fff);opacity:0;z-index:1}
 .px-flash.on{animation:pxFl .32s ease-out}
 @keyframes pxFl{0%{opacity:.45}100%{opacity:0}}
 .px-cut{position:absolute;left:0;right:0;top:38%;height:min(110px,18vh);pointer-events:none;display:none}
 .px-cut.on{display:block}
 .px-cut .bar{position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--cc) 14%,var(--cc) 86%,transparent);box-shadow:0 0 30px var(--cc);animation:pxCutB var(--cd,1.3s) ease forwards}
 .px-cut .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.0) 0 26px,rgba(255,255,255,.22) 26px 30px);animation:pxCutS .5s linear infinite}
-.px-cut img{position:absolute;left:6%;top:50%;height:170%;max-height:190px;aspect-ratio:1;object-fit:cover;border-radius:16px;border:3px solid #ffffff;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:pxCutI var(--cd,1.3s) cubic-bezier(.2,.9,.3,1) forwards}
-.px-cut b{position:absolute;right:6%;top:50%;max-width:58%;text-align:right;font:italic 900 clamp(22px,4.8vw,54px)/1 "Chakra Petch",sans-serif;color:#ffffff;-webkit-text-stroke:2px rgba(0,0,0,.5);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);text-transform:uppercase;animation:pxCutT var(--cd,1.3s) ease forwards}
+.px-cut img{position:absolute;left:6%;top:50%;height:170%;max-height:190px;aspect-ratio:1;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:pxCutI var(--cd,1.3s) cubic-bezier(.2,.9,.3,1) forwards}
+.px-cut b{position:absolute;right:6%;top:50%;max-width:58%;text-align:right;font:italic 900 clamp(22px,4.8vw,54px)/1 "Chakra Petch",sans-serif;color:#fff;-webkit-text-stroke:2px rgba(0,0,0,.5);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);text-transform:uppercase;animation:pxCutT var(--cd,1.3s) ease forwards}
 .px-cut b small{display:block;margin-top:4px;font:800 clamp(11px,1.6vw,16px) "Chakra Petch",sans-serif;letter-spacing:.24em;-webkit-text-stroke:0;opacity:.95}
 .px-cut.a img{left:auto;right:6%}.px-cut.a b{right:auto;left:6%;text-align:left}
 @keyframes pxCutB{0%{transform:skewY(-5deg) scaleY(0);opacity:.92}12%{transform:skewY(-5deg) scaleY(1)}84%{transform:skewY(-5deg) scaleY(1);opacity:.92}100%{transform:skewY(-5deg) scaleY(0);opacity:0}}
@@ -5008,46 +5007,46 @@ body.px-live{padding:0!important;overflow:hidden}
 @keyframes pxCutIa{0%{transform:translate(160%,-50%) rotate(8deg)}18%{transform:translate(0,-50%) rotate(3deg)}82%{transform:translate(-18%,-50%) rotate(3deg);opacity:1}100%{transform:translate(-170%,-50%);opacity:0}}
 @keyframes pxCutTa{0%{transform:translate(-140%,-50%);opacity:0}20%{transform:translate(0,-50%);opacity:1}82%{transform:translate(6%,-50%);opacity:1}100%{transform:translate(40%,-50%);opacity:0}}
 .px-gauge svg{width:100%;height:100%;overflow:visible}
-.px-gauge .s{fill:none;stroke:rgba(38,57,62,.9);stroke-width:14}.px-gauge .s.f{stroke:#6bceb8}
-.px-gauge .z{fill:none;stroke:#9edbde;stroke-width:18;opacity:.75}
-.px-gauge .m{fill:none;stroke:rgba(124,211,194,.0);stroke-width:4}
-.px-gauge .n{stroke:#ffffff;stroke-width:3;stroke-linecap:round}
-.px-gauge span{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:800 12px "Chakra Petch",sans-serif;text-shadow:0 1px 3px #000000}
-.px-act{min-width:126px;padding:11px 14px;border-radius:12px;border:2px solid #ffffff;background:linear-gradient(180deg,#6bceb8,#b34956);color:#ffffff;font:900 16px "Chakra Petch",sans-serif;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;box-shadow:0 5px 0 #61272e,0 10px 20px rgba(0,0,0,.3)}
+.px-gauge .s{fill:none;stroke:rgba(30,60,70,.9);stroke-width:14}.px-gauge .s.f{stroke:#ff9a3a}
+.px-gauge .z{fill:none;stroke:#7dffa8;stroke-width:18;opacity:.75}
+.px-gauge .m{fill:none;stroke:rgba(255,200,80,.0);stroke-width:4}
+.px-gauge .n{stroke:#fff;stroke-width:3;stroke-linecap:round}
+.px-gauge span{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:800 12px "Chakra Petch",sans-serif;text-shadow:0 1px 3px #000}
+.px-act{min-width:126px;padding:11px 14px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#ff9a3a,#d2402a);color:#fff;font:900 16px "Chakra Petch",sans-serif;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;box-shadow:0 5px 0 #7a200e,0 10px 20px rgba(0,0,0,.3)}
 .px-act.hot{animation:pxHot .5s infinite alternate}
 .px-act:disabled{opacity:.45;cursor:default;animation:none}
-@keyframes pxHot{to{transform:scale(1.06);box-shadow:0 5px 0 #61272e,0 0 24px #77d2bf}}
-.px-keys{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:600 10.5px "Chakra Petch",sans-serif;color:#ffffff;text-shadow:0 1px 2px #000000;opacity:.85}
+@keyframes pxHot{to{transform:scale(1.06);box-shadow:0 5px 0 #7a200e,0 0 24px #ffb04a}}
+.px-keys{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:600 10.5px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 2px #000;opacity:.85}
 @media (hover:none){.px-keys{display:none}.px-ball kbd{display:none}}
 .px-banner{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0}
-.px-banner span{display:inline-block;font:italic 900 clamp(26px,5.6vw,60px)/1.05 "Chakra Petch",sans-serif;letter-spacing:.03em;color:#ffffff;-webkit-text-stroke:2px var(--bc,#60b1ca);paint-order:stroke fill;text-shadow:0 0 18px var(--bc,#60b1ca),0 4px 0 rgba(0,0,0,.35);padding:0 20px}
+.px-banner span{display:inline-block;font:italic 900 clamp(26px,5.6vw,60px)/1.05 "Chakra Petch",sans-serif;letter-spacing:.03em;color:#fff;-webkit-text-stroke:2px var(--bc,#2b8cff);paint-order:stroke fill;text-shadow:0 0 18px var(--bc,#2b8cff),0 4px 0 rgba(0,0,0,.35);padding:0 20px}
 .px-banner.on{animation:pxBan 1.4s ease forwards}
 .px-banner.big.on{animation:pxBan 1.6s ease forwards}.px-banner.big span{font-size:clamp(34px,7.5vw,84px)}
 .px-banner.ok span,.px-banner.bad span{font-size:clamp(20px,3.6vw,36px)}
 .px-banner.ok,.px-banner.bad{top:58%}
 @keyframes pxBan{0%{opacity:0;transform:translateX(-30%) skewX(-12deg)}12%{opacity:1;transform:none}80%{opacity:1;transform:translateX(2%)}100%{opacity:0;transform:translateX(30%) skewX(12deg)}}
 .px-pop{position:absolute;inset:0;pointer-events:none}
-.px-p{position:absolute;transform:translate(-50%,-50%);font:900 30px "Chakra Petch",sans-serif;font-style:italic;color:#9edbde;-webkit-text-stroke:1.5px #19494d;paint-order:stroke fill;animation:pxPop 1.3s ease forwards}
-.px-p.down{color:#d599a0;-webkit-text-stroke-color:#481e23}
-.px-p.hitp{font-size:44px;color:#cb7e88;-webkit-text-stroke:2px #291114;text-shadow:0 0 18px rgba(203,126,136,.8)}
+.px-p{position:absolute;transform:translate(-50%,-50%);font:900 30px "Chakra Petch",sans-serif;font-style:italic;color:#7dffa8;-webkit-text-stroke:1.5px #063;paint-order:stroke fill;animation:pxPop 1.3s ease forwards}
+.px-p.down{color:#ff6f8a;-webkit-text-stroke-color:#600}
+.px-p.hitp{font-size:44px;color:#ff4a6a;-webkit-text-stroke:2px #3a0010;text-shadow:0 0 18px rgba(255,74,106,.8)}
 .px-act.noopen{filter:grayscale(.85) brightness(.75)}
 @keyframes pxPop{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
 .px-battle{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top,0px)) + 100px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 max(12px,3vw);pointer-events:none}
 .px-bc{display:flex;align-items:center;gap:8px}
 .px-bc.a{flex-direction:row-reverse;text-align:right}
 .px-bi{display:flex;gap:3px}
-.px-bi img{width:62px;height:76px;object-fit:cover;border-radius:4px;border:2px solid #86c9d7;background:#101e22;box-shadow:0 6px 16px rgba(0,0,0,.4)}
-.px-bc.a .px-bi img{border-color:#d08b93}
-.px-bn b{display:block;font:800 12px "Chakra Petch",sans-serif;text-transform:uppercase;text-shadow:0 1px 2px #000000}
-.px-bn strong{display:block;font:900 40px/1 "Chakra Petch",sans-serif;font-style:italic;color:#ffffff;-webkit-text-stroke:2px #357485;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);transition:color .2s}
-.px-bc.a .px-bn strong{-webkit-text-stroke-color:#883841}
-.px-bn strong.lead{color:#8cd9ca}
-.px-vs{font:900 italic 26px "Chakra Petch",sans-serif;color:#8cd9ca;-webkit-text-stroke:1.5px #1b5044;paint-order:stroke fill}
-.px-bg{grid-column:1/-1;justify-self:center;text-align:center;background:rgba(14,26,30,.78);border:1px solid var(--cc);border-radius:8px;padding:3px 12px;transition:opacity .3s}
+.px-bi img{width:62px;height:76px;object-fit:cover;border-radius:4px;border:2px solid #5ef0ff;background:#0a1a28;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.px-bc.a .px-bi img{border-color:#ff5c8a}
+.px-bn b{display:block;font:800 12px "Chakra Petch",sans-serif;text-transform:uppercase;text-shadow:0 1px 2px #000}
+.px-bn strong{display:block;font:900 40px/1 "Chakra Petch",sans-serif;font-style:italic;color:#fff;-webkit-text-stroke:2px #1a6aa0;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);transition:color .2s}
+.px-bc.a .px-bn strong{-webkit-text-stroke-color:#a0204a}
+.px-bn strong.lead{color:#ffd166}
+.px-vs{font:900 italic 26px "Chakra Petch",sans-serif;color:#ffd166;-webkit-text-stroke:1.5px #6a3a00;paint-order:stroke fill}
+.px-bg{grid-column:1/-1;justify-self:center;text-align:center;background:rgba(8,16,36,.78);border:1px solid var(--cc);border-radius:8px;padding:3px 12px;transition:opacity .3s}
 .px-bg b{display:block;font:800 12px "Chakra Petch",sans-serif;color:var(--cc)}.px-bg small{font-size:11px}
 .px-bg.off{opacity:.45;text-decoration:line-through}
 .px-bl{grid-column:1/-1;justify-self:center;display:flex;flex-direction:column;gap:2px;font-size:11px;text-align:center}
-.px-bl div{background:rgba(14,26,30,.6);border-radius:6px;padding:2px 8px}
+.px-bl div{background:rgba(8,16,36,.6);border-radius:6px;padding:2px 8px}
 .px-bl .px-calc{background:linear-gradient(180deg,rgba(10,20,34,.92),rgba(6,12,22,.92));border:1px solid rgba(255,209,102,.45);box-shadow:0 0 18px rgba(255,209,102,.18);padding:6px 12px;font-size:12px;animation:pxCalc .45s cubic-bezier(.2,1.4,.4,1)}
 .px-calc p{margin:2px 0;font-variant-numeric:tabular-nums}.px-calc .p b{color:#5ef0ff}.px-calc .a b{color:#ff7a9c}
 .px-calc .w{font-weight:800;letter-spacing:.04em;color:#ffd166;font-size:13px;text-shadow:0 0 10px rgba(255,209,102,.5)}
@@ -5102,26 +5101,26 @@ body.px-live{padding:0!important;overflow:hidden}
 .pxo-cp i.on{background:var(--cc);border-color:var(--cc);box-shadow:0 0 8px var(--cc)}
 .pxo-vs{display:flex;align-items:center;gap:6px;font:900 30px "Chakra Petch",sans-serif}.pxo-vs span{font-size:16px;opacity:.5}
 .pxo.win .pxo-vs b:first-child,.pxo.lose .pxo-vs b:last-child{color:#ffd166;text-shadow:0 0 14px rgba(255,209,102,.6)}
-.px-tier{margin:4px 0 10px;padding:8px 10px 2px;border-radius:12px;border:1px solid color-mix(in srgb,var(--tc) 30%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 9%,transparent),transparent 60%)}
+.px-tier{margin:4px 0 10px;padding:8px 10px 2px;border-radius:12px;border:1px solid color-mix(in srgb,var(--tc) 30%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 16%,rgba(30,36,110,.75)),rgba(20,24,80,.6) 60%)}
 .px-tier h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
 .px-tier h4 i{width:14px;height:14px;transform:rotate(45deg);border-radius:3px;background:var(--tc);box-shadow:0 0 10px var(--tc)}
 .px-tier h4 small{font-size:10px;color:#9fb3c2;letter-spacing:0;text-transform:none;font-weight:500}
-.px-modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,17,20,.45);padding:16px}
+.px-modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,10,24,.45);padding:16px}
 .px-modal.low{place-items:end center;background:transparent;padding-bottom:max(18px,env(safe-area-inset-bottom,0px));pointer-events:none}
 .px-modal.low>*{pointer-events:auto}
-.px-box{width:min(560px,94vw);background:linear-gradient(180deg,#1f373f,#101d22);border:1px solid rgba(134,201,215,.5);border-radius:16px;padding:16px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
-.px-box h3{margin:0 0 8px;font:800 22px "Chakra Petch",sans-serif;color:#86c9d7}
+.px-box{width:min(560px,94vw);background:linear-gradient(180deg,#14284a,#0a1428);border:1px solid rgba(94,240,255,.5);border-radius:16px;padding:16px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.px-box h3{margin:0 0 8px;font:800 22px "Chakra Petch",sans-serif;color:#5ef0ff}
 .px-box .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-.px-box.over.p h3{color:#9edbde;font-size:32px}.px-box.over.a h3{color:#d599a0;font-size:32px}
-.px-box b.p,.px-bsum .p{color:#86c9d7}.px-box b.a,.px-bsum .a{color:#ddacb2}
+.px-box.over.p h3{color:#7dffa8;font-size:32px}.px-box.over.a h3{color:#ff6f8a;font-size:32px}
+.px-box b.p,.px-bsum .p{color:#5ef0ff}.px-box b.a,.px-bsum .a{color:#ff8aa8}
 .px-bsum{font:800 18px "Chakra Petch",sans-serif;margin:0 0 8px}
 .px-hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
 .px-hand .px-cc{width:160px}
-.px-modal.low .px-box{background:linear-gradient(180deg,rgba(31,55,63,.94),rgba(16,29,34,.94));padding:10px 12px}
+.px-modal.low .px-box{background:linear-gradient(180deg,rgba(20,40,74,.94),rgba(10,20,40,.94));padding:10px 12px}
 .px-modal.low .px-box h3{font-size:17px;margin-bottom:2px}
 .px-modal.low .px-box .px-hand{background:none;border:0;padding:0;margin-bottom:6px}
-.px-modal.low .px-hand{background:rgba(14,26,30,.82);border:1px solid rgba(140,217,202,.5);border-radius:14px;padding:10px;margin:0}
-.px-x{align-self:center;padding:8px 14px;border-radius:10px;border:1px solid #ffffff;background:rgba(0,0,0,.4);color:#ffffff;cursor:pointer;font:700 13px "Chakra Petch",sans-serif}
+.px-modal.low .px-hand{background:rgba(8,16,36,.82);border:1px solid rgba(255,209,102,.5);border-radius:14px;padding:10px;margin:0}
+.px-x{align-self:center;padding:8px 14px;border-radius:10px;border:1px solid #fff;background:rgba(0,0,0,.4);color:#fff;cursor:pointer;font:700 13px "Chakra Petch",sans-serif}
 @media (max-width:640px){
  .px-av{width:42px;height:42px}.px-pi b{font-size:11px}
  .px-tgt{width:150px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 118px);padding:5px 7px}.px-tg-s{grid-template-columns:62px 1fr 10px;font-size:9px}.px-tg-m strong{font-size:24px}
@@ -5138,41 +5137,41 @@ body.px-live{padding:0!important;overflow:hidden}
 /* v46: decorações de holograma frio no HUD e nas telas de escolha */
 @keyframes pxLine{0%{background-position:-200% 0}100%{background-position:200% 0}}
 @keyframes pxSheen{0%,60%{transform:translateX(-140%)}100%{transform:translateX(140%)}}
-@keyframes pxPulse{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 rgba(143,211,232,0)}50%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 18px rgba(143,211,232,.28)}}
+@keyframes pxPulse{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 rgba(94,240,255,0)}50%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 18px rgba(94,240,255,.28)}}
 @keyframes pxSpin{to{transform:rotate(360deg)}}
 @keyframes pxBlink{0%,100%{opacity:.3}50%{opacity:1}}
-.px-hud::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(160,210,235,.025) 0 1px,transparent 1px 3px),radial-gradient(130% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.45))}
+.px-hud::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(94,240,255,.025) 0 1px,transparent 1px 3px),radial-gradient(130% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.45))}
 .px-hud::after{content:'';position:absolute;inset:max(6px,env(safe-area-inset-top,0px)) 6px 6px;pointer-events:none;z-index:0;
- background:linear-gradient(#8fd3e8,#8fd3e8) left top/22px 1.5px no-repeat,linear-gradient(#8fd3e8,#8fd3e8) left top/1.5px 22px no-repeat,
- linear-gradient(#8fd3e8,#8fd3e8) right top/22px 1.5px no-repeat,linear-gradient(#8fd3e8,#8fd3e8) right top/1.5px 22px no-repeat,
- linear-gradient(#8fd3e8,#8fd3e8) left bottom/22px 1.5px no-repeat,linear-gradient(#8fd3e8,#8fd3e8) left bottom/1.5px 22px no-repeat,
- linear-gradient(#8fd3e8,#8fd3e8) right bottom/22px 1.5px no-repeat,linear-gradient(#8fd3e8,#8fd3e8) right bottom/1.5px 22px no-repeat;opacity:.45}
-.px-turn span{position:relative;overflow:hidden;box-shadow:0 0 14px rgba(143,211,232,.2);text-shadow:0 0 8px currentColor}
+ background:linear-gradient(#5ef0ff,#5ef0ff) left top/22px 1.5px no-repeat,linear-gradient(#5ef0ff,#5ef0ff) left top/1.5px 22px no-repeat,
+ linear-gradient(#5ef0ff,#5ef0ff) right top/22px 1.5px no-repeat,linear-gradient(#5ef0ff,#5ef0ff) right top/1.5px 22px no-repeat,
+ linear-gradient(#5ef0ff,#5ef0ff) left bottom/22px 1.5px no-repeat,linear-gradient(#5ef0ff,#5ef0ff) left bottom/1.5px 22px no-repeat,
+ linear-gradient(#5ef0ff,#5ef0ff) right bottom/22px 1.5px no-repeat,linear-gradient(#5ef0ff,#5ef0ff) right bottom/1.5px 22px no-repeat;opacity:.45}
+.px-turn span{position:relative;overflow:hidden;box-shadow:0 0 14px rgba(94,240,255,.2);text-shadow:0 0 8px currentColor}
 .px-turn span::before,.px-turn span::after{content:'';position:absolute;top:50%;width:4px;height:4px;background:currentColor;transform:translateY(-50%) rotate(45deg)}
 .px-turn span::before{left:4px}.px-turn span::after{right:4px}
 .px-turn{position:relative}
-.px-turn::before{content:'';position:absolute;left:50%;top:50%;width:min(340px,60vw);height:1px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,rgba(143,211,232,.5) 25%,transparent 40%,transparent 60%,rgba(143,211,232,.5) 75%,transparent);z-index:-1}
+.px-turn::before{content:'';position:absolute;left:50%;top:50%;width:min(340px,60vw);height:1px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,rgba(94,240,255,.5) 25%,transparent 40%,transparent 60%,rgba(94,240,255,.5) 75%,transparent);z-index:-1}
 .px-pi{position:relative}
-.px-pi::after{content:'';position:absolute;left:0;right:8%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.85),transparent);background-size:200% 100%;animation:pxLine 4s linear infinite}
-.px-pl.a .px-pi::after{left:8%;right:0;background-image:linear-gradient(90deg,transparent,rgba(208,139,147,.85),transparent)}
-.px-av{box-shadow:0 0 14px rgba(143,211,232,.25)}
-.px-msg{box-shadow:0 0 0 1px rgba(143,211,232,.12),0 10px 26px rgba(0,0,0,.45)!important}
-.px-msg::before{content:'';position:absolute;left:14px;right:14px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.85),transparent)}
+.px-pi::after{content:'';position:absolute;left:0;right:8%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(94,240,255,.85),transparent);background-size:200% 100%;animation:pxLine 4s linear infinite}
+.px-pl.a .px-pi::after{left:8%;right:0;background-image:linear-gradient(90deg,transparent,rgba(255,92,138,.85),transparent)}
+.px-av{box-shadow:0 0 14px rgba(94,240,255,.25)}
+.px-msg{box-shadow:0 0 0 1px rgba(94,240,255,.12),0 10px 26px rgba(0,0,0,.45)!important}
+.px-msg::before{content:'';position:absolute;left:14px;right:14px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(94,240,255,.85),transparent)}
 .px-tray{position:relative;animation:pxPulse 3.6s ease-in-out infinite}
-.px-tray::before{content:'';position:absolute;left:18%;right:18%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(190,235,250,.9),transparent);background-size:200% 100%;animation:pxLine 3.5s linear infinite;pointer-events:none}
+.px-tray::before{content:'';position:absolute;left:18%;right:18%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(150,245,255,.9),transparent);background-size:200% 100%;animation:pxLine 3.5s linear infinite;pointer-events:none}
 .px-gbtn{position:relative;overflow:hidden}
-.px-gbtn::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(210,245,255,.22) 50%,transparent 60%);transform:translateX(-140%);animation:pxSheen 4s ease-in-out infinite;pointer-events:none}
-.px-act::after{content:'';position:absolute;inset:-9px;border-radius:50%;border:1px dashed rgba(143,211,232,.45);animation:pxSpin 14s linear infinite;pointer-events:none}
-.px-shot{box-shadow:inset 0 0 12px rgba(143,211,232,.08)}
-.px-clock{text-shadow:0 0 10px rgba(143,211,232,.6)}
-.pv-dock::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.7),transparent);background-size:200% 100%;animation:pxLine 6s linear infinite}
+.px-gbtn::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(220,250,255,.22) 50%,transparent 60%);transform:translateX(-140%);animation:pxSheen 4s ease-in-out infinite;pointer-events:none}
+.px-act::after{content:'';position:absolute;inset:-9px;border-radius:50%;border:1px dashed rgba(94,240,255,.45);animation:pxSpin 14s linear infinite;pointer-events:none}
+.px-shot{box-shadow:inset 0 0 12px rgba(94,240,255,.08)}
+.px-clock{text-shadow:0 0 10px rgba(94,240,255,.6)}
+.pv-dock::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(94,240,255,.7),transparent);background-size:200% 100%;animation:pxLine 6s linear infinite}
 .pv-show,.px-tm,.pv-slot{position:relative}
-.pv-show::after,.px-rules::after{content:'';position:absolute;left:-1px;top:-1px;width:18px;height:18px;border-left:2px solid #8fd3e8;border-top:2px solid #8fd3e8;border-radius:16px 0 0 0;pointer-events:none}
+.pv-show::after,.px-rules::after{content:'';position:absolute;left:-1px;top:-1px;width:18px;height:18px;border-left:2px solid #5ef0ff;border-top:2px solid #5ef0ff;border-radius:16px 0 0 0;pointer-events:none}
 .px-rules{position:relative}
-.pv-show::before{content:'';position:absolute;right:10px;top:10px;width:6px;height:6px;background:#8fd3e8;transform:rotate(45deg);box-shadow:0 0 8px #8fd3e8;animation:pxBlink 2.2s ease-in-out infinite;z-index:3;pointer-events:none}
+.pv-show::before{content:'';position:absolute;right:10px;top:10px;width:6px;height:6px;background:#5ef0ff;transform:rotate(45deg);box-shadow:0 0 8px #5ef0ff;animation:pxBlink 2.2s ease-in-out infinite;z-index:3;pointer-events:none}
 .pv-card,.px-cc{transition:transform .18s,box-shadow .18s,border-color .18s}
-.pv-card:hover,.px-cc:hover{transform:translateY(-2px);box-shadow:0 0 18px color-mix(in srgb,var(--ec,var(--cc,#8fd3e8)) 40%,transparent),0 8px 20px rgba(0,0,0,.4)}
-.px-tm::after{content:'';position:absolute;right:10px;bottom:8px;width:5px;height:5px;background:#8fd3e8;transform:rotate(45deg);opacity:.6}
+.pv-card:hover,.px-cc:hover{transform:translateY(-2px);box-shadow:0 0 18px color-mix(in srgb,var(--ec,var(--cc,#5ef0ff)) 40%,transparent),0 8px 20px rgba(0,0,0,.4)}
+.px-tm::after{content:'';position:absolute;right:10px;bottom:8px;width:5px;height:5px;background:#5ef0ff;transform:rotate(45deg);opacity:.6}
 @media(prefers-reduced-motion:reduce){.px-pi::after,.px-tray,.px-tray::before,.px-gbtn::after,.px-act::after,.pv-dock::before,.pv-show::before{animation:none!important}}
 `;
     document.head.appendChild(st);
@@ -5482,6 +5481,7 @@ body.px-live{padding:0!important;overflow:hidden}
 
   /* ---------- liga o jogo principal ao modo das esferas ---------- */
   function coldMenu() {
+    return; // v49: menu 3D volta às cores originais
     const MS = DH().MS; if (!MS || !MS.sc || MS.cold) return;
     MS.cold = true;
     MS.sc.traverse(o => {

@@ -2621,182 +2621,21 @@ svg.gem{width:18px;height:18px;flex:none;vertical-align:-3px;fill:initial;stroke
 
 
 
-/* ===== v46: visual frio, escuro e minimalista (substitui o tema colorido) ===== */
-:root{--ol:#05080c;--ink:#e3eaf0;--mut:#8b98a6;--line:rgba(160,190,215,.14);--line2:rgba(165,200,225,.28);--cy:#8fd3e8;--gold:#c8d6e0;--rose:#c27588;--ok:#8fcfb0;--mug:#9d93c8;
- --tso:0 1px 2px rgba(0,0,0,.6);--tso-s:0 1px 2px rgba(0,0,0,.55);
- --pnl:linear-gradient(180deg,#141b23 0,#0e141a 100%);--pin:rgba(4,7,10,.55);--bg:#05070a;--pan:#0f151b;--pan2:#151c24;--disp:'Chakra Petch','Inter',system-ui,sans-serif}
-body,button,input,select,textarea{font-family:'Chakra Petch','Inter',system-ui,sans-serif}
-body{font-weight:500;background:radial-gradient(120% 80% at 50% -12%,#1a232d 0%,#0c1117 46%,#040507 100%) fixed!important;background-color:#040507!important}
-#cosBg{filter:grayscale(.88) brightness(.34) contrast(1.15)!important}
-#cosBg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,48,66,.32),rgba(3,5,8,.72))}
-body:not([data-scr=menu]) #cosBg{filter:grayscale(.9) blur(10px) brightness(.26)!important}
-h1,h2,.bhead h2,.box>h2,.ph h2,.lb-logo{color:#e8eff4!important;text-shadow:none!important;-webkit-text-fill-color:#e8eff4;letter-spacing:.06em}
-.bhead h2{font-weight:600!important;text-transform:uppercase;letter-spacing:.14em;font-size:clamp(20px,2.6vw,30px)!important}
-/* painéis e caixas */
-.pan,.box,.opt{background:linear-gradient(180deg,#121920,#0b1015)!important;border:1px solid var(--line2)!important;border-radius:12px!important;box-shadow:0 18px 50px rgba(0,0,0,.55)!important}
-.opt.on{border-color:var(--cy)!important;box-shadow:0 0 0 1px var(--cy)!important}
-.pan h3{font:600 15px var(--disp)!important;letter-spacing:.12em;text-transform:uppercase;color:#cfdbe4!important;text-shadow:none!important}
-.modal{background:rgba(3,5,8,.82)!important}
-.box .x{border:1px solid var(--line2)!important;background:#1a222b!important;box-shadow:none!important;text-shadow:none!important}
-/* botões */
-.btn,.btn:not(.pri):not(.ghost){border:1px solid var(--line2)!important;border-radius:10px!important;color:#dbe5ec!important;text-shadow:none!important;background:linear-gradient(180deg,#1a222b,#121920)!important;box-shadow:none!important;font-weight:600!important;letter-spacing:.06em}
-.btn:hover:not(:disabled){border-color:rgba(143,211,232,.55)!important}
-.btn.pri,.btn.gold{border:1px solid rgba(143,211,232,.7)!important;color:#f1f7fa!important;text-shadow:none!important;background:linear-gradient(180deg,#2b4554,#1a2d38)!important;box-shadow:0 0 18px rgba(143,211,232,.12)!important;text-transform:uppercase;letter-spacing:.12em}
-.btn:active:not(:disabled){transform:translateY(1px)!important;box-shadow:none!important}
-.btn:disabled{background:#11161c!important;color:#5d6873!important;opacity:.8}
-.btn.ghost{background:none!important;border:0!important}
-input,select,textarea{border:1px solid var(--line2)!important;border-radius:10px!important;background:#0c1217!important;color:#e3eaf0!important;font-weight:500!important}
-/* barra superior e inferior */
-#tbar{background:linear-gradient(180deg,rgba(6,9,13,.96),rgba(6,9,13,.75))!important;border-bottom:1px solid var(--line)!important;box-shadow:none!important;backdrop-filter:blur(8px)}
-.tb-chip{background:rgba(255,255,255,.035)!important;border:1px solid var(--line)!important}
-.tb-chip b,.tb-pi b{text-shadow:none!important;color:#dde6ec}
-.tb-ic{border:1px solid var(--line)!important;background:rgba(255,255,255,.04)!important;box-shadow:none!important}
-.tb-ic svg{stroke:#c3d0da!important;filter:none!important}
-.tb-chip svg,.tb-chip .gem{filter:grayscale(1) brightness(1.5)}
-.lvring{box-shadow:0 0 0 1px var(--line2)!important}
-.lvring em{border:1px solid var(--line2)!important;background:#1a242d!important;text-shadow:none!important}
-.tb-pi u{border:1px solid var(--line)!important}
-#tabbar{background:rgba(5,7,10,.97)!important;border-top:1px solid var(--line)!important;box-shadow:none!important}
-#tabbar button{color:#7f8c98!important;text-shadow:none!important;border-right:0!important;font:600 11px var(--disp)!important;letter-spacing:.12em;text-transform:uppercase}
-#tabbar button.on{color:#e6f0f5!important;background:none!important;border:0!important;margin-top:0!important;box-shadow:inset 0 2px 0 var(--cy)!important;border-radius:0!important}
-#tabbar svg.ic{filter:grayscale(1) brightness(1.15) opacity(.75)!important;width:26px!important;height:26px!important}
-#tabbar svg.ic *{stroke:none!important}
-#tabbar button.on svg.ic{filter:grayscale(1) brightness(1.9)!important;transform:none!important}
-#tabbar .tb-main{transform:none!important}
-#tabbar .tb-main svg.ic{width:28px!important;height:28px!important;background:none!important;box-shadow:none!important;padding:0!important}
-.tbn{background:#5b87a6!important;box-shadow:none!important;border:0!important}
-/* lobby */
-.lbg .ray{display:none}
-.lbg .floor{background:radial-gradient(closest-side,rgba(143,211,232,.12),transparent)!important}
-.lb-sp i{background:radial-gradient(circle,#e6f6ff,rgba(143,211,232,.3) 40%,transparent 70%)!important;opacity:.45!important}
-.sbtn,.sbtn.boxbtn,.sbtn.twbtn,.sbtn.cosbtn,.sbtn.stbtn,.sbtn.shopbtn,.sbtn.clanbtn{width:88px!important;padding:10px 6px 9px!important;border-radius:12px!important;background:rgba(10,14,19,.72)!important;border:1px solid var(--line2)!important;box-shadow:none!important;animation:none!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);gap:5px!important}
-.sbtn:hover{transform:none!important;filter:none!important;border-color:rgba(143,211,232,.6)!important;background:rgba(20,28,36,.85)!important}
-.sbtn>i,.sbtn i{width:30px!important;height:30px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
-.sbtn svg{width:22px!important;height:22px!important;stroke:#c9d7e1!important;fill:none!important;filter:none!important}
-.sbtn svg *{fill:none!important;stroke:#c9d7e1!important}
-.sbtn b{font:600 10.5px var(--disp)!important;letter-spacing:.14em;text-transform:uppercase;color:#c4d0d9!important;text-shadow:none!important}
-.sbtn em,.sbtn em.g{background:#4f7d9c!important;box-shadow:none!important;border:0!important;font:600 11px/1 var(--disp)!important}
-.sbtn .free{background:#1f2c37!important;box-shadow:none!important;border:1px solid var(--line2);color:#b9cad6!important;font:600 9px/1 var(--disp)!important;letter-spacing:.1em;text-transform:uppercase}
-.lb-logo{font:600 clamp(18px,2.2vw,26px)/1 var(--disp)!important;letter-spacing:.42em!important;text-transform:uppercase;color:#dfe8ee!important;-webkit-text-fill-color:#dfe8ee!important}
-.lb-logo b{color:#8fd3e8!important;-webkit-text-fill-color:#8fd3e8!important;font-weight:600!important;text-shadow:none!important}
-.lb-pass{border:1px solid var(--line2)!important;background:rgba(10,14,19,.7)!important;box-shadow:none!important}
-.lb-pass *{text-shadow:none!important}
-.lb-pass u{background:#151d25!important;border:0!important}
-.lb-pass u i{background:#8fd3e8!important}
-.battle{border:1px solid rgba(143,211,232,.6)!important;border-radius:14px!important;height:70px!important;background:linear-gradient(180deg,#1b2630,#0f161d)!important;box-shadow:0 0 30px rgba(143,211,232,.1),0 14px 36px rgba(0,0,0,.55)!important;animation:none!important}
-.battle::after,.battle::before{display:none!important}
-.battle b{color:#eef6fa!important;text-shadow:none!important;-webkit-text-fill-color:#eef6fa!important;font:600 24px/1 var(--disp)!important;letter-spacing:.3em;text-transform:uppercase}
-.battle small{color:#8fb3c4!important;font:500 11px/1 var(--disp)!important;letter-spacing:.16em;text-transform:uppercase}
-.battle:hover{border-color:#bfe9f5!important}
-.lb-help{border:1px solid var(--line2)!important;background:rgba(10,14,19,.7)!important;box-shadow:none!important}
-.lb-help svg{stroke:#c9d7e1!important}
-.mcap b{text-shadow:none!important}
-.lb-news{filter:grayscale(.7)}
-.sbtn.cosbtn i,.sbtn.shopbtn i,.sbtn.clanbtn i,.sbtn.twbtn i,.sbtn.boxbtn i,.sbtn.stbtn i{background:none!important;box-shadow:none!important;border:0!important}
-.sbtn.clanbtn svg path:first-child{fill:none!important}
-.tb-tr,.tb-chip.cr28 .gem,.lvring{filter:grayscale(.85)}
-.lbg .floor{display:none}
-
-/* ===== v46: decorações e efeitos (holograma frio) ===== */
-@keyframes dkGrid{to{background-position:0 64px,0 0}}
-@keyframes dkAur{0%,100%{transform:translate(-6%,0) scale(1);opacity:.55}50%{transform:translate(6%,3%) scale(1.15);opacity:.9}}
-@keyframes dkScan{0%{top:-8%}100%{top:108%}}
-@keyframes dkSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-@keyframes dkSpinR{to{transform:translate(-50%,-50%) rotate(-360deg)}}
-@keyframes dkSheen{0%,55%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
-@keyframes dkGlow{0%,100%{box-shadow:0 0 22px rgba(143,211,232,.12),0 14px 36px rgba(0,0,0,.55),inset 0 0 18px rgba(143,211,232,.05)}50%{box-shadow:0 0 38px rgba(143,211,232,.3),0 14px 36px rgba(0,0,0,.55),inset 0 0 24px rgba(143,211,232,.12)}}
-@keyframes dkLogo{0%,100%{text-shadow:0 0 14px rgba(143,211,232,.25)}50%{text-shadow:0 0 26px rgba(143,211,232,.6)}}
-@keyframes dkBlink{0%,100%{opacity:.35}50%{opacity:1}}
-@keyframes dkLine{0%{background-position:-200% 0}100%{background-position:200% 0}}
-.lbg .dk-grid{position:absolute;left:-20%;right:-20%;bottom:-6%;height:46%;transform:perspective(420px) rotateX(62deg);transform-origin:50% 100%;
- background-image:linear-gradient(rgba(143,211,232,.26) 1px,transparent 1px),linear-gradient(90deg,rgba(143,211,232,.2) 1px,transparent 1px);background-size:64px 64px,64px 64px;
- -webkit-mask-image:linear-gradient(0deg,#000 10%,transparent 92%);mask-image:linear-gradient(0deg,#000 10%,transparent 92%);animation:dkGrid 6s linear infinite;opacity:1}
-.lbg .dk-aur{position:absolute;left:8%;right:8%;top:-18%;height:52%;border-radius:50%;filter:blur(60px);background:radial-gradient(closest-side,rgba(96,170,205,.32),rgba(60,95,140,.14) 60%,transparent);animation:dkAur 14s ease-in-out infinite}
-.lbg .dk-aur.a2{left:-12%;right:42%;top:18%;height:40%;background:radial-gradient(closest-side,rgba(110,130,200,.16),transparent);animation-duration:19s;animation-delay:-6s}
-.lbg .dk-aur.a3{left:50%;right:-14%;top:26%;height:38%;background:radial-gradient(closest-side,rgba(90,200,210,.14),transparent);animation-duration:23s;animation-delay:-11s}
-.lbg .dk-scan{position:absolute;left:0;right:0;height:120px;background:linear-gradient(180deg,transparent,rgba(143,211,232,.06) 70%,rgba(143,211,232,.18) 98%,transparent);animation:dkScan 9s linear infinite}
-.lbg .dk-ring{position:absolute;left:50%;top:56%;width:min(64vh,560px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:1px dashed rgba(143,211,232,.18);animation:dkSpin 60s linear infinite}
-.lbg .dk-ring::before{content:'';position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(143,211,232,.1);border-top-color:rgba(143,211,232,.45);border-bottom-color:rgba(143,211,232,.3)}
-.lbg .dk-ring.r2{width:min(84vh,760px);border:1px solid rgba(143,211,232,.07);border-left-color:rgba(143,211,232,.3);animation:dkSpinR 90s linear infinite}
-.lbg .dk-ring.r2::before{inset:-2%;border:0;border-top:2px solid rgba(143,211,232,.16)}
-.lbg .dk-cn{position:absolute;width:34px;height:34px;border:1.5px solid rgba(143,211,232,.42);opacity:.85}
-.lbg .dk-cn.tl{left:14px;top:76px;border-right:0;border-bottom:0}.lbg .dk-cn.tr{right:14px;top:76px;border-left:0;border-bottom:0}
-.lbg .dk-cn.bl{left:14px;bottom:86px;border-right:0;border-top:0}.lbg .dk-cn.br{right:14px;bottom:86px;border-left:0;border-top:0}
-.lbg .dk-cn i{position:absolute;width:5px;height:5px;background:#8fd3e8;box-shadow:0 0 8px #8fd3e8;animation:dkBlink 2.4s ease-in-out infinite}
-.lbg .dk-cn.tl i{left:6px;top:6px}.lbg .dk-cn.tr i{right:6px;top:6px;animation-delay:-.6s}.lbg .dk-cn.bl i{left:6px;bottom:6px;animation-delay:-1.2s}.lbg .dk-cn.br i{right:6px;bottom:6px;animation-delay:-1.8s}
-.lbg .dk-vig{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
-/* logo com linhas e losangos */
-.lb-logo{position:relative;display:flex;align-items:center;justify-content:center;gap:0;animation:dkLogo 4s ease-in-out infinite}
-.lb-logo::before,.lb-logo::after{content:'';display:block;width:clamp(40px,9vw,120px);height:1px;margin:0 16px 0 0;background:linear-gradient(90deg,transparent,rgba(143,211,232,.7));-webkit-mask:none}
-.lb-logo::after{margin:0 0 0 2px;background:linear-gradient(270deg,transparent,rgba(143,211,232,.7))}
-.lb-logo b{position:relative}
-.lb-logo b::after{content:'';position:absolute;right:-.62em;top:50%;width:6px;height:6px;background:#8fd3e8;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 10px #8fd3e8}
-/* botões laterais: cantos, brilho e linha de luz */
-.sbtn{position:relative;background:linear-gradient(160deg,rgba(24,34,44,.82),rgba(8,12,16,.78))!important;transition:border-color .2s,box-shadow .2s,transform .2s!important}
-.sbtn::before{content:'';position:absolute;left:0;top:0;width:12px;height:12px;border-left:2px solid rgba(143,211,232,.75);border-top:2px solid rgba(143,211,232,.75);border-radius:12px 0 0 0;pointer-events:none}
-.sbtn::after{content:'';position:absolute;left:10px;right:10px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.8),transparent);background-size:200% 100%;animation:dkLine 4s linear infinite;opacity:.7;pointer-events:none}
-.sbtn:hover{box-shadow:0 0 18px rgba(143,211,232,.22),inset 0 0 16px rgba(143,211,232,.08)!important;transform:translateY(-1px)!important}
-.sbtn:hover svg *,.sbtn:hover svg{stroke:#e6f7ff!important}
-.sbtn i{position:relative}
-.sbtn>i::after{content:'';position:absolute;inset:-4px;border-radius:50%;background:radial-gradient(closest-side,rgba(143,211,232,.18),transparent);z-index:-1}
-/* botão Batalhar: brilho pulsante, faixa de luz e setas */
-.battle{position:relative;overflow:hidden;animation:dkGlow 3.2s ease-in-out infinite!important;background:linear-gradient(180deg,#203240,#0f1820 60%,#0b1218)!important}
-.battle::before{display:block!important;content:''!important;position:absolute;inset:0;background:linear-gradient(100deg,transparent 38%,rgba(190,235,250,.2) 50%,transparent 62%)!important;transform:translateX(-130%);animation:dkSheen 4.5s ease-in-out infinite!important;pointer-events:none;border:0!important}
-.battle::after{display:block!important;content:''!important;position:absolute;inset:5px;border-radius:10px;border:1px solid rgba(143,211,232,.14)!important;background:linear-gradient(90deg,rgba(143,211,232,.55),rgba(143,211,232,.55)) left 12px top 50%/10px 1px no-repeat,linear-gradient(90deg,rgba(143,211,232,.55),rgba(143,211,232,.55)) right 12px top 50%/10px 1px no-repeat!important;transform:none!important;animation:none!important;pointer-events:none}
-.battle b{text-shadow:0 0 16px rgba(143,211,232,.45)!important}
-.lb-pass{position:relative;overflow:hidden}
-.lb-pass::after{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.75),transparent);background-size:200% 100%;animation:dkLine 5s linear infinite}
-.mcap b{text-shadow:0 0 12px rgba(143,211,232,.35)!important}
-/* barra superior/inferior com linhas de luz */
-#tbar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.65),transparent);background-size:200% 100%;animation:dkLine 7s linear infinite;pointer-events:none}
-#tabbar::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.55),transparent);background-size:200% 100%;animation:dkLine 9s linear infinite reverse;pointer-events:none}
-#tabbar button.on{background:linear-gradient(180deg,rgba(143,211,232,.12),transparent 70%)!important}
-#tabbar button.on span{text-shadow:0 0 10px rgba(143,211,232,.6)!important}
-#tabbar button.on svg.ic{filter:grayscale(1) brightness(1.9) drop-shadow(0 0 6px rgba(143,211,232,.7))!important}
-.tb-ic:hover{border-color:rgba(143,211,232,.5)!important;box-shadow:0 0 12px rgba(143,211,232,.18)!important}
-/* painéis e janelas: cantos de holograma e linha de luz no topo */
-.box,.pan{position:relative}
-.box::after{content:'';position:absolute;left:18px;right:18px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(143,211,232,.8),transparent);pointer-events:none}
-.box::before{display:block!important;content:'';position:absolute;left:-1px;top:-1px;width:16px;height:16px;border-left:2px solid #8fd3e8;border-top:2px solid #8fd3e8;border-radius:12px 0 0 0;pointer-events:none;background:none!important}
-.btn.pri,.btn.gold{position:relative;overflow:hidden}
-.btn.pri::after,.btn.gold::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(200,240,255,.16) 50%,transparent 60%);transform:translateX(-130%);animation:dkSheen 5s ease-in-out infinite;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.lbg *,.battle,.battle::before,.sbtn::after,#tbar::after,#tabbar::before,.lb-logo,.btn.pri::after{animation:none!important}}
-@media(max-width:600px){.lbg .dk-cn{display:none}.lbg .dk-ring{top:44%;width:86vw}.lbg .dk-ring.r2{width:120vw}.lb-logo::before,.lb-logo::after{width:28px}}
-/* v48: mesmas decorações, mais leves — só transform/opacity animam (sem blur, sem pintura a cada quadro) */
-.lbg .dk-aur{filter:none;will-change:transform,opacity;background:radial-gradient(closest-side,rgba(96,170,205,.3),rgba(60,95,140,.16) 42%,rgba(60,95,140,.06) 72%,transparent)}
-.lbg .dk-aur.a2{background:radial-gradient(closest-side,rgba(110,130,200,.15),rgba(110,130,200,.06) 55%,transparent)}
-.lbg .dk-aur.a3{background:radial-gradient(closest-side,rgba(90,200,210,.13),rgba(90,200,210,.05) 55%,transparent)}
-.lbg .dk-scan{top:0;will-change:transform;animation-name:dkScan2}
-@keyframes dkScan2{0%{transform:translateY(-130px)}100%{transform:translateY(105vh)}}
-.lbg .dk-grid{background:none!important;animation:none!important;overflow:hidden}
-.lbg .dk-grid::before{content:'';position:absolute;left:0;right:0;top:-64px;bottom:0;background-image:linear-gradient(rgba(143,211,232,.26) 1px,transparent 1px),linear-gradient(90deg,rgba(143,211,232,.2) 1px,transparent 1px);background-size:64px 64px,64px 64px;will-change:transform;animation:dkGrid2 6s linear infinite}
-@keyframes dkGrid2{to{transform:translateY(64px)}}
 #tbar,#tabbar,.sbtn,.sbtn.boxbtn,.sbtn.twbtn,.sbtn.cosbtn,.sbtn.stbtn,.sbtn.shopbtn,.sbtn.clanbtn,.lb-help{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-#tabbar{background:rgba(5,8,22,.9)!important}
-.lb-help{background:rgba(5,8,22,.78)}
 .lbg{contain:strict}
 /* v48: menu com mais detalhe (mesmas cores) */
-.lb-v48{align-self:center;display:flex;align-items:center;gap:8px;margin-top:6px;padding:5px 14px;border-radius:99px;font:600 11.5px Inter,sans-serif;letter-spacing:.04em;color:#cfe3f2;background:linear-gradient(90deg,rgba(143,211,232,.05),rgba(143,211,232,.12),rgba(143,211,232,.05));border:1px solid rgba(143,211,232,.22);position:relative;z-index:2;white-space:nowrap;max-width:94%;overflow:hidden}
-.lb-v48 i{width:7px;height:7px;border-radius:50%;background:#7dffd6;box-shadow:0 0 8px #7dffd6;animation:dkBlink 1.8s ease-in-out infinite}
-.lb-v48 b{font-weight:800;color:#0b1218;background:#8fd3e8;padding:1px 6px;border-radius:5px;font-size:10px;letter-spacing:.1em}
-.lb-v48 em{width:4px;height:4px;transform:rotate(45deg);background:rgba(143,211,232,.6)}
+.lb-v48{align-self:center;display:flex;align-items:center;gap:8px;margin-top:6px;padding:5px 14px;border-radius:99px;font:700 11.5px Inter,sans-serif;letter-spacing:.03em;color:#fff;background:linear-gradient(90deg,rgba(60,30,140,.85),rgba(40,70,190,.85));border:2px solid rgba(255,255,255,.35);box-shadow:0 3px 0 rgba(10,8,40,.55),0 0 14px rgba(150,110,255,.4);text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.lb-v48 i{width:7px;height:7px;border-radius:50%;background:#7dffa8;box-shadow:0 0 8px #7dffa8;animation:v49Blink 1.8s ease-in-out infinite}
+@keyframes v49Blink{0%,100%{opacity:.35}50%{opacity:1}}
+.lb-v48 b{font-weight:900;color:#3a1d00;background:linear-gradient(180deg,#ffe14a,#ffb21f);padding:1px 6px;border-radius:5px;font-size:10px;letter-spacing:.08em;text-shadow:none}
+.lb-v48 em{width:5px;height:5px;transform:rotate(45deg);background:#ffd23f}
 @media (max-width:720px){.lb-v48{align-self:flex-start;max-width:calc(100% - 60px)}}
 @media (max-width:600px){.lb-v48{font-size:10px;gap:6px;padding:4px 10px}.lb-v48 span:nth-of-type(3),.lb-v48 em:nth-of-type(2){display:none}}
-.battle{isolation:isolate}
-.battle .bt-ring{position:absolute;left:50%;top:50%;width:220%;aspect-ratio:1;margin:0;transform:translate(-50%,-50%);background:conic-gradient(from 0deg,transparent 0 62%,rgba(143,211,232,.15) 70%,rgba(190,240,255,.85) 78%,transparent 84%,transparent);animation:btSpin 4.5s linear infinite;z-index:-2;pointer-events:none;will-change:transform}
-.battle .bt-in{position:absolute;inset:2px;border-radius:12px;background:linear-gradient(180deg,#203240,#0f1820 60%,#0b1218);z-index:-1;pointer-events:none}
-@keyframes btSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-.battle .bt-ic{position:absolute;left:22px;top:50%;width:30px;height:30px;margin-top:-15px;fill:none;stroke:#8fd3e8;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(143,211,232,.6));opacity:.9}
-.battle .bt-els{display:flex;gap:5px;justify-content:center;margin-top:5px}
-.battle .bt-els i{width:6px;height:6px;transform:rotate(45deg);background:var(--c);box-shadow:0 0 6px var(--c);opacity:.85}
-@media (max-width:600px){.battle .bt-ic{left:14px;width:24px;height:24px;margin-top:-12px}}
-.sbtn{--ac:#8fd3e8}.sbtn.stbtn{--ac:#ffd166}.sbtn.twbtn{--ac:#b98cff}.sbtn.boxbtn{--ac:#5ef0ff}.sbtn.cosbtn{--ac:#ff8ad8}.sbtn.shopbtn{--ac:#ffb547}.sbtn.clanbtn{--ac:#7dffa8}
-.sbtn i svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ac) 70%,transparent))}
-.sbtn i{color:var(--ac)}
-.sbtn,.sbtn.boxbtn,.sbtn.twbtn,.sbtn.cosbtn,.sbtn.stbtn,.sbtn.shopbtn,.sbtn.clanbtn{background:radial-gradient(120% 70% at 50% 0%,color-mix(in srgb,var(--ac) 16%,transparent),transparent 70%),repeating-linear-gradient(60deg,rgba(255,255,255,.025) 0 2px,transparent 2px 9px),rgba(10,14,19,.86)!important}
+.battle .bt-els{display:flex;gap:5px;justify-content:center;margin-top:4px}
+.battle .bt-els i{width:7px;height:7px;transform:rotate(45deg);background:var(--c);border:1px solid rgba(0,0,0,.45);box-shadow:0 0 6px var(--c)}
 .mcap span{display:block!important;font-size:11px;letter-spacing:.06em;opacity:.85}
-.mcap{box-shadow:0 0 0 1px rgba(143,211,232,.18),0 8px 24px rgba(0,0,0,.4)}
 @media (min-width:721px) and (max-height:700px){.lb{min-height:0}}
+@media (min-width:721px) and (max-height:760px){.lb-side{gap:8px}.lb-side .sbtn{padding:7px 6px 14px;gap:3px;width:96px}.lb-side .sbtn i{width:36px;height:36px}.lb-side .sbtn i svg{width:20px;height:20px}}
 .rl-pf{margin:8px 0 14px;padding-left:20px;display:grid;gap:8px;text-align:left;font-size:14px;line-height:1.4;color:#cfdbe4;max-width:520px}
 </style>
 
@@ -2822,7 +2661,7 @@ input,select,textarea{border:1px solid var(--line2)!important;border-radius:10px
   <button data-a="play" data-s="hero setup"><svg class="ic" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#ff5a5a"/><circle cx="16" cy="16" r="8.4" fill="#fff"/><circle cx="16" cy="16" r="4.8" fill="#ff5a5a"/><circle cx="16" cy="16" r="1.6" fill="#fff"/></svg><span>Treino</span></button>
 </nav>
 <section id="s-menu" class="screen" hidden>
-  <div class="lbg"><i class="dk-aur"></i><i class="dk-aur a2"></i><i class="dk-aur a3"></i><i class="dk-grid"></i><i class="ray"></i><i class="ray r2"></i><i class="floor"></i><i class="dk-ring r2"></i><i class="dk-ring"></i><i class="dk-scan"></i><div class="lb-sp" id="lbSp"></div><i class="dk-vig"></i><i class="dk-cn tl"><i></i></i><i class="dk-cn tr"><i></i></i><i class="dk-cn bl"><i></i></i><i class="dk-cn br"><i></i></i></div>
+  <div class="lbg"><i class="ray"></i><i class="ray r2"></i><i class="floor"></i><div class="lb-sp" id="lbSp"></div></div>
   <div class="lb">
     <div class="lb-side l">
       <button class="sbtn stbtn" data-a="story" title="Modo História"><i><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></i><b>História</b><span class="free">Novo</span></button>
@@ -2843,7 +2682,7 @@ input,select,textarea{border:1px solid var(--line2)!important;border-radius:10px
       <button class="sbtn" data-a="online"><i><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9-.2 5 1.4 5.6 4.6"/></svg></i><b>Amigos</b><em class="g" id="mOnl" hidden>0</em></button>
     </div>
     <div class="lb-bot">
-      <button class="battle" data-a="battle"><i class="bt-ring" aria-hidden="true"></i><i class="bt-in" aria-hidden="true"></i><svg class="bt-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l9.5 9.5M3 6.5V3h3.5M20 3l-9.5 9.5M21 6.5V3h-3.5M7 14l-3 3 3 3 3-3M17 14l3 3-3 3-3-3"/></svg><b>Batalhar</b><small id="lbBt">Online</small><span class="bt-els" aria-hidden="true"><i style="--c:#ff5a36"></i><i style="--c:#3b9dff"></i><i style="--c:#d8f6ff"></i><i style="--c:#d0954f"></i><i style="--c:#fff1a6"></i><i style="--c:#9b6bff"></i></span></button>
+      <button class="battle" data-a="battle"><b>Batalhar</b><small id="lbBt">Online</small><span class="bt-els" aria-hidden="true"><i style="--c:#ff5a36"></i><i style="--c:#3b9dff"></i><i style="--c:#d8f6ff"></i><i style="--c:#d0954f"></i><i style="--c:#fff1a6"></i><i style="--c:#9b6bff"></i></span></button>
       <button class="lb-help" data-a="help" title="Ajuda" aria-label="Ajuda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><path d="M12 17v.01"/></svg></button>
     </div>
     <div id="mTribes" hidden></div><div id="mDeck" hidden></div>
@@ -2919,7 +2758,7 @@ const EL={fogo:{n:'Fogo',c:'#ff5a36'},agua:{n:'Água',c:'#3b9dff'},ar:{n:'Ar',c:
 const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=48,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=49,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[

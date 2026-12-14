@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **48**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **49**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,15 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 49
+
+- O visual colorido voltou no lugar do tema escuro e frio da v46: barras azuis, botão Batalhar amarelo, botões laterais com ícones coloridos e o lobby 3D roxo
+- A arena voltou ao céu roxo e rosa, com luzes, neblina e efeitos coloridos (sem o filtro frio)
+- O Dragão Titã ganhou escamas roxas, veios e asas rosa, olhos dourados e um sopro rosa e dourado
+- Os itens novos da arena (obeliscos, telões e Pilares de Ricochete) agora usam as cores do jogo
+- O menu mantém a faixa de novidades e os losangos dos elementos no botão Batalhar; em telas baixas os botões laterais ficam menores para não cortar
+- As otimizações de desempenho da v48 continuam valendo
 
 ## Novidades da versão 48
 

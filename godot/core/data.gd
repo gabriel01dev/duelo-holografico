@@ -295,7 +295,7 @@ func super_name(cid: String) -> String:
 
 # ---------- imagens ----------
 func portrait(id: String) -> Texture2D:
-	for p in ["res://assets/img/k/%s.webp" % id, "res://assets/img/p/%s.webp" % id]:
+	for p in ["res://assets/img/f/%s.png" % id, "res://assets/img/k/%s.webp" % id, "res://assets/img/p/%s.webp" % id]:
 		if ResourceLoader.exists(p):
 			return load(p)
 	return null

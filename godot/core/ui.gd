@@ -31,10 +31,9 @@ static func font(kind: String) -> Font:
 		"body": ["nunito.woff2", "nunito-ext.woff2"],
 		"tech": ["chakra-bold.woff2", "chakra-bold-ext.woff2"],
 	}[kind]
-	var main := FontFile.new()
-	main.load_dynamic_font("res://assets/fonts/" + files[0])
-	var ext := FontFile.new()
-	ext.load_dynamic_font("res://assets/fonts/" + files[1])
+	# fontes importadas (funciona no jogo exportado, onde o .woff2 bruto não existe)
+	var main: FontFile = (load("res://assets/fonts/" + files[0]) as FontFile).duplicate()
+	var ext: FontFile = load("res://assets/fonts/" + files[1])
 	main.fallbacks = [ext]
 	var f: Font = main
 	if kind == "body":

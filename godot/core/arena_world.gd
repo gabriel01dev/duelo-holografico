@@ -819,8 +819,13 @@ func make_card(gid: String, owner: String) -> Dictionary:
 	return {"g": g, "inner": inner, "edge": edge, "gid": gid, "owner": owner}
 
 ## esfera holográfica: metade de cima na cor do elemento, faixa brilhante e joia
-func make_sphere(cid: String) -> Dictionary:
+func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 	var col: Color = Data.el_color(cid)
+	var B: Dictionary = {}
+	for x in Data.BALLS:
+		if x.id == bid and x.has("c"):
+			B = x
+			col = Color(x.c)
 	var root := Node3D.new()
 	var spin := Node3D.new()
 	root.add_child(spin)
@@ -830,7 +835,14 @@ func make_sphere(cid: String) -> Dictionary:
 	ts.height = P.BR * 2
 	ts.is_hemisphere = true
 	top.mesh = ts
-	top.material_override = Env3D.mat(col, 0.45, 0.35, 0.2)
+	top.material_override = Env3D.mat(col, 0.45, 0.9 if B.get("metal", 0) else 0.35, 0.15 if B.get("metal", 0) else 0.2)
+	if B.get("stars", 0) or B.get("rainbow", 0):
+		var tm2: StandardMaterial3D = top.material_override
+		tm2.emission_enabled = true
+		tm2.emission = Color("#4fd8ff") if B.get("stars", 0) else Color("#ffd166")
+		tm2.emission_energy_multiplier = 0.8
+		tm2.rim_enabled = true
+		tm2.rim = 1.0
 	spin.add_child(top)
 	var bot := MeshInstance3D.new()
 	bot.mesh = ts

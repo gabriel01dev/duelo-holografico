@@ -36,7 +36,7 @@ func _ready() -> void:
 	w.add_child(cam)
 	for i in 16:
 		var id := "c%d" % (i + 1)
-		var b := Beast.creature(id, 1.6)
+		var b := Beast.creature(id, 1.6, "")
 		b.rotation_degrees.y = -28
 		w.add_child(b)
 		b.rig.set_process(false)

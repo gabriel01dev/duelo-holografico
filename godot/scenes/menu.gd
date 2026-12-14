@@ -44,6 +44,7 @@ func _ready() -> void:
 # ================= 3D =================
 func _build_world() -> void:
 	add_child(Env3D.environment("lobby"))
+	_backdrop()
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("#e9dcff")
 	sun.light_energy = 1.4
@@ -194,6 +195,26 @@ func _build_world() -> void:
 	hero.rotation.y = 0.55
 	add_child(hero)
 	hero.play("idle")
+
+## fundo escolhido em Estilo: painel grande atrás do lobby
+func _backdrop() -> void:
+	var id := str(St.cos.get("bg", "saguao"))
+	var p := "res://assets/img/bg/%s.webp" % id
+	if id == "saguao" or not ResourceLoader.exists(p):
+		return
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(112, 63)
+	q.mesh = qm
+	q.position = Vector3(0, 14, -34)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = load(p)
+	m.disable_fog = true
+	m.albedo_color = Color(0.85, 0.82, 0.95)
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
 
 func _tower(pos: Vector3, h: float, rng: RandomNumberGenerator) -> void:
 	var n := Node3D.new()

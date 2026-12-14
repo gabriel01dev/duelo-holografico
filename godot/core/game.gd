@@ -10,6 +10,7 @@ var cfg := {"music": 0.7, "sfx": 0.9, "gfx": 2, "speed": 1.0, "lang": ""}
 var mode := "train"          # modo da próxima partida
 var match_cfg := {}          # configuração extra (torre, história, online)
 var last_result := {}
+var nav := {}               # parâmetros para a próxima tela (ex.: aba da loja)
 
 func _ready() -> void:
 	load_prof()
@@ -94,3 +95,39 @@ func _auto_shot() -> void:
 		get_viewport().get_texture().get_image().save_png(paths[i])
 		print("SHOT ", paths[i])
 	get_tree().quit()
+
+# ---------- avisos rápidos (toast) ----------
+var _toast_box: VBoxContainer
+
+func toast(msg: String) -> void:
+	if not _toast_box:
+		var cl := CanvasLayer.new()
+		cl.layer = 95
+		add_child(cl)
+		_toast_box = VBoxContainer.new()
+		_toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_toast_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_toast_box.offset_top = 84
+		_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_box.add_theme_constant_override("separation", 6)
+		cl.add_child(_toast_box)
+	var p := PanelContainer.new()
+	var s := UI.box(Color("#14215f"), UI.YEL, 16, 3, 4)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 8
+	s.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", s)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.theme = UI.theme()
+	var l := UI.label(msg, 18, Color.WHITE, "title", 4)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	_toast_box.add_child(p)
+	p.modulate.a = 0
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.2)
+	tw.tween_interval(2.8)
+	tw.tween_property(p, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(p.queue_free)
+	Sfx.play("click")

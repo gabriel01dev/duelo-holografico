@@ -13,13 +13,34 @@ const PAL := {
 }
 const UNDER := {"vale": Color("#1d2a22"), "sombra": Color("#1a1622"), "dunas": Color("#2c2318"), "abismo": Color("#101a2c"), "neutra": Color("#22262e")}
 
+## skins: trocam o metal (a, b), o traje de baixo (u), o acabamento (t) e a energia (e)
+const SKIN := {
+	"eclipse": {"a": Color("#2a1850"), "b": Color("#5a32a8"), "u": Color("#0d0a18"), "t": Color("#b9a4ff"), "e": Color("#c07bff")},
+	"glacial": {"a": Color("#bfe6ff"), "b": Color("#6fc8ff"), "u": Color("#1a3550"), "t": Color("#ffffff"), "e": Color("#a8f4ff"), "rough": 0.12},
+	"magma": {"a": Color("#24120c"), "b": Color("#3a1c12"), "u": Color("#120806"), "t": Color("#ff8a2a"), "e": Color("#ff6a1a"), "vein": 1},
+	"cristal": {"a": Color("#bff4ff"), "b": Color("#e8fdff"), "u": Color("#4a8fb0"), "t": Color("#ffffff"), "e": Color("#6fe3ff"), "glass": 1},
+	"holo": {"a": Color("#e8e8ff"), "b": Color("#ffd8ff"), "u": Color("#30305a"), "t": Color("#ffffff"), "e": Color("#ff7ad9"), "irid": 1},
+	"ouro": {"a": Color("#ffc23a"), "b": Color("#ffdf7a"), "u": Color("#3a2a10"), "t": Color("#fff4c8"), "e": Color("#fff1a0"), "metal": 0.55, "rough": 0.18},
+	"fundador": {"a": Color("#20c9b2"), "b": Color("#7dffe8"), "u": Color("#0c2a2a"), "t": Color("#ffd166"), "e": Color("#5effd8")},
+	"inferno": {"a": Color("#1a0c08"), "b": Color("#2c140c"), "u": Color("#0a0504"), "t": Color("#ffd34a"), "e": Color("#ff6a1a"), "vein": 1},
+	"galaxia": {"a": Color("#1a1040"), "b": Color("#8a5cff"), "u": Color("#07061a"), "t": Color("#4fd8ff"), "e": Color("#4fd8ff"), "irid": 1},
+	"tempestade": {"a": Color("#24406e"), "b": Color("#4fb8ff"), "u": Color("#0e1a30"), "t": Color("#e8f6ff"), "e": Color("#e8f6ff"), "vein": 1},
+	"espectral": {"a": Color("#3dffc8"), "b": Color("#c8fff0"), "u": Color("#0c3a30"), "t": Color("#ffffff"), "e": Color("#3dffc8"), "glass": 1},
+	"sakura": {"a": Color("#fff2f6"), "b": Color("#ff8fc0"), "u": Color("#4a2236"), "t": Color("#ffd27a"), "e": Color("#ff8fc0"), "rough": 0.3},
+	"abissal": {"a": Color("#0a2a40"), "b": Color("#14d8e8"), "u": Color("#04121c"), "t": Color("#7cffb0"), "e": Color("#7cffb0"), "vein": 1},
+	"solar": {"a": Color("#ffc23a"), "b": Color("#fff4c8"), "u": Color("#5a3a10"), "t": Color("#ffffff"), "e": Color("#fff4c8"), "metal": 0.5, "rough": 0.18},
+	"glitch": {"a": Color("#141428"), "b": Color("#ff3ad9"), "u": Color("#05050c"), "t": Color("#3af0ff"), "e": Color("#3af0ff"), "irid": 1},
+}
+
 var R: BeastRig
 var M := {}
 var cid := ""
+var skin := ""
 var head_k := 1.0
 
-static func build(id: String) -> BeastRig:
+static func build(id: String, sk: String = "") -> BeastRig:
 	var f := Forge.new()
+	f.skin = sk if SKIN.has(sk) else ""
 	return f._make(id)
 
 func _make(id: String) -> BeastRig:
@@ -62,9 +83,38 @@ func _mats() -> void:
 	var gold := e0 in ["fogo", "terra", "luz"]
 	M.t = _metal(Color("#e8b54a") if gold else Color("#cdd8e8"), 1.0, 0.2)
 	M.bone = _metal(Color("#efe4cc"), 0.15, 0.45)
-	M.g = _glow(P0.e, 1.25)
-	M.g2 = _glow(P1.e, 1.0)
-	M.eye = _glow(Color("#fff6c8").lerp(P0.e, 0.5), 1.5)
+	var ge: Color = P0.e
+	var ge2: Color = P1.e
+	if skin != "":
+		var S: Dictionary = SKIN[skin]
+		var mt: float = S.get("metal", 0.7)
+		var rg: float = S.get("rough", 0.22)
+		M.a = _metal(S.a, mt, rg)
+		M.b = _metal(S.b, mt, rg)
+		M.u = _metal(S.u, 0.85, 0.4)
+		M.t = _metal(S.t, 1.0, 0.15)
+		ge = S.e
+		ge2 = S.e.lerp(S.t, 0.3)
+		if S.get("glass", 0):
+			for k in ["a", "b"]:
+				var m: StandardMaterial3D = M[k]
+				m.albedo_color.a = 0.55
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.emission_enabled = true
+				m.emission = S.e
+				m.emission_energy_multiplier = 0.25
+				m.metallic = 0.1
+				m.roughness = 0.05
+				R.glows.append({"m": m, "e": 0.25})
+		if S.get("vein", 0):
+			for k in ["a", "b"]:
+				_veins(M[k], S.e)
+		if S.get("irid", 0):
+			for k in ["a", "b"]:
+				_irid(M[k], S.e, S.b)
+	M.g = _glow(ge, 1.25)
+	M.g2 = _glow(ge2, 1.0)
+	M.eye = _glow(Color("#fff6c8").lerp(ge, 0.5), 1.5)
 	R.eyes.append(M.eye)
 	var mem := StandardMaterial3D.new()
 	mem.albedo_color = Color(P1.b.r, P1.b.g, P1.b.b, 0.55)
@@ -77,6 +127,44 @@ func _mats() -> void:
 	mem.metallic = 0.2
 	M.mem = mem
 	R.glows.append({"m": mem, "e": 0.35})
+
+## rachaduras de energia (magma, inferno, tempestade, abissal)
+static var _vein_tex: NoiseTexture2D
+func _veins(m: StandardMaterial3D, c: Color) -> void:
+	if _vein_tex == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		n.frequency = 0.04
+		_vein_tex = NoiseTexture2D.new()
+		_vein_tex.noise = n
+		_vein_tex.seamless = true
+		_vein_tex.width = 256
+		_vein_tex.height = 256
+		var g := Gradient.new()
+		g.set_offset(0, 0.0)
+		g.set_color(0, Color.WHITE)
+		g.set_offset(1, 0.11)
+		g.set_color(1, Color.BLACK)
+		_vein_tex.color_ramp = g
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 4.0
+	m.emission_texture = _vein_tex
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.45
+	R.glows.append({"m": m, "e": 4.0})
+
+## brilho furta-cor (holográfica, galáxia, glitch)
+func _irid(m: StandardMaterial3D, c: Color, c2: Color) -> void:
+	m.rim = 1.0
+	m.rim_tint = 0.0
+	m.emission_enabled = true
+	m.emission = c.lerp(c2, 0.5)
+	m.emission_energy_multiplier = 0.3
+	m.clearcoat = 1.0
+	R.glows.append({"m": m, "e": 0.3})
 
 func _metal(c: Color, metal: float, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

@@ -29,7 +29,7 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	if ids.size() == 1:
-		var b := Beast.creature(ids[0], 1.6)
+		var b := Beast.creature(ids[0], 1.6, Game.arg("skin"))
 		b.rotation_degrees.y = float(Game.arg("ry", "-30"))
 		add_child(b)
 		cam.position = Vector3(0, 1.25, 4.2)
@@ -49,7 +49,7 @@ func _ready() -> void:
 			b.once(a)
 		return
 	for i in ids.size():
-		var b := Beast.creature(ids[i], 1.3)
+		var b := Beast.creature(ids[i], 1.3, Game.arg("skin"))
 		var col := i % 8
 		var row := i / 8
 		b.position = Vector3((col - 3.5) * 1.75, 0, -row * 2.6)

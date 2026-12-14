@@ -107,7 +107,7 @@ func _ready() -> void:
 	cam.look_at(cam_l)
 	_ring_build()
 	for s in ["p", "a"]:
-		var h := Beast.hero(M.heroes[s], 1.55)
+		var h := Beast.hero(M.heroes[s], 1.55, null if s == "p" else "")
 		var D: Vector2 = P.DUEL[s]
 		h.position = Vector3(D.x, 0.3, D.y)
 		h.rotation.y = PI if s == "p" else 0.0
@@ -520,7 +520,7 @@ func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary) -
 	h.rotation.y = th
 	if ball:
 		ball.g.queue_free()
-	ball = W.make_sphere(u.cid)
+	ball = W.make_sphere(u.cid, str(St.ball().c) if side == "p" else "el")
 	add_child(ball.g)
 	ball.g.scale = Vector3.ONE * HELD_S
 	ball.g.position = hand_pos(side)
@@ -1009,7 +1009,7 @@ func open_sphere(u: Dictionary) -> void:
 	pil.position = Vector3(pos.x, 3, pos.z)
 	add_child(pil)
 	bd.g.visible = false
-	var md := Beast.creature(u.cid, CARD_H * float(u.scale))
+	var md := Beast.creature(u.cid, CARD_H * float(u.scale), null if u.side == "p" else Game.match_cfg.get("rsk", {}).get(u.cid, ""))
 	md.position = Vector3(pos.x, 0, pos.z)
 	md.rotation.y = PI if u.side == "p" else 0.0
 	md.scale = Vector3.ONE * 0.01
@@ -1534,7 +1534,7 @@ func _victory_cut(w: String) -> void:
 	var team: Array = M.units[w]
 	var mons: Array = []
 	for i in team.size():
-		var md := Beast.creature(team[i].cid, 1.5)
+		var md := Beast.creature(team[i].cid, 1.5, null if w == "p" else "")
 		var a := -0.9 + i * 0.9
 		md.position = Vector3(sin(a) * 2.6, 0, sg * (cos(a) * 1.6 - 0.6))
 		md.rotation.y = 0.0 if w == "p" else PI

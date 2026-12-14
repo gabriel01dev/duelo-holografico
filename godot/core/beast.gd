@@ -34,17 +34,56 @@ static func load_scene(name: String) -> PackedScene:
 	_scenes[name] = s
 	return s
 
-static func creature(id: String, target_h: float = 1.6) -> Beast:
+static func creature(id: String, target_h: float = 1.6, skin = null) -> Beast:
 	var b := Beast.new()
 	b.cid = id
-	b._setup_rig(id, target_h)
+	b._setup_rig(id, target_h, St.cos_sk(id) if skin == null else str(skin))
 	return b
 
-static func hero(id: String, target_h: float = 1.9) -> Beast:
+## skins de duelista: cor do tecido/armadura e quanto ela cobre
+const HSKIN := {"eclipse": [Color("#5a32a8"), 0.6], "glacial": [Color("#a8dcff"), 0.55], "magma": [Color("#3a1c12"), 0.6, Color("#ff6a1a")],
+	"cristal": [Color("#bff4ff"), 0.55, Color("#6fe3ff")], "holo": [Color("#ffffff"), 0.45, Color("#ff7ad9")], "ouro": [Color("#ffc23a"), 0.65],
+	"fundador": [Color("#20c9b2"), 0.6, Color("#5effd8")], "inferno": [Color("#2a0c06"), 0.65, Color("#ff6a1a")], "galaxia": [Color("#3a1c8a"), 0.6, Color("#4fd8ff")],
+	"tempestade": [Color("#2f6cc0"), 0.6, Color("#e8f6ff")], "espectral": [Color("#3dffc8"), 0.55, Color("#3dffc8")], "sakura": [Color("#ff8fc0"), 0.55],
+	"abissal": [Color("#0a3a50"), 0.6, Color("#14d8e8")], "solar": [Color("#ffc23a"), 0.6, Color("#fff4c8")], "glitch": [Color("#ff3ad9"), 0.55, Color("#3af0ff")]}
+
+static func hero(id: String, target_h: float = 1.9, skin = null) -> Beast:
 	var b := Beast.new()
 	b.cid = id
 	b._setup(Data.HERO_MDL.get(id, "Barbarian"), true, target_h, Color("#5ef0ff"))
+	var sk: String = St.hs_cur(id) if skin == null else str(skin)
+	if HSKIN.has(sk):
+		b._tint(HSKIN[sk])
 	return b
+
+func _tint(T: Array) -> void:
+	var c: Color = T[0]
+	var amt: float = T[1]
+	for mi in _meshes(model):
+		var m: MeshInstance3D = mi
+		if m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var src := m.get_active_material(i)
+			if not (src is BaseMaterial3D):
+				continue
+			var nm: BaseMaterial3D = src.duplicate()
+			# pele fica; roupa e armadura ganham a cor da skin
+			var a := nm.albedo_color
+			var skin_like := a.r > a.b * 1.15 and a.r > 0.45 and a.g > 0.3 and a.s < 0.55
+			var k := amt * (0.25 if skin_like else 1.0)
+			nm.albedo_color = a.lerp(c * Color(a.v + 0.35, a.v + 0.35, a.v + 0.35), k)
+			if nm.albedo_texture:
+				nm.albedo_color = Color.WHITE.lerp(c, k)
+			nm.metallic = maxf(nm.metallic, 0.35)
+			nm.roughness = minf(nm.roughness, 0.45)
+			if T.size() > 2:
+				nm.emission_enabled = true
+				nm.emission = T[2]
+				nm.emission_energy_multiplier = 0.18
+			m.set_surface_override_material(i, nm)
+	if T.size() > 2:
+		set_rim(T[2], 0.8)
 
 func _setup(mdl: String, hum: bool, target_h: float, rim: Color) -> void:
 	is_hum = hum
@@ -90,8 +129,8 @@ func _setup(mdl: String, hum: bool, target_h: float, rim: Color) -> void:
 	play("idle")
 
 ## criatura blindada gerada pela Forja (animação procedural)
-func _setup_rig(id: String, target_h: float) -> void:
-	rig = Forge.build(id)
+func _setup_rig(id: String, target_h: float, sk: String = "") -> void:
+	rig = Forge.build(id, sk)
 	model = Node3D.new()
 	model.add_child(rig)
 	add_child(model)

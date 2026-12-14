@@ -93,6 +93,7 @@ var offline := false   # testes automáticos: nada vai para o servidor
 
 func _ready() -> void:
 	offline = Game.arg("auto") != "" or Game.arg("shot") != "" or Game.arg("offline") != ""
+	toast.connect(Game.toast)
 	_load()
 	_ensure()
 	if not offline:
@@ -100,8 +101,9 @@ func _ready() -> void:
 
 # ================= armazenamento =================
 func _load() -> void:
-	if FileAccess.file_exists(SAVE):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var src := SAVE if FileAccess.file_exists(SAVE) else SAVE + ".tmp"
+	if FileAccess.file_exists(src):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(src))
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in d:
 				var v = JSON.parse_string(str(d[k])) if typeof(d[k]) == TYPE_STRING else d[k]
@@ -133,10 +135,22 @@ func save() -> void:
 	var out := {}
 	for k in K:
 		out[k] = JSON.stringify(K[k])
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(out))
+	_write(out)
 	_push_later()
+
+## grava num arquivo temporário e troca de uma vez (não corrompe se o jogo fechar no meio)
+func _write(out: Dictionary) -> void:
+	var tmp := SAVE + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(out))
+	f.close()
+	var d := DirAccess.open("user://")
+	if d:
+		if d.file_exists(SAVE.get_file()):
+			d.remove(SAVE.get_file())
+		d.rename(tmp.get_file(), SAVE.get_file())
 
 func _dict(k: String) -> Dictionary:
 	var v = K.get(k)
@@ -327,6 +341,20 @@ func ball() -> Dictionary:
 	if not (v.get("own") is Array):
 		v.own = []
 	return v
+
+## esferas especiais: Dourada (nível 10), Arco-íris (20 vitórias), Galáxia (Passe nível 15)
+func ball_req(id: String) -> String:
+	var b := ball()
+	if b.own.has(id):
+		return ""
+	match id:
+		"ouro":
+			return cos_req({"lv": 10})
+		"arco":
+			return cos_req({"wins": 20})
+		"galaxia":
+			return cos_req({"pass": 15})
+	return ""
 
 func set_ball(id: String) -> void:
 	var v := ball()
@@ -1132,13 +1160,11 @@ func cloud_push(force: bool) -> void:
 	if j.get("ok", false):
 		acc.sts = int(j.ts)
 		_snap_last = d
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
-		if f:
-			K["dh-acc"] = acc
-			var out := {}
-			for k in K:
-				out[k] = JSON.stringify(K[k])
-			f.store_string(JSON.stringify(out))
+		K["dh-acc"] = acc
+		var out := {}
+		for k in K:
+			out[k] = JSON.stringify(K[k])
+		_write(out)
 	elif str(j.get("e", "")) == "conflito":
 		await cloud_pull()
 

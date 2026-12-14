@@ -61,7 +61,10 @@ func _ready() -> void:
 			d = "batalhar"
 	if d != "":
 		await get_tree().create_timer(1.5).timeout
-		_action(d)
+		if d == "invite" and Game.arg("to") != "":
+			Net.send_invite(Game.arg("to"), Game.arg("to"))   # teste: convida um código
+		else:
+			_action(d)
 
 # ================= 3D =================
 func _build_world() -> void:

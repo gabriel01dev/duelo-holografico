@@ -314,6 +314,9 @@ func show_invite(inv: Dictionary) -> void:
 		l.text = Game.L("O convite expirou ou o rival saiu.", "The invite expired or the rival left.")
 		await get_tree().create_timer(2.0).timeout
 		close_ui())
+	if Game.arg("autoaccept") != "":
+		await get_tree().create_timer(1.0).timeout
+		ok.pressed.emit()   # teste automático
 	await get_tree().create_timer(30.0).timeout
 	if not done[0] and _box == dim:
 		close_ui()

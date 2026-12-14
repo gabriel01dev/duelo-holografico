@@ -32,10 +32,21 @@ const TABS := [
 	["treino", "target", "Treino", "Training", Color("#ff6b7d")],
 ]
 
+static var _dly_shown := false
+
 func _ready() -> void:
 	Sfx.music("menu")
 	_build_world()
 	_build_ui()
+	St.changed.connect(func(w):
+		if top_vals.has("cr"):
+			top_vals.cr.text = str(int(St.cr.n))
+		if w == "all":
+			Game.goto("menu"))
+	if St.dly_due() and not _dly_shown and Game.arg("shot") == "":
+		_dly_shown = true
+		await get_tree().create_timer(0.8).timeout
+		_daily()
 	var d := Game.arg("do")
 	if d != "":
 		await get_tree().create_timer(1.5).timeout
@@ -364,6 +375,13 @@ func _top_bar() -> void:
 	xp.add_theme_stylebox_override("fill", UI.box(UI.CYAN, Color(0, 0, 0, 0), 6))
 	nv.add_child(xp)
 	h.add_child(nv)
+	for n in [avw, nv]:
+		n.mouse_filter = Control.MOUSE_FILTER_STOP
+		n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		n.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				Sfx.play("click")
+				AccUI.profile(modal_layer))
 	h.add_child(_stat_chip("trophy", UI.GOLD, str(int(St.prof.tr)), "tr"))
 	h.add_child(_stat_chip("bolt", UI.YEL, str(St.team_power()), "pw"))
 	var gem := _stat_chip("gem", UI.CYAN, str(int(St.cr.n)), "cr")
@@ -495,8 +513,8 @@ func _side_buttons() -> void:
 		left.add_child(b)
 		UI.pop_in(b, 0.05 * i)
 		i += 1
-		if d[0] == "caixas" and St.col.boxes.size() > 0:
-			_badge(b, Game.L("Grátis", "Free"))
+		if d[0] == "caixas" and (St.col.boxes.size() > 0 or St.dly_due()):
+			_badge(b, str(St.col.boxes.size()) if St.col.boxes.size() > 0 else Game.L("Grátis", "Free"))
 		if d[0] == "historia":
 			_badge(b, Game.L("Novo", "New"))
 	var right := UI.vbox(12)
@@ -669,6 +687,8 @@ func _tab_bar() -> void:
 		b.add_child(v)
 		b.pressed.connect(func(): Sfx.play("click"); _action(d[0]))
 		h.add_child(b)
+		if d[0] == "passe" and St.pass_ready() > 0:
+			_badge(b, str(St.pass_ready()))
 
 # ================= AÇÕES =================
 func _action(a: String) -> void:
@@ -681,6 +701,10 @@ func _action(a: String) -> void:
 			_go("pick")
 		"config":
 			_settings()
+		"perfil":
+			AccUI.profile(modal_layer)
+		"conta":
+			AccUI.account(modal_layer)
 		"ajuda":
 			_modal(Game.L("Como jogar", "How to play"), Game.L(
 				"Monte um time de 3 criaturas e 3 portais.\nArremesse sua esfera no Campo de Portais: acerte o anel de abertura para ganhar bônus, use rampas, turbos e o Dragão Titã.\nCaia em um portal para batalhar pela posse. Quem conquistar 3 portais vence!",
@@ -847,6 +871,11 @@ func _settings() -> void:
 	ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nh.add_child(ed)
 	v.add_child(nh)
+	var acb := UI.button(Game.L("Conta e progresso na nuvem", "Account & cloud progress"), "purple", 18)
+	acb.pressed.connect(func():
+		dim.queue_free()
+		AccUI.account(modal_layer))
+	v.add_child(acb)
 	var ok := UI.button("OK", "yellow", 22)
 	ok.custom_minimum_size = Vector2(180, 54)
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -860,3 +889,42 @@ func _settings() -> void:
 	p.add_child(UI.margin(v, 18, 14, 18, 10))
 	dim.add_child(p)
 	_center(p)
+
+## prêmio diário: aparece ao entrar no lobby
+func _daily() -> void:
+	var W := AccUI.window(modal_layer, Game.L("Prêmio diário", "Daily reward"), 640)
+	var v: VBoxContainer = W[1]
+	var n := St.dly_next()
+	var cur := (n - 1) % 7
+	var h := UI.hbox(8)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in 7:
+		var tp: String = St.DLY_R[i]
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UI.box(Color("#2a1d6e") if i == cur else Color(0, 0, 0, 0.3), UI.GOLD if i == cur else Color(1, 1, 1, 0.1), 12, 3 if i == cur else 1))
+		var pv := UI.vbox(2)
+		var dl := UI.label(Game.L("Dia %d", "Day %d") % (i + 1), 14, UI.GOLD if i == cur else Color(1, 1, 1, 0.7), "title", 3)
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pv.add_child(dl)
+		var im := UI.tex_rect(load("res://assets/img/bx-%s.webp" % tp), 64, 52)
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if i < cur:
+			im.modulate = Color(0.5, 0.5, 0.6)
+		pv.add_child(im)
+		p.add_child(UI.margin(pv, 4, 4, 4, 4))
+		h.add_child(p)
+	v.add_child(h)
+	var l := UI.label(Game.L("Hoje: %s + 10 cristais. Volte todo dia para ganhar a Caixa Lendária no dia 7!", "Today: %s + 10 crystals. Come back every day for the Legendary Box on day 7!") % St.L(St.BOX[St.DLY_R[cur]].n), 17, Color.WHITE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = 580
+	v.add_child(l)
+	var b := UI.button(Game.L("Pegar e abrir", "Claim and open"), "yellow", 22)
+	b.custom_minimum_size = Vector2(260, 56)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func():
+		St.dly_get()
+		Sfx.play("coin")
+		W[0].queue_free()
+		Game.goto("boxes"))
+	v.add_child(b)

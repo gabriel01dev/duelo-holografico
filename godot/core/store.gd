@@ -92,7 +92,7 @@ var ws_ok := false
 var offline := false   # testes automáticos: nada vai para o servidor
 
 func _ready() -> void:
-	offline = Game.arg("auto") != "" or Game.arg("shot") != "" or Game.arg("offline") != ""
+	offline = (Game.arg("auto") != "" or Game.arg("shot") != "" or Game.arg("offline") != "") and Game.arg("online") == ""
 	toast.connect(Game.toast)
 	_load()
 	_ensure()
@@ -104,6 +104,9 @@ func _load() -> void:
 	var src := SAVE if FileAccess.file_exists(SAVE) else SAVE + ".tmp"
 	if FileAccess.file_exists(src):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(src))
+		if typeof(d) != TYPE_DICTIONARY:
+			# arquivo estragado: guarda uma cópia antes de começar de novo
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(src), ProjectSettings.globalize_path("user://store.bad.json"))
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in d:
 				var v = JSON.parse_string(str(d[k])) if typeof(d[k]) == TYPE_STRING else d[k]

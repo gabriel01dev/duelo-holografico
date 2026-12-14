@@ -97,9 +97,16 @@ func _row(f: Dictionary) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.box(Color(0, 0, 0, 0.28), Color(0.4, 1, 0.6, 0.6) if on else Color(1, 1, 1, 0.12), 14, 2))
 	var h := UI.hbox(10)
-	var av := ColorRect.new()
-	av.color = St.AVC[int(f.get("col", 0)) % St.AVC.size()]
+	# avatar: círculo na cor do jogador com a inicial do apelido
+	var nm0 := str(x.get("nick", f.get("n", ""))).strip_edges()
+	var avc: Color = St.AVC[int(x.get("col", f.get("col", 0))) % St.AVC.size()]
+	var av := PanelContainer.new()
+	av.add_theme_stylebox_override("panel", UI.box(avc.darkened(0.15), avc.lightened(0.45), 22, 3))
 	av.custom_minimum_size = Vector2(44, 44)
+	var ini := UI.label(nm0.substr(0, 1).to_upper() if nm0 != "" else "?", 22, Color.WHITE, "title", 4)
+	ini.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ini.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	av.add_child(ini)
 	h.add_child(av)
 	var tv := UI.vbox(0)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL

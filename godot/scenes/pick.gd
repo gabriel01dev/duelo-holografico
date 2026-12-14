@@ -407,5 +407,4 @@ func _next() -> void:
 		_render()
 		return
 	St.set_team(team, gates, habs)
-	Game.match_cfg = {}
 	Game.goto("arena")

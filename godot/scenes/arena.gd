@@ -85,17 +85,30 @@ func _ready() -> void:
 	if auto:
 		Engine.time_scale = float(Game.arg("ts", "3"))
 	M = PMatch.new()
-	var team: Array = Game.match_cfg.get("team", St.team().team)
-	var ai_team: Array = Game.match_cfg.get("ai_team", PMatch.random_team(team))
-	var gates: Array = Game.match_cfg.get("gates", St.team().gates)
-	var habs: Array = Game.match_cfg.get("habs", St.team().habs)
-	M.setup(team, ai_team, Data.fix_gates(gates, team), Data.suggest_gates(ai_team), Data.fix_habs(habs, team), Data.suggest_habs(ai_team))
-	M.heroes.p = St.hero()
+	if Game.arg("tower") != "":
+		Game.match_cfg = St.tower_cfg(int(Game.arg("tower")))
+	var C: Dictionary = Game.match_cfg
+	var team: Array = C.get("team", St.team().team)
+	var ai_team: Array = C.get("ai_team", PMatch.random_team(team))
+	var gates: Array = C.get("gates", St.team().gates)
+	var habs: Array = C.get("habs", St.team().habs)
+	var ai_gates: Array = C.get("ai_gates", Data.suggest_gates(ai_team))
+	var ai_habs: Array = C.get("ai_habs", Data.suggest_habs(ai_team))
+	M.setup(team, ai_team, Data.fix_gates(gates, team), Data.fix_gates(ai_gates, ai_team), Data.fix_habs(habs, team), Data.fix_habs(ai_habs, ai_team))
+	M.heroes.p = str(C.get("hero", St.hero()))
 	var hs: Array = []
 	for a in Data.AVS:
 		if a.id != M.heroes.p and Data.HERO_MDL.has(a.id):
 			hs.append(a.id)
 	M.heroes.a = hs.pick_random() if hs.size() else "dante"
+	if C.get("ai_hero") is String and Data.HERO_MDL.has(C.ai_hero):
+		M.heroes.a = C.ai_hero
+	for u in M.units.p:
+		u.extra = int(C.get("extra", 0))
+	for u in M.units.a:
+		u.extra = int(C.get("ai_extra", 0))
+	if C.has("boss_idx") and int(C.boss_idx) < M.units.a.size():
+		M.units.a[int(C.boss_idx)].scale = float(C.get("ai_scale", 1.4))
 	W = ArenaWorld.new()
 	add_child(W)
 	W.build()
@@ -113,8 +126,10 @@ func _ready() -> void:
 		h.rotation.y = PI if s == "p" else 0.0
 		add_child(h)
 		heroes[s] = h
+		if s == "a" and C.has("ai_hero") and C.ai_hero == null:
+			h.visible = false   # criatura selvagem: sem duelista rival
 	_build_hud()
-	Sfx.music("arena")
+	Sfx.music(str(C.get("music", "arena")))
 	_start()
 
 func _start() -> void:
@@ -123,7 +138,7 @@ func _start() -> void:
 	cam_p = Vector3(0, 22, 26)
 	_hud_all()
 	await wait(0.4)
-	banner(Game.L("DUELO DE PORTAIS!", "PORTAL DUEL!"), UI.YEL)
+	banner(str(Game.match_cfg.get("title", Game.L("DUELO DE PORTAIS!", "PORTAL DUEL!"))), UI.YEL)
 	Sfx.play("scan")
 	await wait(1.0)
 	start_turn("p")
@@ -1498,10 +1513,18 @@ func _rewards(w: String) -> Dictionary:
 	if auto:
 		return {"xp": 0, "tr": 0, "cr": 0}
 	var mode := Game.mode
+	if Game.match_cfg.has("story"):
+		Game.last_result = {"w": w, "win": w == "p", "quit": false, "caps": [M.caps.p.size(), M.caps.a.size()]}
+		if w == "p":
+			St.pass_ev("duel", M.caps.p.size())
+		return {"xp": 0, "tr": 0, "cr": 0, "story": true}
+	var tw_i := int(Game.match_cfg.get("tower", -1))
 	var cr0 := int(St.cr.n)
 	var g := {"bot": mode == "bot", "net": mode == "net", "won": M.caps.p.size(), "dmg": int(M.dmg_d.p), "mg": mstat.mg, "sup": mstat.sup, "sup9": mstat.sup9, "rt": int(Game.match_cfg.get("rt", St.prof.tr))}
 	var r := St.match_end(g, w == "p")
 	r.tr = r.trd
+	if tw_i >= 0:
+		r.merge(St.tower_end(tw_i, w == "p"), true)
 	r.cr = int(St.cr.n) - cr0
 	Game.last_result = {"w": w, "caps": [M.caps.p.size(), M.caps.a.size()], "rw": r}
 	return r
@@ -1976,7 +1999,7 @@ func _side_panel(s: String) -> PanelContainer:
 	if pt:
 		av.add_child(UI.tex_rect(pt, 52, 52))
 	var v := UI.vbox(2)
-	var nm := UI.label(str(St.prof.nick) if s == "p" else Data.hero_name(M.heroes.a).split(" ")[0], 17, Color.WHITE, "title", 5)
+	var nm := UI.label(str(St.prof.nick) if s == "p" else str(Game.match_cfg.get("ai_name", Data.hero_name(M.heroes.a).split(" ")[0])), 17, Color.WHITE, "title", 5)
 	v.add_child(nm)
 	var pips := UI.hbox(5)
 	h_caps[s] = pips
@@ -2503,6 +2526,40 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 	v.add_child(tx)
 	var bh := UI.hbox(10)
 	bh.alignment = BoxContainer.ALIGNMENT_CENTER
+	if rw.get("story", false):
+		var cb := UI.button(Game.L("Continuar", "Continue"), "yellow", 22)
+		cb.custom_minimum_size.x = 220
+		cb.pressed.connect(func(): Game.goto(str(Game.match_cfg.get("back", "story"))))
+		bh.add_child(cb)
+		v.add_child(bh)
+		return
+	if rw.has("tw_msg"):
+		var tm := UI.label(rw.tw_msg, 18, UI.GOLD, "title", 4)
+		tm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tm.custom_minimum_size.x = 520
+		v.add_child(tm)
+		var fi := int(Game.match_cfg.tower)
+		if w == "p" and fi + 1 < Data.RAW.TOWER.size():
+			var nx := UI.button(Game.L("Próximo andar", "Next floor"), "yellow", 20)
+			nx.pressed.connect(func():
+				Game.match_cfg = St.tower_cfg(fi + 1)
+				Game.goto("arena"))
+			bh.add_child(nx)
+		if w != "p":
+			var rt := UI.button(Game.L("Tentar de novo", "Try again"), "yellow", 20)
+			rt.pressed.connect(func():
+				Game.match_cfg = St.tower_cfg(fi)
+				Game.goto("arena"))
+			bh.add_child(rt)
+		var vt := UI.button(Game.L("Ver a Torre", "View Tower"), "blue", 20)
+		vt.pressed.connect(func(): Game.goto("tower"))
+		bh.add_child(vt)
+		var mn0 := UI.button("Menu", "navy", 20)
+		mn0.pressed.connect(func(): Game.goto("menu"))
+		bh.add_child(mn0)
+		v.add_child(bh)
+		return
 	var again := UI.button(Game.L("Jogar de novo", "Play again"), "yellow", 20)
 	again.pressed.connect(func(): Game.goto("arena"))
 	bh.add_child(again)
@@ -2530,7 +2587,11 @@ func _ask_quit() -> void:
 	var y := UI.button(Game.L("Sair", "Leave"), "red", 20)
 	y.pressed.connect(func():
 		Engine.time_scale = 1.0
-		Game.goto("menu"))
+		Game.last_result = {"w": "a", "win": false, "quit": true, "caps": [M.caps.p.size(), M.caps.a.size()]}
+		if Game.match_cfg.has("back"):
+			Game.goto(str(Game.match_cfg.back))
+		else:
+			Game.goto("menu"))
 	bh.add_child(y)
 	var n := UI.button(Game.L("Continuar", "Keep playing"), "green", 20)
 	n.pressed.connect(func():

@@ -740,6 +740,65 @@ func tr_delta(win: bool, quit: bool, rt: int) -> int:
 		return clampi(30 + d, 20, 40)
 	return -clampi(20 - d + (5 if quit else 0), 10, 30)
 
+# ================= Torre dos Desafios =================
+func tower_cfg(i: int) -> Dictionary:
+	var f: Dictionary = Data.RAW.TOWER[i]
+	twr.runs = int(twr.get("runs", 0)) + 1
+	save()
+	var mine: Array = team().team
+	var pool := []
+	for id in Data.creatures():
+		if (f.rv == "rand" or Data.tribe(id) == f.rv) and not mine.has(id):
+			pool.append(id)
+	if pool.size() < 3:
+		pool = Data.creatures().filter(func(id): return not mine.has(id))
+	pool.shuffle()
+	var byp := func(l: Array) -> Array:
+		var c := l.duplicate()
+		c.sort_custom(func(a, b): return Data.gpow(a) < Data.gpow(b))
+		return c
+	var ai: Array
+	if int(f.df) >= 2:
+		ai = byp.call(pool).slice(-3)
+	elif int(f.df) == 1:
+		ai = pool.slice(0, 3)
+	else:
+		ai = byp.call(pool.slice(0, 6)).slice(0, 3)
+	var hs := []
+	for a in Data.AVS:
+		if a.id != hero():
+			hs.append(a.id)
+	var c := {"tower": i, "ai_team": ai, "ai_name": f.n, "ai_hero": f.get("hero", hs.pick_random()),
+		"ai_extra": int(f.df) * 15 + int(f.lv) * 20 + (40 if f.get("boss", 0) else 0),
+		"title": Game.L("ANDAR %d", "FLOOR %d") % (i + 1)}
+	if f.get("boss", 0):
+		c.ai_scale = 1.3
+		c.boss_idx = 0
+		c.music = "boss"
+	return c
+
+## fim de um andar: XP do Passe, caixa na primeira vitória
+func tower_end(i: int, win: bool) -> Dictionary:
+	var f: Dictionary = Data.RAW.TOWER[i]
+	var out := {}
+	if win:
+		twr.wins = int(twr.get("wins", 0)) + 1
+		pass_ev("tower", 1)
+		if i + 1 > int(twr.get("best", 0)):
+			twr.best = i + 1
+			pass_add(int(f.xp))
+			give_box(f.box, Game.L("Torre: andar %d", "Tower: floor %d") % (i + 1))
+			out.tw_msg = Game.L("Andar %d vencido! +%d XP do Passe e %s.", "Floor %d cleared! +%d Pass XP and %s.") % [i + 1, int(f.xp), L(BOX[f.box].n)]
+			if i == Data.RAW.TOWER.size() - 1:
+				out.tw_msg = Game.L("TORRE CONQUISTADA! Você derrotou %s.", "TOWER CONQUERED! You beat %s.") % f.n
+		else:
+			pass_add(int(round(int(f.xp) / 3.0)))
+			out.tw_msg = Game.L("Andar já vencido antes: +%d XP do Passe.", "Floor already cleared: +%d Pass XP.") % int(round(int(f.xp) / 3.0))
+	else:
+		out.tw_msg = Game.L("%s venceu desta vez. Ajuste o time e tente de novo.", "%s won this time. Adjust your team and try again.") % f.n
+	save()
+	return out
+
 # ================= visual (skins e fundos) =================
 func skin_name(id: String) -> String:
 	for s in SKINS:

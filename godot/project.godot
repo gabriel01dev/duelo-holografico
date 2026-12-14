@@ -13,6 +13,7 @@ boot_splash/show_image=false
 
 [autoload]
 
+Patch="*res://core/patch.gd"
 Data="*res://core/data.gd"
 Game="*res://core/game.gd"
 St="*res://core/store.gd"

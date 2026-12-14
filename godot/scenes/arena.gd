@@ -1293,15 +1293,16 @@ func battle(slot: int, attacker: String) -> void:
 				return
 			var has: bool = M.habs[s].any(func(h): return not h.used)
 			var id = null
-			if has:
+			if net and s == "a":
+				id = await _net_hab()   # online: sempre espera a resposta do rival (mesmo sem habilidades)
+				has = has or id != null
+			elif has:
 				if s == "p" and not auto:
 					id = await _player_pick_hab(B)
-				elif net and s == "a":
-					id = await _net_hab()
 				else:
 					id = M.ai_pick_hab(B, s)
-				if net and s == "p":
-					Net.send(["h", id if id != null else ""])
+			if net and s == "p":
+				Net.send(["h", id if id != null else ""])
 			if not alive():
 				return
 			if id != null and id != "":
@@ -1316,6 +1317,10 @@ func battle(slot: int, attacker: String) -> void:
 	var tot := M.totals(B)
 	var g: Dictionary = tot.g
 	var win: String = "p" if g.p > g.a else ("a" if g.a > g.p else P.other(attacker))
+	if net:
+		win = await _net_battle_win(B, g, win)
+		if not alive():
+			return
 	var lose := P.other(win)
 	await _narrate(B, g, tot.pg, win, g.p == g.a)
 	await wait(0.15)
@@ -2785,15 +2790,34 @@ func _net_turn() -> void:
 			await _net_replay(a[1])
 			return
 
+## o anfitrião decide o vencedor do portal; o convidado segue (evita placares diferentes)
+func _net_battle_win(B: Dictionary, g: Dictionary, win: String) -> String:
+	var info := func(s): return B.u[s].map(func(u): return "%s b%d e%d d%d" % [u.cid, int(u.bonus), int(u.extra), int(u.dmg)])
+	if Net.dbg:
+		print("NET BATALHA slot %d att %s g %d x %d acts %s p %s a %s" % [B.slot, B.att, g.p, g.a, str(B.acts.map(func(a): return a.s + ":" + a.id + ("x" if a.get("x", false) else ""))), str(info.call("p")), str(info.call("a"))])
+	if Net.host:
+		Net.send(["w", win, g.p, g.a])
+		return win
+	var a: Array = await Net.expect("w", 30.0)
+	if a.size() < 2 or not (str(a[1]) in ["p", "a"]):
+		return win
+	var hw := P.other(str(a[1]))
+	if hw != win:
+		print("NET DESYNC batalha: host %s (%s x %s) / eu %s (%d x %d)" % [hw, str(a[3]) if a.size() > 3 else "?", str(a[2]) if a.size() > 2 else "?", win, g.p, g.a])
+	return hw
+
 func _net_hab():
-	if not M.habs.a.any(func(h): return not h.used):
-		return null
 	msg(Game.L("%s está escolhendo uma habilidade…", "%s is choosing an ability…") % str(Game.match_cfg.get("ai_name", "Rival")))
 	var a := await _net_act(["h"])
 	if a.size() < 2:
 		return null
 	var id := str(a[1])
-	return id if id != "" and M.habs.a.any(func(h): return h.id == id and not h.used) else null
+	if id == "" or not Data.HABS.has(id):
+		return null
+	# quem joga manda: se a lista daqui não tiver essa habilidade livre, inclui (evita placar diferente)
+	if not M.habs.a.any(func(h): return h.id == id and not h.used):
+		M.habs.a.append({"id": id, "used": false})
+	return id
 
 func _rec_frame(R: Dictionary, dt: float) -> void:
 	R.rt += dt
@@ -2828,7 +2852,8 @@ func _net_send_throw(R: Dictionary) -> void:
 	var b: PMatch.Ball = R.b
 	Net.send(["t", {"u": R.rec.u, "sh": R.rec.sh, "th": snappedf(R.rec.th, 0.0001), "p": snappedf(R.rec.pw, 0.0001), "tg": R.rec.tg,
 		"ax": snappedf(R.rec.ax, 0.01), "az": snappedf(R.rec.az, 0.01), "s": ",".join(d), "ev": R.rec.ev,
-		"e": {"x": snappedf(b.x, 0.001), "z": snappedf(b.z, 0.001), "sl": M.slot_at(b.x, b.z), "gem": int(R.gem), "q": int(R.q), "pr": 1 if R.pressed else 0, "no": 1 if R.no_open else 0}}])
+		"e": {"x": snappedf(b.x, 0.001), "z": snappedf(b.z, 0.001), "sl": M.slot_at(b.x, b.z), "gem": int(R.gem), "q": int(R.q), "pr": 1 if R.pressed else 0, "no": 1 if R.no_open else 0},
+		"st": [M.units.p.map(func(u): return int(u.dmg)), M.units.a.map(func(u): return int(u.dmg))]}])
 
 func _net_replay(rec: Dictionary) -> void:
 	var ui := int(rec.get("u", -1))
@@ -2860,7 +2885,7 @@ func _net_replay(rec: Dictionary) -> void:
 		return
 	var E: Dictionary = rec.get("e", {})
 	var rp := {"s": pts, "ev": (rec.get("ev", []) as Array).filter(func(v): return v is Array and v.size() >= 2),
-		"e": {"x": -float(E.get("x", 0)), "z": -float(E.get("z", 0)), "sl": (8 - int(E.sl)) if int(E.get("sl", -1)) >= 0 else -1, "gem": int(E.get("gem", 0)), "q": int(E.get("q", 0)), "pr": int(E.get("pr", 0)) == 1, "no": int(E.get("no", 0)) == 1}}
+		"e": {"x": -float(E.get("x", 0)), "z": -float(E.get("z", 0)), "sl": (8 - int(E.sl)) if int(E.get("sl", -1)) >= 0 else -1, "gem": int(E.get("gem", 0)), "q": int(E.get("q", 0)), "pr": int(E.get("pr", 0)) == 1, "no": int(E.get("no", 0)) == 1}, "st": rec.get("st", [])}
 	phase = "roll"
 	_hud_all()
 	await do_throw("a", u, float(rec.get("th", 0)) + PI, clampf(float(rec.get("p", 0.5)), 0.04, 1.0), S, rp)
@@ -2921,6 +2946,14 @@ func _rep_frame(R: Dictionary, dt: float) -> void:
 		R.pressed = E.pr
 		R.no_open = E.no
 		R.fs = E.sl
+		var st: Array = Q.get("st", [])
+		if st.size() == 2:
+			# quem arremessou manda o dano de cada criatura: lados trocados aqui
+			for k in 2:
+				var us: Array = M.units["a" if k == 0 else "p"]
+				var v: Array = st[k] if st[k] is Array else []
+				for j in mini(us.size(), v.size()):
+					us[j].dmg = int(v[j])
 		ring_node.visible = false
 		roll = null
 		if cam_mode == "ride":

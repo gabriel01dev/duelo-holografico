@@ -229,7 +229,7 @@ func start_match(r: String, is_host: bool, f: Dictionary) -> bool:
 		return false
 	var fh := str(foe_hi.get("hero", ""))
 	Game.mode = "net"
-	Game.match_cfg = {"net": true, "ai_team": ft, "ai_gates": foe_hi.get("gates", []), "ai_habs": foe_hi.get("habs", []),
+	Game.match_cfg = {"net": true, "team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": me_hi.hero, "ai_team": ft, "ai_gates": foe_hi.get("gates", []), "ai_habs": foe_hi.get("habs", []),
 		"ai_hero": fh if Data.HERO_MDL.has(fh) else "dante", "ai_name": str(foe_hi.get("nick", foe.get("nick", "Rival"))).substr(0, 18),
 		"title": Game.L("DUELO ONLINE!", "ONLINE DUEL!"), "seed": (seed ^ int(foe_hi.get("seed", 0))) & 0x3fffffff,
 		"first": "p" if is_host else "a", "foe_ball": str(foe_hi.get("ball", "el")), "rt": int(foe_hi.get("tr", foe.get("tr", 0)))}

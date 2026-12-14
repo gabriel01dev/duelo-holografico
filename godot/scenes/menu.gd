@@ -34,7 +34,10 @@ const TABS := [
 
 static var _dly_shown := false
 
+static var _upd_told := false
+
 func _ready() -> void:
+	Updater.mark_ok()
 	Sfx.music("menu")
 	_build_world()
 	_build_ui()
@@ -43,6 +46,9 @@ func _ready() -> void:
 			top_vals.cr.text = str(int(St.cr.n))
 		if w == "all":
 			Game.goto("menu"))
+	if (Updater.full_url != "" or Updater.pending > 0) and not _upd_told:
+		_upd_told = true
+		_apk_update()
 	if St.dly_due() and not _dly_shown and Game.arg("shot") == "":
 		_dly_shown = true
 		await get_tree().create_timer(0.8).timeout
@@ -845,6 +851,38 @@ func _matchmaking() -> void:
 				bot.visible = true
 				info.text += Game.L("\nPoucos jogadores online agora. Continue esperando ou duele contra um bot.", "\nFew players online now. Keep waiting or duel a bot.")
 		await get_tree().create_timer(2.0).timeout
+
+func _apk_update() -> void:
+	var dim := _dim()
+	var p := UI.panel(UI.NAVY, UI.YEL, 22)
+	p.custom_minimum_size = Vector2(500, 0)
+	var v := UI.vbox(12)
+	var ready := Updater.full_url == ""   # pacote já baixado: só reabrir o jogo
+	var tl := UI.title(Game.L("Atualização baixada!", "Update downloaded!") if ready else Game.L("Versão nova disponível!", "New version available!"), 30)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(tl)
+	var tx := "\n".join(Updater.notes.map(func(n): return "• " + str(n)))
+	var hint := Game.L("Feche e abra o jogo de novo para usar a versão nova.", "Close and reopen the game to use the new version.") if ready else Game.L("Baixe e instale para continuar com tudo atualizado. Seu progresso fica salvo.", "Download and install to stay up to date. Your progress is kept.")
+	var l := UI.label((tx + "\n\n" + hint) if tx != "" else hint, 16, Color(1, 1, 1, 0.85))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 460
+	v.add_child(l)
+	var h := UI.hbox(10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ok := UI.button(Game.L("Fechar o jogo", "Close game") if ready else Game.L("Atualizar", "Update"), "yellow", 20)
+	ok.pressed.connect(func():
+		if ready:
+			get_tree().quit()
+		else:
+			OS.shell_open(Updater.full_url))
+	h.add_child(ok)
+	var no := UI.button(Game.L("Depois", "Later"), "navy", 20)
+	no.pressed.connect(func(): dim.queue_free())
+	h.add_child(no)
+	v.add_child(h)
+	p.add_child(UI.margin(v, 18, 14, 18, 10))
+	dim.add_child(p)
+	_center(p)
 
 func _settings() -> void:
 	var dim := _dim()

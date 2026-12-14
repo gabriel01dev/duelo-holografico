@@ -92,9 +92,11 @@ var ws_ok := false
 var offline := false   # testes automáticos: nada vai para o servidor
 
 func _ready() -> void:
-	offline = (Game.arg("auto") != "" or Game.arg("shot") != "" or Game.arg("offline") != "") and Game.arg("online") == ""
+	offline = (Game.arg("auto") != "" or Game.arg("shot") != "" or Game.arg("offline") != "") and Game.arg("online") == "" or OS.get_environment("HB_OFFLINE") != ""
 	toast.connect(Game.toast)
 	_load()
+	if K.is_empty():
+		_migrate_old()
 	_ensure()
 	if not offline:
 		_boot_sync.call_deferred()
@@ -112,6 +114,29 @@ func _load() -> void:
 				var v = JSON.parse_string(str(d[k])) if typeof(d[k]) == TYPE_STRING else d[k]
 				if v != null:
 					K[k] = _ints(v)
+
+## primeira vez na versão nova: traz o progresso da versão antiga (página do app) deste aparelho
+var migrated := 0
+func _migrate_old() -> void:
+	var old := {}
+	if Game.arg("auto") == "" and Game.arg("shot") == "":
+		old = Migrate.read_old()
+	for k in old:
+		var js := JSON.new()
+		if js.parse(str(old[k])) == OK and js.data != null:
+			K[k] = _ints(js.data)
+		else:
+			K[k] = str(old[k])
+	migrated = old.size()
+	if migrated:
+		print("migração: ", migrated, " chaves da versão antiga")
+		_write_now()
+
+func _write_now() -> void:
+	var out := {}
+	for k in K:
+		out[k] = JSON.stringify(K[k])
+	_write(out)
 
 ## números inteiros do JSON voltam como int (JSON só tem float)
 func _ints(v):

@@ -4,6 +4,7 @@ extends Control
 var bar: ProgressBar
 
 func _ready() -> void:
+	print("Holobeasts v", Game.VERSION, " (base ", Patch.BASE, ")")
 	theme = UI.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -46,6 +47,16 @@ func _ready() -> void:
 	v.add_child(tip)
 	await get_tree().process_frame
 	v.position = (size - v.size) / 2
+	var test := Game.arg("shot") != "" or Game.arg("auto") != "" or Game.arg("offline") != "" or Game.arg("noupd") != ""
+	if not test:
+		tip.text = Game.L("Procurando atualização…", "Checking for updates…")
+		var restarting := await Updater.check(self, func(t2: String, p: float):
+			tip.text = t2
+			bar.value = p * 100.0)
+		if restarting:
+			return
+		tip.text = Game.L("Carregando criaturas…", "Loading creatures…")
+		bar.value = 0
 	_load()
 
 func _load() -> void:

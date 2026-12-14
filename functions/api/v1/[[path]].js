@@ -51,6 +51,12 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS refs_by ON refs(by, ok)`,
   `CREATE TABLE IF NOT EXISTS evt(code TEXT NOT NULL, wk INTEGER NOT NULL, pts INTEGER DEFAULT 0, got TEXT DEFAULT '', up INTEGER, PRIMARY KEY(code, wk))`,
   `CREATE INDEX IF NOT EXISTS evt_top ON evt(wk, pts DESC)`,
+  // online da versão Godot: fila de partidas, salas e mensagens (retransmitidas pelo servidor)
+  `CREATE TABLE IF NOT EXISTS nq(code TEXT PRIMARY KEY, ts INTEGER, tr INTEGER DEFAULT 0, room TEXT, host TEXT)`,
+  `CREATE TABLE IF NOT EXISTS nroom(id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, st INTEGER DEFAULT 0, ts INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS nroom_b ON nroom(b, st)`,
+  `CREATE TABLE IF NOT EXISTS nmsg(id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, s INTEGER, d TEXT, ts INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS nmsg_room ON nmsg(room, s, id)`,
   // histórico aproximado para quem já existia: o dia em que entrou e o último dia em que foi visto
   `INSERT OR IGNORE INTO act(code,d) SELECT code, CAST((created-10800000)/86400000 AS INTEGER) FROM players WHERE created>0`,
   `INSERT OR IGNORE INTO act(code,d) SELECT code, CAST((seen-10800000)/86400000 AS INTEGER) FROM players WHERE seen>0`,
@@ -458,6 +464,123 @@ async function clanRoute(path, req, env, db, p) {
     if (hasBad(descr)) return J({ ok: false, e: 'palavra' });
     await db.prepare('UPDATE clans SET descr=?, emb=?, col=? WHERE id=?').bind(descr, Math.max(0, Math.min(15, b.emb | 0)), Math.max(0, Math.min(7, b.col | 0)), p.clan).run();
     return J({ ok: true });
+  }
+  return J({ ok: false, e: 'rota' }, 404);
+}
+
+// ---------- online (versão Godot): retransmissão por consulta longa ----------
+const NQ_TTL = 12000;
+const NET_MAX = 16000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function netClean(db, t) {
+  await db.batch([
+    db.prepare('DELETE FROM nmsg WHERE ts<?').bind(t - 3 * 3600000),
+    db.prepare('DELETE FROM nroom WHERE ts<?').bind(t - 3 * 3600000),
+    db.prepare('DELETE FROM nq WHERE ts<?').bind(t - 120000),
+  ]);
+}
+async function netRoom(db, id, p) {
+  const r = await db.prepare('SELECT * FROM nroom WHERE id=?').bind(String(id || '').slice(0, 16)).first();
+  if (!r || (r.a !== p.code && r.b !== p.code)) return null;
+  r.side = r.a === p.code ? 0 : 1;
+  r.foe = r.side ? r.a : r.b;
+  return r;
+}
+async function pubInfo(db, code) {
+  const f = await db.prepare('SELECT code,nick,col,lv,tr,fd,clan,seen FROM players WHERE code=?').bind(code).first();
+  if (!f) return null;
+  return { code: f.code, nick: f.nick || 'Duelista', col: f.col | 0, lv: f.lv | 0, tr: f.tr | 0, fd: f.fd > 0 ? f.fd : null, on: now() - (Number(f.seen) || 0) < 150000 };
+}
+async function netRoute(path, req, db, p) {
+  if (req.method !== 'POST') return J({ ok: false, e: 'metodo' }, 405);
+  const b = await body(req, NET_MAX + 200);
+  const t = now();
+  if (path === 'net/hi') {
+    // presença + convites recebidos nos últimos 60 s
+    await db.prepare('UPDATE players SET seen=? WHERE code=?').bind(t, p.code).run();
+    const rs = await db.prepare('SELECT r.id, r.a, pl.nick, pl.col, pl.lv FROM nroom r JOIN players pl ON pl.code=r.a WHERE r.b=? AND r.st=0 AND r.ts>? ORDER BY r.ts DESC LIMIT 5').bind(p.code, t - 60000).all();
+    return J({ ok: true, inv: (rs.results || []).map((x) => ({ room: x.id, code: x.a, nick: x.nick || 'Duelista', col: x.col | 0, lv: x.lv | 0 })) });
+  }
+  if (path === 'net/who') {
+    const L = (Array.isArray(b.codes) ? b.codes : []).filter((c) => typeof c === 'string' && /^DH-[A-Z0-9]{6}$/.test(c)).slice(0, 60);
+    if (!L.length) return J({ ok: true, list: [] });
+    const rs = await db.prepare(`SELECT code,nick,col,lv,tr,fd,seen FROM players WHERE code IN (${L.map(() => '?').join(',')})`).bind(...L).all();
+    return J({ ok: true, list: (rs.results || []).map((f) => ({ code: f.code, nick: f.nick || 'Duelista', col: f.col | 0, lv: f.lv | 0, tr: f.tr | 0, fd: f.fd > 0 ? f.fd : null, on: t - (Number(f.seen) || 0) < 150000 })) });
+  }
+  if (path === 'net/find') {
+    if (Math.random() < 0.05) await netClean(db, t);
+    const me = await db.prepare('SELECT * FROM nq WHERE code=?').bind(p.code).first();
+    if (me && me.room) {
+      await db.prepare('DELETE FROM nq WHERE code=?').bind(p.code).run();
+      return J({ ok: true, room: me.room, host: false, foe: await pubInfo(db, me.host) });
+    }
+    if (!(await limit(db, 'nf:' + p.code, 60, 60000))) return J({ ok: false, e: 'limite' });
+    const tr = Math.max(0, b.tr | 0);
+    const o = await db.prepare('SELECT code FROM nq WHERE code<>? AND room IS NULL AND ts>? ORDER BY ABS(tr-?) ASC, ts ASC LIMIT 1').bind(p.code, t - NQ_TTL, tr).first();
+    if (o) {
+      const id = rid(10);
+      const r = await db.prepare('UPDATE nq SET room=?, host=? WHERE code=? AND room IS NULL').bind(id, p.code, o.code).run();
+      if (r.meta && r.meta.changes) {
+        await db.batch([db.prepare('INSERT INTO nroom(id,a,b,st,ts) VALUES(?,?,?,1,?)').bind(id, p.code, o.code, t), db.prepare('DELETE FROM nq WHERE code=?').bind(p.code)]);
+        return J({ ok: true, room: id, host: true, foe: await pubInfo(db, o.code) });
+      }
+    }
+    await db.prepare('INSERT INTO nq(code,ts,tr,room,host) VALUES(?,?,?,NULL,NULL) ON CONFLICT(code) DO UPDATE SET ts=excluded.ts, tr=excluded.tr').bind(p.code, t, tr).run();
+    const n = await db.prepare('SELECT COUNT(*) c FROM nq WHERE ts>? AND room IS NULL').bind(t - NQ_TTL).first();
+    return J({ ok: true, wait: true, n: n.c | 0 });
+  }
+  if (path === 'net/cancel') {
+    await db.prepare('DELETE FROM nq WHERE code=? AND room IS NULL').bind(p.code).run();
+    return J({ ok: true });
+  }
+  if (path === 'net/inv') {
+    const to = String(b.to || '');
+    if (!/^DH-[A-Z0-9]{6}$/.test(to) || to === p.code) return J({ ok: false, e: 'dados' });
+    if (!(await limit(db, 'ni:' + p.code, 20, 600000))) return J({ ok: false, e: 'limite' });
+    const f = await pubInfo(db, to);
+    if (!f) return J({ ok: false, e: 'sem-jogador' });
+    const id = rid(10);
+    await db.batch([
+      db.prepare('UPDATE nroom SET st=2 WHERE a=? AND b=? AND st=0').bind(p.code, to),
+      db.prepare('INSERT INTO nroom(id,a,b,st,ts) VALUES(?,?,?,0,?)').bind(id, p.code, to, t),
+    ]);
+    return J({ ok: true, room: id, foe: f });
+  }
+  const r = await netRoom(db, b.room, p);
+  if (!r) return J({ ok: false, e: 'sala' });
+  if (path === 'net/ans') {
+    if (r.side !== 1 || r.st !== 0) return J({ ok: false, e: 'sala' });
+    const ok = !!b.ok && t - r.ts < 90000;
+    await db.prepare('UPDATE nroom SET st=?, ts=? WHERE id=? AND st=0').bind(ok ? 1 : 3, t, r.id).run();
+    return J({ ok: true, st: ok ? 1 : 3, foe: ok ? await pubInfo(db, r.a) : null });
+  }
+  if (path === 'net/st') return J({ ok: true, st: r.st });
+  if (path === 'net/bye') {
+    await db.prepare('UPDATE nroom SET st=2 WHERE id=?').bind(r.id).run();
+    return J({ ok: true });
+  }
+  if (path === 'net/tx') {
+    if (r.st !== 1) return J({ ok: false, e: 'fechada' });
+    const d = JSON.stringify(b.a === undefined ? null : b.a);
+    if (d.length > NET_MAX) return J({ ok: false, e: 'grande' });
+    if (!(await limit(db, 'nt:' + p.code, 240, 60000))) return J({ ok: false, e: 'limite' });
+    const res = await db.prepare('INSERT INTO nmsg(room,s,d,ts) VALUES(?,?,?,?)').bind(r.id, r.side, d, t).run();
+    return J({ ok: true, id: res.meta ? res.meta.last_row_id : 0 });
+  }
+  if (path === 'net/rx') {
+    // espera até `w` segundos por mensagens novas do rival
+    const after = Math.max(0, Number(b.after) || 0);
+    const until = t + Math.max(0, Math.min(20, Number(b.w) || 0)) * 1000;
+    const other = 1 - r.side;
+    for (;;) {
+      const rs = await db.prepare('SELECT id,d FROM nmsg WHERE room=? AND s=? AND id>? ORDER BY id ASC LIMIT 30').bind(r.id, other, after).all();
+      const L = rs.results || [];
+      if (L.length || now() >= until) {
+        const st = L.length ? r.st : ((await db.prepare('SELECT st FROM nroom WHERE id=?').bind(r.id).first()) || { st: 2 }).st;
+        return J({ ok: true, st, msgs: L.map((m) => { let v = null; try { v = JSON.parse(m.d); } catch (e) {} return { id: m.id, a: v }; }) });
+      }
+      await sleep(400);
+    }
   }
   return J({ ok: false, e: 'rota' }, 404);
 }
@@ -1106,6 +1229,11 @@ export async function onRequest(ctx) {
       const p = await auth(req, db);
       if (!p) return J({ ok: false, e: 'conta' }, 401);
       return path === 'ref' ? await refRoute(req, db, p) : await evtRoute(req, db, p);
+    }
+    if (path.startsWith('net/')) {
+      const p = await auth(req, db);
+      if (!p) return J({ ok: false, e: 'conta' }, 401);
+      return await netRoute(path, req, db, p);
     }
     if (path === 'clans' || path.startsWith('clan')) {
       const p = await auth(req, db);

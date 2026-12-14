@@ -48,6 +48,11 @@ func _ready() -> void:
 		await get_tree().create_timer(0.8).timeout
 		_daily()
 	var d := Game.arg("do")
+	if Game.nav.get("do", "") != "":
+		d = str(Game.nav.do)
+		Game.nav = {}
+		if d == "online":
+			d = "batalhar"
 	if d != "":
 		await get_tree().create_timer(1.5).timeout
 		_action(d)
@@ -768,7 +773,7 @@ func _center(p: Control) -> void:
 func _matchmaking() -> void:
 	var dim := _dim()
 	var p := UI.panel(UI.NAVY, UI.YEL, 22)
-	p.custom_minimum_size = Vector2(460, 0)
+	p.custom_minimum_size = Vector2(480, 0)
 	var v := UI.vbox(12)
 	var tl := UI.title(Game.L("Procurando oponente…", "Finding opponent…"), 30)
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -778,31 +783,68 @@ func _matchmaking() -> void:
 	v.add_child(sp)
 	var info := UI.label(Game.L("Poder do time: ", "Team power: ") + str(St.team_power()), 17, Color(1, 1, 1, 0.8))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 440
 	v.add_child(info)
+	var bh := UI.hbox(10)
+	bh.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bot := UI.button(Game.L("Duelar contra bot", "Duel a bot"), "blue", 18)
+	bot.visible = false
+	bh.add_child(bot)
 	var cancel := UI.button(Game.L("Cancelar", "Cancel"), "red", 20)
-	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bh.add_child(cancel)
+	v.add_child(bh)
 	var alive := [true]
-	cancel.pressed.connect(func(): alive[0] = false; dim.queue_free())
-	v.add_child(cancel)
+	cancel.pressed.connect(func():
+		alive[0] = false
+		Net.cancel_find()
+		dim.queue_free())
+	bot.pressed.connect(func():
+		alive[0] = false
+		Net.cancel_find()
+		Game.mode = "bot"
+		Game.match_cfg = {}
+		_go("pick")
+		dim.queue_free())
 	p.add_child(UI.margin(v, 18, 14, 18, 10))
 	dim.add_child(p)
 	_center(p)
 	var tw := sp.create_tween().set_loops()
 	sp.pivot_offset = Vector2(32, 32)
 	tw.tween_property(sp, "rotation", TAU, 1.2).from(0.0)
-	await get_tree().create_timer(2.4).timeout
-	if not alive[0]:
-		return
-	# sem jogador online no momento → adversário controlado pelo computador
-	tl.text = Game.L("Oponente encontrado!", "Opponent found!")
-	Sfx.play("win")
-	await get_tree().create_timer(0.9).timeout
-	if not alive[0]:
-		return
-	Game.mode = "bot"
-	Game.match_cfg = {}
-	_go("pick")
-	dim.queue_free()
+	var t0 := Time.get_ticks_msec()
+	var fails := 0
+	while alive[0] and is_inside_tree():
+		var j := await Net.find_step()
+		if not alive[0] or not is_inside_tree():
+			return
+		if j.get("room", "") != "":
+			alive[0] = false
+			var f: Dictionary = j.get("foe", {}) if j.get("foe") is Dictionary else {}
+			tl.text = Game.L("Oponente encontrado!", "Opponent found!")
+			info.text = "%s · %s %d · %d %s" % [str(f.get("nick", "Rival")), Game.L("nível", "level"), int(f.get("lv", 1)), int(f.get("tr", 0)), Game.L("troféus", "trophies")]
+			cancel.disabled = true
+			Sfx.play("win")
+			if not await Net.start_match(str(j.room), bool(j.host), f):
+				tl.text = Game.L("A conexão caiu", "Connection dropped")
+				info.text = Game.L("O rival saiu antes de começar. Tente de novo.", "The rival left before starting. Try again.")
+				cancel.disabled = false
+				cancel.text = "OK"
+			return
+		if not j.get("ok", false):
+			fails += 1
+			if fails >= 3:
+				info.text = Game.L("Sem conexão com o servidor. Você pode duelar contra um bot enquanto isso.", "No connection to the server. You can duel a bot meanwhile.")
+				bot.visible = true
+		else:
+			fails = 0
+			var n := int(j.get("n", 1))
+			var secs := int((Time.get_ticks_msec() - t0) / 1000)
+			info.text = Game.L("%d s · %d na fila", "%d s · %d in queue") % [secs, n]
+			if secs >= 20:
+				bot.visible = true
+				info.text += Game.L("\nPoucos jogadores online agora. Continue esperando ou duele contra um bot.", "\nFew players online now. Keep waiting or duel a bot.")
+		await get_tree().create_timer(2.0).timeout
 
 func _settings() -> void:
 	var dim := _dim()

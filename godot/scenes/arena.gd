@@ -56,6 +56,12 @@ var ring_move: MeshInstance3D
 var ring_mat: StandardMaterial3D
 var heroes := {}
 var mstat := {"mg": 0, "sup": 0, "sup9": 0}   # para as missões do passe
+# online
+const RDT := 0.1
+var net := false
+var nrng := RandomNumberGenerator.new()
+var gem_n := 0
+var net_over := ""
 
 # HUD
 var hud: Control
@@ -85,6 +91,10 @@ func _ready() -> void:
 	if auto:
 		Engine.time_scale = float(Game.arg("ts", "3"))
 	M = PMatch.new()
+	net = Game.mode == "net" and Game.match_cfg.get("net", false) and Net.room != ""
+	P.set_flip(net and not Net.host)
+	if net:
+		nrng.seed = int(Game.match_cfg.get("seed", 1))
 	if Game.arg("tower") != "":
 		Game.match_cfg = St.tower_cfg(int(Game.arg("tower")))
 	var C: Dictionary = Game.match_cfg
@@ -141,7 +151,7 @@ func _start() -> void:
 	banner(str(Game.match_cfg.get("title", Game.L("DUELO DE PORTAIS!", "PORTAL DUEL!"))), UI.YEL)
 	Sfx.play("scan")
 	await wait(1.0)
-	start_turn("p")
+	start_turn(str(Game.match_cfg.get("first", "p")) if net else "p")
 
 func alive() -> bool:
 	return is_inside_tree() and M.winner == ""
@@ -200,12 +210,12 @@ func start_turn(side: String) -> void:
 		await wait(0.7)
 		var o := P.other(side)
 		if not M.can_throw(o) and not M.units[o].any(func(u): return u.state == "field"):
-			finish_match("p" if M.caps.p.size() >= M.caps.a.size() else "a")
+			finish_match("p" if M.caps.p.size() > M.caps.a.size() or (M.caps.p.size() == M.caps.a.size() and (not net or Net.host)) else "a")
 			return
 		start_turn(o)
 		return
 	_hud_all()
-	if side == "p":
+	if side == "p" or net:
 		gems_fill(2)
 	if side == "p" and not auto:
 		if M.units.p[sel].state != "tray":
@@ -266,6 +276,8 @@ func set_phase(first: String) -> void:
 		_hud_top()
 		if s == "p" and not auto:
 			await human_set()
+		elif net and s == "a":
+			await _net_gate()
 		else:
 			await ai_set_gate(s)
 		if not alive():
@@ -290,6 +302,8 @@ func ai_set_gate(side: String) -> Dictionary:
 	var ch := M.ai_gate_choice(side)
 	var gid: String = M.hand[side][ch.hi]
 	M.hand[side].remove_at(ch.hi)
+	if net and side == "p":
+		Net.send(["g", gid, ch.slot])
 	msg(Game.L("O rival jogou uma Carta Portal.", "The rival placed a Portal Card.") if side == "a" else Game.L("Você jogou uma Carta Portal.", "You placed a Portal Card."))
 	aim = P.SLOTS[ch.slot]
 	lock = -1
@@ -343,6 +357,8 @@ func place_gate_card(hi: int) -> void:
 	_hud_all()
 	M.hand.p.remove_at(hi)
 	gate_used = true
+	if net:
+		Net.send(["g", gid, slot])
 	await toss_card("p", gid, slot)
 	if set_mode:
 		phase = "wait"
@@ -507,6 +523,8 @@ func judge_ring(R: Dictionary) -> void:
 	elif R.ring_on and abs(s - 1) <= win * 2.4:
 		q = 1
 	R.q = q
+	if R.has("rec"):
+		R.rec.ev.append([snappedf(R.rt, 0.01), "q", q])
 	var pos: Vector3 = ball.g.position + Vector3(0, 1.0, 0) if ball else Vector3.ZERO
 	if q == 2:
 		banner(Game.L("ABERTURA PERFEITA!", "PERFECT OPEN!"), Color("#7dffa8"))
@@ -528,14 +546,14 @@ func hand_pos(side: String) -> Vector3:
 	var f := h.global_transform.basis.z
 	return h.global_position + Vector3(0, 1.15, 0) + f * 0.45 + h.global_transform.basis.x * -0.3
 
-func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary) -> void:
+func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary, rp = null) -> void:
 	var st: Vector2 = P.START[side]
 	var k := P.kin(u.cid, S)
 	var h: Beast = heroes[side]
 	h.rotation.y = th
 	if ball:
 		ball.g.queue_free()
-	ball = W.make_sphere(u.cid, str(St.ball().c) if side == "p" else "el")
+	ball = W.make_sphere(u.cid, str(St.ball().c) if side == "p" else (str(Game.match_cfg.get("foe_ball", "el")) if net else "el"))
 	add_child(ball.g)
 	ball.g.scale = Vector3.ONE * HELD_S
 	ball.g.position = hand_pos(side)
@@ -563,11 +581,19 @@ func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary) -
 	var b := P.mk_ball(k, st, th, p * k.vmax, side)
 	roll = {"b": b, "k": k, "side": side, "u": u, "pressed": false, "q": 0, "ring_on": false, "ring_s": 2.4,
 		"impact": S.impact, "y": P.BR + 0.45, "vy": -3.2, "bn": 0, "spin": P.SPIN if side == "p" and not auto else 0.0,
-		"tr": 0.0, "gem": 0, "v0": max(0.1, p * k.vmax), "no_open": false, "dmg": 0, "ride": null, "ai_at": -1.0}
+		"tr": 0.0, "gem": 0, "v0": max(0.1, p * k.vmax), "no_open": false, "dmg": 0, "ride": null, "ai_at": -1.0, "rt": 0.0}
+	if net and side == "p":
+		roll.rec = {"p": [], "n": 0, "ev": [], "u": M.units.p.find(u), "sh": maxi(0, P.SHOTS.find(S)), "th": th, "pw": p, "tg": lock, "ax": aim.x, "az": aim.y}
+	if rp != null:
+		roll.rep = rp
+		roll.spin = 0.0
+		roll.ei = 0
 	_hud_all()
 	var R = await sig_roll
 	if not alive():
 		return
+	if R.has("rec"):
+		_net_send_throw(R)
 	await after_roll(R)
 
 func _process(dt: float) -> void:
@@ -588,7 +614,13 @@ func _process(dt: float) -> void:
 		if mv != Vector2.ZERO:
 			move_aim(mv.x * dt * 7.0, mv.y * dt * 7.0)
 	if roll != null:
-		_roll_frame(dt)
+		if roll.has("rep"):
+			_rep_frame(roll, dt)
+		else:
+			var R0: Dictionary = roll
+			_roll_frame(dt)
+			if R0.has("rec"):
+				_rec_frame(R0, dt)
 	_gems_frame(dt)
 	_clock_frame(dt)
 	_cam_frame(dt)
@@ -631,6 +663,8 @@ func _roll_frame(dt: float) -> void:
 		var evs := b.ev.duplicate()
 		b.ev.clear()
 		for e in evs:
+			if R.has("rec"):
+				_rec_ev(R, e)
 			_roll_event(R, e)
 	if b.ride_hit:
 		b.ride_hit = false
@@ -746,7 +780,10 @@ func _on_direct_hit(R: Dictionary, e: Dictionary) -> void:
 	var u: Dictionary = e.u
 	if u.state != "field" or u.pos == null:
 		return
-	var dmg := P.hit_damage(u, e.v, int(R.k.st.vel))
+	var dmg := P.hit_damage(u, e.v, int(R.k.st.vel)) if not e.has("fix") else int(e.fix)
+	if R.has("rec"):
+		var us: String = "p" if M.units.p.has(u) else "a"
+		R.rec.ev.append([snappedf(R.rt, 0.01), "x", us, M.units[us].find(u), dmg])
 	M.dmg_d[R.side] += dmg
 	u.dmg += dmg
 	R.no_open = true
@@ -788,6 +825,8 @@ func _bonus_hud(R: Dictionary) -> void:
 
 # ---------- Dragão Titã ----------
 func _start_ride(R: Dictionary) -> void:
+	if R.has("rec"):
+		R.rec.ev.append([snappedf(R.rt, 0.01), "r"])
 	R.ride = {"ph": "ride", "t": 0.0, "off": 0.0}
 	R.y = P.BR
 	R.vy = 0
@@ -827,6 +866,8 @@ func _ride_frame(R: Dictionary, dt: float) -> void:
 			o.got = true
 			o.dead = 0.0
 			R.gem += P.GEM_V
+			if R.has("rec"):
+				R.rec.ev.append([snappedf(R.rt, 0.01), "o", W.tit_orbs.find(o)])
 			var at: Vector3 = o.n.global_position
 			Env3D.burst(self, at, Color("#ffd23f"), 16, 3.0)
 			pop3d("+%d" % P.GEM_V, at, UI.GOLD)
@@ -837,6 +878,8 @@ func _ride_frame(R: Dictionary, dt: float) -> void:
 			Q.t = 0.0
 			Q.p0 = p
 			R.gem += P.TIT_JUMP
+			if R.has("rec"):
+				R.rec.ev.append([snappedf(R.rt, 0.01), "rj"])
 			W.tit_roar = 1.0
 			Sfx.play("launch")
 			Sfx.play("roar")
@@ -847,12 +890,14 @@ func _ride_frame(R: Dictionary, dt: float) -> void:
 	else:
 		Q.t += dt / 0.8
 		var q: float = min(1.0, Q.t)
-		var L0 := P.TIT_L
+		var L0 := P.tl()
 		var p0: Vector3 = Q.p0
 		ball.g.position = Vector3(p0.x + (L0.x - p0.x) * q, p0.y * (1 - q) + sin(q * PI) * 2.6 + P.BR * q, p0.z + (L0.y - p0.z) * q)
 		ball.spin.rotation.x -= dt * 12
 		if q >= 1:
 			R.ride = null
+			if R.has("rec"):
+				R.rec.ev.append([snappedf(R.rt, 0.01), "rl"])
 			R.y = P.BR
 			R.vy = 2.2
 			var b: PMatch.Ball = R.b
@@ -866,9 +911,18 @@ func _ride_frame(R: Dictionary, dt: float) -> void:
 
 # ---------- gemas no campo ----------
 func gems_fill(n: int) -> void:
-	gems = gems.filter(func(G): return not G.gone)
+	gems = gems.filter(func(G): return not G.gone and not (net and G.dead > 0))
 	var spots: Array = P.GEM_SPOTS.duplicate()
-	spots.shuffle()
+	if net:
+		for i in range(spots.size() - 1, 0, -1):
+			var j := nrng.randi_range(0, i)
+			var tmp = spots[i]
+			spots[i] = spots[j]
+			spots[j] = tmp
+		if not Net.host:
+			spots = spots.map(func(q): return [-float(q[0]), -float(q[1])])
+	else:
+		spots.shuffle()
 	var add: int = min(n, P.GEM_MAX - gems.size())
 	for sp in spots:
 		if add <= 0:
@@ -887,7 +941,8 @@ func gems_fill(n: int) -> void:
 		g.position = Vector3(x, 0, z)
 		g.scale = Vector3.ONE * 0.01
 		add_child(g)
-		gems.append({"n": g, "x": x, "z": z, "born": 0.0, "dead": 0.0, "gone": false, "ph": randf() * 6})
+		gems.append({"n": g, "x": x, "z": z, "born": 0.0, "dead": 0.0, "gone": false, "ph": randf() * 6, "id": gem_n})
+		gem_n += 1
 
 func _gems_frame(dt: float) -> void:
 	for G in gems:
@@ -916,6 +971,12 @@ func _gem_check(R: Dictionary) -> void:
 	for G in gems:
 		if G.dead > 0 or G.gone or Vector2(G.x, G.z).distance_to(Vector2(b.x, b.z)) > 0.66 or R.y > 1.5:
 			continue
+		if R.has("rec"):
+			R.rec.ev.append([snappedf(R.rt, 0.01), "g", int(G.id)])
+		_gem_take(R, G)
+
+func _gem_take(R: Dictionary, G: Dictionary) -> void:
+	if true:
 		G.dead = 0.0001
 		R.gem += P.GEM_V
 		var at := Vector3(G.x, 0.6, G.z)
@@ -933,7 +994,9 @@ func after_roll(R: Dictionary) -> void:
 	var u: Dictionary = R.u
 	var side: String = R.side
 	var b: PMatch.Ball = R.b
-	var slot := M.slot_at(b.x, b.z)
+	var slot := M.slot_at(b.x, b.z) if not R.has("fs") else int(R.fs)
+	if slot >= 0 and M.field[slot] == null:
+		slot = -1
 	if slot < 0:
 		msg(Game.L("A esfera não parou num portal e foi para os usados. A vez passa.", "The sphere missed the portals and went to the used pile. Turn passes.") if side == "p" else Game.L("A esfera do rival errou os portais e foi para os usados.", "The rival's sphere missed and went to the used pile."))
 		banner(Game.L("ERROU O PORTAL", "MISSED"), Color("#ff8a8a"))
@@ -1233,8 +1296,12 @@ func battle(slot: int, attacker: String) -> void:
 			if has:
 				if s == "p" and not auto:
 					id = await _player_pick_hab(B)
+				elif net and s == "a":
+					id = await _net_hab()
 				else:
 					id = M.ai_pick_hab(B, s)
+				if net and s == "p":
+					Net.send(["h", id if id != null else ""])
 			if not alive():
 				return
 			if id != null and id != "":
@@ -1395,6 +1462,9 @@ func _super_move(B: Dictionary, win: String, lose: String) -> void:
 func ai_turn(side: String = "a") -> void:
 	if not alive():
 		return
+	if net and side == "a":
+		await _net_turn()
+		return
 	phase = "wait"
 	cam_mode = "aimA" if side == "a" else "aim"
 	var plan := M.ai_best_plan(side)
@@ -1417,7 +1487,7 @@ func ai_turn(side: String = "a") -> void:
 	var land := -1
 	var bd := 1e9
 	for i in M.field_slots():
-		var d: float = P.SLOTS[i].distance_to(P.TIT_L)
+		var d: float = P.SLOTS[i].distance_to(P.tl())
 		if d < bd:
 			bd = d
 			land = i
@@ -1501,6 +1571,8 @@ func finish_match(w: String) -> void:
 	M.winner = w
 	phase = "over"
 	M.turn = ""
+	if net:
+		Net.leave()
 	_hud_all()
 	Sfx.play("win" if w == "p" else "lose")
 	var rw := _rewards(w)
@@ -1615,7 +1687,7 @@ func _cam_goal() -> Array:
 		if Q.ph == "ride":
 			tg = W.tit_tangent(min(0.999, Q.t))
 		else:
-			tg = Vector3(P.TIT_L.x - Q.p0.x, 0, P.TIT_L.y - Q.p0.z).normalized()
+			tg = Vector3(P.tl().x - Q.p0.x, 0, P.tl().y - Q.p0.z).normalized()
 		var hz: float = max(0.001, Vector2(tg.x, tg.z).length())
 		var fx := tg.x / hz
 		var fz := tg.z / hz
@@ -2491,6 +2563,13 @@ func _player_pick_hab(B: Dictionary):
 	ps.pressed.connect(func(): sig_hab.emit(""))
 	h.add_child(ps)
 	v.add_child(h)
+	if net:
+		var lbl := UI.label(Game.L("Você tem 20 s para decidir.", "You have 20 s to decide."), 14, Color(1, 1, 1, 0.7))
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(lbl)
+		get_tree().create_timer(20.0).timeout.connect(func():
+			if is_instance_valid(v) and v.is_inside_tree():
+				sig_hab.emit(""))
 	var id2 = await sig_hab
 	_close_modal()
 	return id2 if id2 != "" else null
@@ -2560,6 +2639,21 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 		bh.add_child(mn0)
 		v.add_child(bh)
 		return
+	if net:
+		if net_over != "":
+			var no := UI.label(net_over, 17, UI.GOLD, "title", 4)
+			no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(no)
+		var ag := UI.button(Game.L("Buscar outro duelo", "Find another duel"), "yellow", 20)
+		ag.pressed.connect(func():
+			Game.nav = {"do": "online"}
+			Game.goto("menu"))
+		bh.add_child(ag)
+		var mn1 := UI.button("Menu", "navy", 20)
+		mn1.pressed.connect(func(): Game.goto("menu"))
+		bh.add_child(mn1)
+		v.add_child(bh)
+		return
 	var again := UI.button(Game.L("Jogar de novo", "Play again"), "yellow", 20)
 	again.pressed.connect(func(): Game.goto("arena"))
 	bh.add_child(again)
@@ -2585,8 +2679,19 @@ func _ask_quit() -> void:
 	var bh := UI.hbox(10)
 	bh.alignment = BoxContainer.ALIGNMENT_CENTER
 	var y := UI.button(Game.L("Sair", "Leave"), "red", 20)
+	if net:
+		var wl := UI.label(Game.L("Sair agora conta como derrota.", "Leaving now counts as a defeat."), 16, Color(1, 1, 1, 0.75))
+		wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(wl)
 	y.pressed.connect(func():
 		Engine.time_scale = 1.0
+		if net:
+			Net.send(["ff"])
+			M.winner = "a"
+			_rewards("a")
+			Net.leave()
+			Game.goto("menu")
+			return
 		Game.last_result = {"w": "a", "win": false, "quit": true, "caps": [M.caps.p.size(), M.caps.a.size()]}
 		if Game.match_cfg.has("back"):
 			Game.goto(str(Game.match_cfg.back))
@@ -2600,6 +2705,290 @@ func _ask_quit() -> void:
 			_gate_hand())
 	bh.add_child(n)
 	v.add_child(bh)
+
+# =========================================================
+#  ONLINE: jogadas do rival chegam pelo servidor
+# =========================================================
+func _foe_left(why: String) -> void:
+	if M.winner != "":
+		return
+	net_over = why
+	banner(Game.L("O RIVAL SAIU", "RIVAL LEFT"), UI.GOLD)
+	msg(why)
+	await wait(0.8)
+	finish_match("p")
+
+func _net_act(want: Array) -> Array:
+	while alive():
+		var a: Array = await Net.next(150.0)
+		if not alive():
+			return []
+		if a.is_empty():
+			continue
+		match str(a[0]):
+			"ff":
+				_foe_left(Game.L("O rival desistiu. Vitória por W.O.!", "The rival gave up. You win by forfeit!"))
+				return []
+			"bye":
+				_foe_left(Game.L("O rival saiu da partida. Vitória por W.O.!", "The rival left the match. You win by forfeit!"))
+				return []
+			"late":
+				_foe_left(Game.L("O rival parou de responder. Vitória por W.O.!", "The rival stopped responding. You win by forfeit!"))
+				return []
+		if want.has(str(a[0])):
+			return a
+		push_warning("online: jogada inesperada " + str(a))
+	return []
+
+func _net_gate() -> bool:
+	cam_mode = "aimA"
+	msg(Game.L("%s está escolhendo uma Carta Portal…", "%s is choosing a Portal Card…") % str(Game.match_cfg.get("ai_name", "Rival")))
+	var a := await _net_act(["g"])
+	if a.size() < 3:
+		return false
+	var gid := str(a[1])
+	var slot := 8 - int(a[2])
+	var hi: int = M.hand.a.find(gid)
+	if slot < 0 or slot > 8 or M.field[slot] != null:
+		return false
+	if hi >= 0:
+		M.hand.a.remove_at(hi)
+	elif not Data.GATES.has(gid):
+		return false
+	msg(Game.L("O rival jogou uma Carta Portal.", "The rival placed a Portal Card."))
+	aim = P.SLOTS[slot]
+	await toss_card("a", gid, slot)
+	_hud_all()
+	return true
+
+func _net_turn() -> void:
+	phase = "wait"
+	cam_mode = "aimA"
+	msg(Game.L("Vez de %s…", "%s's turn…") % str(Game.match_cfg.get("ai_name", "Rival")))
+	while alive():
+		var a := await _net_act(["g", "t"])
+		if a.is_empty():
+			return
+		if a[0] == "g":
+			# o rival colocou um portal no meio da vez: volta a esperar o arremesso
+			var gid := str(a[1])
+			var slot := 8 - int(a[2])
+			if slot >= 0 and slot <= 8 and M.field[slot] == null:
+				var hi: int = M.hand.a.find(gid)
+				if hi >= 0:
+					M.hand.a.remove_at(hi)
+				aim = P.SLOTS[slot]
+				await toss_card("a", gid, slot)
+				_hud_all()
+			continue
+		if a.size() > 1 and a[1] is Dictionary:
+			await _net_replay(a[1])
+			return
+
+func _net_hab():
+	if not M.habs.a.any(func(h): return not h.used):
+		return null
+	msg(Game.L("%s está escolhendo uma habilidade…", "%s is choosing an ability…") % str(Game.match_cfg.get("ai_name", "Rival")))
+	var a := await _net_act(["h"])
+	if a.size() < 2:
+		return null
+	var id := str(a[1])
+	return id if id != "" and M.habs.a.any(func(h): return h.id == id and not h.used) else null
+
+func _rec_frame(R: Dictionary, dt: float) -> void:
+	R.rt += dt
+	while R.rt >= R.rec.n * RDT:
+		_rec_push(R)
+
+func _rec_push(R: Dictionary) -> void:
+	if ball == null:
+		return
+	var p: Vector3 = ball.g.position
+	R.rec.p.append_array([roundi(p.x * 100), roundi(p.y * 100), roundi(p.z * 100)])
+	R.rec.n += 1
+
+func _rec_ev(R: Dictionary, e: Dictionary) -> void:
+	var t2 := snappedf(R.rt, 0.01)
+	match e.t:
+		"jump":
+			R.rec.ev.append([t2, "jump", int(e.i), 1 if e.first else 0])
+		"land":
+			R.rec.ev.append([t2, "land", snappedf(float(e.h), 0.01)])
+		"turbo":
+			R.rec.ev.append([t2, "turbo", int(e.i)])
+		"bump":
+			R.rec.ev.append([t2, "bump", int(e.i), 1 if e.first else 0])
+
+func _net_send_throw(R: Dictionary) -> void:
+	_rec_push(R)
+	var A: Array = R.rec.p
+	var d := PackedStringArray()
+	for i in A.size():
+		d.append(str(A[i] if i < 3 else A[i] - A[i - 3]))
+	var b: PMatch.Ball = R.b
+	Net.send(["t", {"u": R.rec.u, "sh": R.rec.sh, "th": snappedf(R.rec.th, 0.0001), "p": snappedf(R.rec.pw, 0.0001), "tg": R.rec.tg,
+		"ax": snappedf(R.rec.ax, 0.01), "az": snappedf(R.rec.az, 0.01), "s": ",".join(d), "ev": R.rec.ev,
+		"e": {"x": snappedf(b.x, 0.001), "z": snappedf(b.z, 0.001), "sl": M.slot_at(b.x, b.z), "gem": int(R.gem), "q": int(R.q), "pr": 1 if R.pressed else 0, "no": 1 if R.no_open else 0}}])
+
+func _net_replay(rec: Dictionary) -> void:
+	var ui := int(rec.get("u", -1))
+	if ui < 0 or ui >= M.units.a.size() or M.units.a[ui].state != "tray":
+		push_warning("online: arremesso inválido")
+		return
+	var u: Dictionary = M.units.a[ui]
+	var raw := str(rec.get("s", "")).split(",")
+	if raw.size() < 3:
+		return
+	var pts := []
+	var x := 0.0
+	var y := 0.0
+	var z := 0.0
+	var i := 0
+	while i + 2 < raw.size():
+		x += float(raw[i])
+		y += float(raw[i + 1])
+		z += float(raw[i + 2])
+		pts.append(Vector3(-x / 100.0, y / 100.0, -z / 100.0))
+		i += 3
+	var S: Dictionary = P.SHOTS[clampi(int(rec.get("sh", 0)), 0, P.SHOTS.size() - 1)]
+	msg("%s %s %s…" % [str(Game.match_cfg.get("ai_name", "Rival")), Game.L("arremessa", "throws"), Data.cname(u.cid)])
+	var tg := int(rec.get("tg", -1))
+	var to := P.SLOTS[8 - tg] if tg >= 0 and tg <= 8 else Vector2(-float(rec.get("ax", 0)), -float(rec.get("az", 0)))
+	await _ai_aim_to(to, 0.45)
+	await wait(0.2)
+	if not alive():
+		return
+	var E: Dictionary = rec.get("e", {})
+	var rp := {"s": pts, "ev": (rec.get("ev", []) as Array).filter(func(v): return v is Array and v.size() >= 2),
+		"e": {"x": -float(E.get("x", 0)), "z": -float(E.get("z", 0)), "sl": (8 - int(E.sl)) if int(E.get("sl", -1)) >= 0 else -1, "gem": int(E.get("gem", 0)), "q": int(E.get("q", 0)), "pr": int(E.get("pr", 0)) == 1, "no": int(E.get("no", 0)) == 1}}
+	phase = "roll"
+	_hud_all()
+	await do_throw("a", u, float(rec.get("th", 0)) + PI, clampf(float(rec.get("p", 0.5)), 0.04, 1.0), S, rp)
+
+func _rep_frame(R: Dictionary, dt: float) -> void:
+	if ball == null:
+		return
+	var Q: Dictionary = R.rep
+	var S: Array = Q.s
+	var N := S.size()
+	R.rt += dt
+	var tt: float = R.rt / RDT
+	var i: int = mini(N - 1, floori(tt))
+	var f: float = minf(1.0, tt - i)
+	var g := func(k: int) -> Vector3: return S[clampi(k, 0, N - 1)]
+	var p0: Vector3 = g.call(i - 1)
+	var p1: Vector3 = g.call(i)
+	var p2: Vector3 = g.call(i + 1)
+	var p3: Vector3 = g.call(i + 2)
+	var f2 := f * f
+	var f3 := f2 * f
+	var pos := 0.5 * (2.0 * p1 + (p2 - p0) * f + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * f2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * f3)
+	pos.y = maxf(P.BR * 0.9, pos.y)
+	var b: PMatch.Ball = R.b
+	var kk := minf(1.0, dt * 10)
+	b.vx += ((p2.x - p1.x) / RDT - b.vx) * kk
+	b.vz += ((p2.z - p1.z) / RDT - b.vz) * kk
+	b.x = pos.x
+	b.z = pos.z
+	R.y = pos.y
+	ball.g.position = pos
+	var sp := b.speed()
+	if sp > 0.01:
+		var ax := Vector3(b.vz / sp, 0, -b.vx / sp)
+		ball.spin.global_transform.basis = Basis(ax, sp * dt / P.BR) * ball.spin.global_transform.basis
+	if sp > 0.7:
+		R.tr += dt
+		if R.tr > 0.05:
+			R.tr = 0
+			Env3D.burst(self, Vector3(b.x, 0.12, b.z), ball.col, 1, 0.25, 0.6, -0.4, 1.2)
+	if R.get("ride") == null and cam_mode == "ride":
+		cam_mode = "follow"
+	var end: bool = R.rt >= (N - 1) * RDT
+	var ev: Array = Q.ev
+	while int(R.ei) < ev.size() and (end or float(ev[R.ei][0]) <= R.rt):
+		_rep_event(R, ev[R.ei])
+		R.ei += 1
+	if end:
+		var E: Dictionary = Q.e
+		b.x = E.x
+		b.z = E.z
+		b.vx = 0
+		b.vz = 0
+		b.stop = true
+		ball.g.position = Vector3(E.x, P.BR, E.z)
+		R.gem = E.gem
+		R.q = E.q
+		R.pressed = E.pr
+		R.no_open = E.no
+		R.fs = E.sl
+		ring_node.visible = false
+		roll = null
+		if cam_mode == "ride":
+			cam_mode = "follow"
+		_hud_all()
+		sig_roll.emit(R)
+
+func _rep_event(R: Dictionary, ev: Array) -> void:
+	var k := str(ev[1])
+	var at := func(j: int): return ev[j] if ev.size() > j else 0
+	match k:
+		"jump":
+			_roll_event(R, {"t": "jump", "i": (int(at.call(2)) + 2) % 4, "first": int(at.call(3)) == 1})
+		"land":
+			_roll_event(R, {"t": "land", "h": float(at.call(2))})
+		"turbo":
+			_roll_event(R, {"t": "turbo", "i": 1 - int(at.call(2))})
+		"bump":
+			_roll_event(R, {"t": "bump", "i": int(at.call(2)) ^ 1, "first": int(at.call(3)) == 1})
+		"x":
+			var us := "a" if str(at.call(2)) == "p" else "p"
+			var ix := int(at.call(3))
+			if ix >= 0 and ix < M.units[us].size():
+				_on_direct_hit(R, {"t": "hit", "u": M.units[us][ix], "v": 0.0, "fix": maxi(0, int(at.call(4)))})
+		"g":
+			for G in gems:
+				if int(G.get("id", -1)) == int(at.call(2)) and G.dead <= 0 and not G.gone:
+					_gem_take(R, G)
+					break
+		"q":
+			R.pressed = true
+			R.q = int(at.call(2))
+			var pos: Vector3 = ball.g.position + Vector3(0, 1.0, 0)
+			if R.q == 2:
+				banner(Game.L("ABERTURA PERFEITA!", "PERFECT OPEN!"), Color("#7dffa8"))
+				pop3d("+50", pos, Color("#7dffa8"))
+			elif R.q == 1:
+				banner(Game.L("BOA ABERTURA", "GOOD OPEN"), UI.CYAN)
+				pop3d("+20", pos, UI.CYAN)
+		"r":
+			W.reset_orbs()
+			banner(Game.L("RIVAL SUBIU NO TITÃ!", "RIVAL RIDES THE TITAN!"), Color("#ff5fe0"))
+			Sfx.play("riser")
+			Sfx.play("roar")
+			W.tit_roar = 0.8
+			shake(0.06, 0.3)
+		"o":
+			var oi := int(at.call(2))
+			if oi >= 0 and oi < W.tit_orbs.size() and not W.tit_orbs[oi].got:
+				var o: Dictionary = W.tit_orbs[oi]
+				o.got = true
+				o.dead = 0.0
+				R.gem += P.GEM_V
+				var op: Vector3 = o.n.global_position
+				Env3D.burst(self, op, Color("#ffd23f"), 16, 3.0)
+				pop3d("+%d" % P.GEM_V, op, UI.GOLD)
+				Sfx.play("holo")
+				_bonus_hud(R)
+		"rj":
+			R.gem += P.TIT_JUMP
+			W.tit_roar = 1.0
+			Sfx.play("launch")
+			Sfx.play("roar")
+			shake(0.12, 0.35)
+			_bonus_hud(R)
+		"rl":
+			Sfx.play("hit")
+			shake(0.1, 0.3)
 
 func _ring_build() -> void:
 	ring_node = Node3D.new()

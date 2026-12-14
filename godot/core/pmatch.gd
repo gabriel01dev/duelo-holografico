@@ -49,6 +49,15 @@ const TIT_DUR := 3.3
 const TIT_JUMP := GEM_V * 2
 const TIT_PTS := [Vector3(-WALL - 0.25, -0.45, 0), Vector3(-14.4, 0.15, 0.7), Vector3(-18.4, 1.8, -0.9), Vector3(-20.3, 3.7, -6.2), Vector3(-18.7, 5.2, -11.9), Vector3(-14.4, 5.9, -15.4), Vector3(-11.0, 5.7, -16.0)]
 static var TIT_AIM := Vector2(-(WALL - 0.55), 0)
+static var TSG := 1.0      # -1: online como convidado (o Titã fica do outro lado, igual ao do anfitrião)
+
+static func set_flip(f: bool) -> void:
+	TSG = -1.0 if f else 1.0
+	TIT_AIM = Vector2(-(WALL - 0.55) * TSG, 0)
+
+## saída do Titã (espelhada no convidado)
+static func tl() -> Vector2:
+	return TIT_L * TSG
 
 const SHOTS := [
 	{"id": "normal", "n": ["Normal", "Normal"], "d": ["Equilibrado e fácil de acertar", "Balanced and easy to land"], "per": 1.75, "zw": 0.065, "vm": 1.0, "dk": 1.0, "curve": 0, "impact": false},
@@ -242,18 +251,18 @@ func titan_exit(b: Ball) -> void:
 	var best := -1
 	var bd := 1e9
 	for i in field_slots():
-		var d: float = SLOTS[i].distance_to(TIT_L)
+		var d: float = SLOTS[i].distance_to(tl())
 		if d < bd:
 			bd = d
 			best = i
 	var T: Vector2 = SLOTS[best] if best >= 0 else Vector2.ZERO
-	var d2: float = max(0.5, T.distance_to(TIT_L))
+	var d2: float = max(0.5, T.distance_to(tl()))
 	b.curve = 0
 	var v := sqrt(2 * b.dec * d2)
-	b.x = TIT_L.x
-	b.z = TIT_L.y
-	b.vx = (T.x - TIT_L.x) / d2 * v
-	b.vz = (T.y - TIT_L.y) / d2 * v
+	b.x = tl().x
+	b.z = tl().y
+	b.vx = (T.x - tl().x) / d2 * v
+	b.vz = (T.y - tl().y) / d2 * v
 	b.rode = true
 	b.ride_hit = true
 
@@ -368,7 +377,7 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			b.bb |= (1 << i)
 			b.ev.append({"t": "bump", "i": i, "first": first2})
 	var r := sqrt(b.x * b.x + b.z * b.z)
-	if not in_air and not b.rode and not b.no_ride and r > WALL - 0.08 and b.x < 0 and abs(b.z - TIT_GZ) < TIT_GW and sp > 0.5:
+	if not in_air and not b.rode and not b.no_ride and r > WALL - 0.08 and b.x * TSG < 0 and abs(b.z - TIT_GZ) < TIT_GW and sp > 0.5:
 		titan_exit(b)
 		return
 	if r > WALL:

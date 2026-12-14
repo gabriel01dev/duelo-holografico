@@ -1099,11 +1099,11 @@ func wal_ready() -> bool:
 	return await wal_sync()
 
 # ================= conta =================
-func api(path: String, body = null, cred: Dictionary = {}) -> Dictionary:
+func api(path: String, body = null, cred: Dictionary = {}, tmo: float = 15.0) -> Dictionary:
 	if offline:
 		return {"ok": false, "e": "rede"}
 	var rq := HTTPRequest.new()
-	rq.timeout = 15.0
+	rq.timeout = tmo
 	add_child(rq)
 	var h := PackedStringArray(["x-code: " + str(cred.get("code", prof.code)), "x-key: " + str(cred.get("k", acc.k))])
 	var err: int

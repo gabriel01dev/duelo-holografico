@@ -61,7 +61,10 @@ func build() -> void:
 	_ramps()
 	_turbos()
 	_bumps()
+	var c0 := get_child_count()
 	_titan()
+	if P.TSG < 0:
+		_flip_titan(c0)
 	_deco()
 	_aim()
 	for s in ["p", "a"]:
@@ -134,7 +137,7 @@ func _walls() -> void:
 		var p1 := Vector2(cos(a1), sin(a1)) * rw / cos(PI / 8)
 		var segs: Array = [[p0, p1]]
 		var mid := (p0 + p1) / 2
-		if mid.x < -rw * 0.9:
+		if mid.x * P.TSG < -rw * 0.9:
 			# lado esquerdo: abre o arco do Titã
 			var g0 := Vector2(p0.x, P.TIT_GZ - P.TIT_GW - 0.3)
 			var g1 := Vector2(p0.x, P.TIT_GZ + P.TIT_GW + 0.3)
@@ -697,6 +700,20 @@ func _titan() -> void:
 		add_child(g)
 		tit_orbs.append({"n": g, "u": u, "off": off, "got": false, "dead": 0.0})
 
+## online como convidado: gira o Titã para o outro lado do campo (igual ao que o anfitrião vê)
+func _flip_titan(c0: int) -> void:
+	var R := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	for i in range(c0, get_child_count()):
+		var ch := get_child(i)
+		if ch is Node3D:
+			ch.transform = R * ch.transform
+	for i in tit_samples.size():
+		var v: Vector3 = tit_samples[i]
+		tit_samples[i] = Vector3(-v.x, v.y, -v.z)
+	for w in tit_wings:
+		w.ax = Vector3(-w.ax.x, w.ax.y, -w.ax.z)
+		w.rb = Basis(Vector3.UP, PI)
+
 func reset_orbs() -> void:
 	for o in tit_orbs:
 		o.got = false
@@ -897,7 +914,7 @@ func _process(dt: float) -> void:
 		tit_jaw.rotation.x = lerp(tit_jaw.rotation.x, open, min(1.0, dt * 8))
 		for w in tit_wings:
 			var a: float = sin(t * 1.4) * 0.22
-			w.n.transform.basis = Basis(w.ax, a * w.sg)
+			w.n.transform.basis = Basis(w.ax, a * w.sg) * w.get("rb", Basis())
 		for e in tit_eyes:
 			Env3D.set_glow_alpha(e, 0.7 + 0.3 * sin(t * 4))
 	for o in tit_orbs:

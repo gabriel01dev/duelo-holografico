@@ -46,6 +46,10 @@ static func mark_ok() -> void:
 	var st := _rd(DIR + "/state.json")
 	if int(st.get("ok", 0)) != Game.VERSION:
 		_wr(DIR + "/state.json", {"ok": Game.VERSION})
+	# sobra da troca de executável feita pelo app antigo do Windows
+	var old_exe := OS.get_executable_path() + ".old"
+	if OS.get_name() == "Windows" and FileAccess.file_exists(old_exe):
+		DirAccess.remove_absolute(old_exe)
 	var keep := str(_rd(DIR + "/ready.json").get("file", "")).get_file()
 	var da := DirAccess.open(DIR)
 	if da:

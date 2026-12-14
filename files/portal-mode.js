@@ -31,16 +31,22 @@
   const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
   /* ============ dados do modo ============ */
-  const ELC = { fogo: '#ff5a36', agua: '#3b9dff', ar: '#d8f6ff', terra: '#d0954f' };
-  const ELN = { fogo: ['Fogo', 'Fire'], agua: ['Água', 'Water'], ar: ['Ar', 'Air'], terra: ['Terra', 'Earth'] };
+  const ELC = { fogo: '#ff5a36', agua: '#3b9dff', ar: '#d8f6ff', terra: '#d0954f', luz: '#fff1a6', trevas: '#9b6bff' };
+  const ELN = { fogo: ['Fogo', 'Fire'], agua: ['Água', 'Water'], ar: ['Ar', 'Air'], terra: ['Terra', 'Earth'], luz: ['Luz', 'Light'], trevas: ['Trevas', 'Dusk'] };
+  const ELS = ['fogo', 'agua', 'ar', 'terra', 'luz', 'trevas'];
+  /* 6 atributos: Luz e Trevas entram como segundo atributo de algumas criaturas */
+  const EL_X = { c5: 'trevas', c6: 'trevas', c7: 'trevas', c8: 'trevas', c2: 'luz', c9: 'luz', c13: 'luz', c15: 'luz' };
+  const els = cid => { const e = ((CARD()[cid] || {}).el || []).slice(); if (EL_X[cid] && !e.includes(EL_X[cid])) e.push(EL_X[cid]); return e; };
   const ELSVG = {
     fogo: '<path d="M12 2c1.2 4 6.5 6 6.5 12a6.5 6.5 0 0 1-13 0c0-3 1.8-5.2 3.2-6.4 0 2.2 1 3.4 2.3 3.6C10.6 8 10 5 12 2z" fill="currentColor"/>',
     agua: '<path d="M12 2.5c3 4.6 7 8.6 7 12.7a7 7 0 0 1-14 0c0-4.1 4-8.1 7-12.7z" fill="currentColor"/>',
     ar: '<path d="M3 8.5c3.5-2.6 7 2.6 11 0 2-1.3 4-1.3 6.5 0M3 13c3.5-2.6 7 2.6 11 0 2-1.3 4-1.3 6.5 0M3 17.5c3.5-2.6 7 2.6 11 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
     terra: '<path d="M1.5 20.5 8.5 7l4.2 6.2L16 9l6.5 11.5z" fill="currentColor"/>',
+    luz: '<path d="M12 1.5l2.2 6.3 6.3 2.2-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z" fill="currentColor"/>',
+    trevas: '<path d="M15.5 2.5a9.5 9.5 0 1 0 6 16.8A8 8 0 0 1 15.5 2.5z" fill="currentColor"/>',
   };
   const elSvg = (e, cls) => `<svg class="${cls || 'px-eli'}" viewBox="0 0 24 24" aria-hidden="true">${ELSVG[e] || ''}</svg>`;
-  const elChips = (cid, full) => ((CARD()[cid] || {}).el || []).map(e => `<span class="px-elc" style="--ec:${ELC[e] || '#fff'}">${elSvg(e)}${full ? `<b>${esc(elN(e))}</b>` : ''}</span>`).join('');
+  const elChips = (cid, full) => els(cid).map(e => `<span class="px-elc" style="--ec:${ELC[e] || '#fff'}">${elSvg(e)}${full ? `<b>${esc(elN(e))}</b>` : ''}</span>`).join('');
   const TRC = { vale: '#74e08f', sombra: '#b98cff', dunas: '#ffb547', abismo: '#33d6cb', neutra: '#cfdbe6' };
   const TRN = { vale: ['Guardiões do Vale', 'Vale Guardians'], sombra: ['Legião das Sombras', 'Shadow Legion'], dunas: ['Nômades das Dunas', 'Dune Nomads'], abismo: ['Clã das Profundezas', 'Deep Clan'], neutra: ['Neutra', 'Neutral'] };
   const elN = e => L(...(ELN[e] || [e, e]));
@@ -61,10 +67,26 @@
     l11: { en: 'Chamber of Silence', fx: 'silence' },
     l12: { en: 'Stormy Ruins', fx: 'under', v: 120 },
   };
+  /* Bônus por atributo de cada portal (fogo, água, ar, terra, luz, trevas) */
+  const GB = {
+    l1: [20, 60, 10, 100, 40, 30], l2: [100, 0, 50, 40, 30, 60], l3: [10, 100, 40, 30, 60, 20], l4: [50, 30, 100, 10, 60, 20],
+    l5: [30, 20, 10, 40, 0, 80], l6: [60, 0, 40, 50, 50, 10], l7: [10, 50, 30, 60, 40, 0], l8: [0, 70, 20, 30, 10, 50],
+    l9: [40, 40, 40, 40, 80, 40], l10: [30, 30, 60, 30, 50, 40], l11: [40, 40, 40, 40, 40, 90], l12: [60, 20, 40, 50, 30, 30],
+  };
+  for (const id in GB) GATES[id].b = Object.fromEntries(ELS.map((e, i) => [e, GB[id][i]]));
+  /* Nível do portal: Bronze (afinidade), Prata (tribo) e Ouro (efeito especial). O deck leva 1 de cada */
+  const TIERS = ['bronze', 'prata', 'ouro'];
+  const TIERN = { bronze: ['Bronze', 'Bronze'], prata: ['Prata', 'Silver'], ouro: ['Ouro', 'Gold'] };
+  const TIERC = { bronze: '#e0915a', prata: '#cfe3f2', ouro: '#ffd166' };
+  const gTier = id => { const n = +String(id).slice(1); return n <= 4 ? 'bronze' : n <= 8 ? 'prata' : 'ouro'; };
+  const tierN = t => L(...(TIERN[t] || [t, t]));
+  /* bônus de atributo: vale o melhor atributo da criatura */
+  const elBon = (gid, cid) => { const G = GATES[gid]; if (!G || !G.b) return 0; let v = 0; for (const e of els(cid)) v = Math.max(v, G.b[e] || 0); return v; };
+  const gateTab = (id, small) => { const G = GATES[id]; if (!G || !G.b) return ''; return `<span class="px-gtab${small ? ' sm' : ''}">${ELS.map(e => `<i style="--ec:${ELC[e]}" class="${G.b[e] >= 80 ? 'hi' : G.b[e] ? '' : 'z'}">${elSvg(e)}${G.b[e]}</i>`).join('')}</span>`; };
   const gateName = id => (EN() ? GATES[id].en : (CARD()[id] && CARD()[id].n) || id);
   function gateText(id) {
     const g = GATES[id]; if (!g) return '';
-    if (g.fx === 'el') return L('Criaturas de ' + elN(g.el) + ' +' + g.v, elN(g.el) + ' creatures +' + g.v);
+    if (g.fx === 'el') return L('Afinidade com ' + elN(g.el) + ' (+' + g.b[g.el] + ')', elN(g.el) + ' affinity (+' + g.b[g.el] + ')');
     if (g.fx === 'tr') return L(trN(g.tr) + ' +' + g.v, trN(g.tr) + ' +' + g.v);
     if (g.fx === 'swap') return L('Troca o Poder das duas criaturas', 'Swaps both creatures\' Power');
     if (g.fx === 'owner') return L('Dono do portal +' + g.v, 'Portal owner +' + g.v);
@@ -74,7 +96,7 @@
   }
   function gateShort(id) {
     const g = GATES[id]; if (!g) return '';
-    if (g.fx === 'el') return elN(g.el) + ' +' + g.v;
+    if (g.fx === 'el') return elN(g.el) + ' +' + g.b[g.el];
     if (g.fx === 'tr') return trN(g.tr).split(' ').pop() + ' +' + g.v;
     if (g.fx === 'swap') return L('Troca', 'Swap');
     if (g.fx === 'owner') return L('Dono', 'Owner') + ' +' + g.v;
@@ -89,7 +111,7 @@
     return { swap: '#ffd166', owner: '#ff8a5c', silence: '#9aa7ff', under: '#ff6fb1' }[g.fx] || '#9ef';
   }
 
-  /* Habilidades: ataques do jogo viram cartas de habilidade (uso único na partida) */
+  /* Habilidades: uso único; voltam quando as esferas usadas são recarregadas */
   const HABS = {
     a11: { en: 'Eruption', fx: 'elb', el: 'fogo' },
     a12: { en: 'Tsunami', fx: 'elb', el: 'agua' },
@@ -101,8 +123,17 @@
     a17: { en: 'Mind Maze', fx: 'cancel' },
     a19: { en: 'Phantom Blade', fx: 'nogate' },
     a20: { en: 'Convergence', fx: 'swap' },
+    x1: { en: 'Solar Flare', pt: 'Clarão Solar', fx: 'elb', el: 'luz' },
+    x2: { en: 'Eclipse Fang', pt: 'Presa do Eclipse', fx: 'elb', el: 'trevas' },
+    x3: { en: 'Frost Chains', pt: 'Correntes de Gelo', fx: 'sap' },
   };
-  const habName = id => (EN() ? HABS[id].en : (CARD()[id] && CARD()[id].n) || id);
+  /* Cor da habilidade: Vermelha (fortalece a sua), Azul (enfraquece a rival), Verde (controle). O deck leva 1 de cada */
+  const HCOLS = ['verm', 'azul', 'verde'];
+  const HCN = { verm: ['Vermelha', 'Red'], azul: ['Azul', 'Blue'], verde: ['Verde', 'Green'] };
+  const HCC = { verm: '#ff5a5a', azul: '#4aa8ff', verde: '#5ee08f' };
+  const hCor = id => { const f = (HABS[id] || {}).fx; return f === 'elb' || f === 'charge' ? 'verm' : f === 'deb' || f === 'drain' || f === 'sap' ? 'azul' : 'verde'; };
+  const hcN = c => L(...(HCN[c] || [c, c]));
+  const habName = id => (EN() ? HABS[id].en : (CARD()[id] && CARD()[id].n) || HABS[id].pt || id);
   function habText(id) {
     const h = HABS[id]; if (!h) return '';
     if (h.fx === 'elb') return L('+100 se a criatura for de ' + elN(h.el) + ' (senão +40)', '+100 if the creature is ' + elN(h.el) + ' (else +40)');
@@ -112,9 +143,10 @@
     if (h.fx === 'cancel') return L('Anula a habilidade do rival (sem ela: rival −50)', 'Cancels the rival\'s ability (if none: rival −50)');
     if (h.fx === 'nogate') return L('Anula o efeito do portal e +30', 'Cancels the portal effect and +30');
     if (h.fx === 'swap') return L('Troca o Poder atual das duas criaturas', 'Swaps both creatures\' current Power');
+    if (h.fx === 'sap') return L('O rival perde o bônus do portal e −40', 'The rival loses its portal bonus and −40');
     return '';
   }
-  const habColor = id => { const h = HABS[id] || {}; return h.fx === 'elb' ? ELC[h.el] : { deb: '#ff6f8a', drain: '#b98cff', charge: '#ffb547', cancel: '#9aa7ff', nogate: '#7dffd6', swap: '#ffd166' }[h.fx] || '#9ef'; };
+  const habColor = id => { const h = HABS[id] || {}; return h.fx === 'elb' ? ELC[h.el] : { deb: '#ff6f8a', drain: '#b98cff', charge: '#ffb547', cancel: '#9aa7ff', nogate: '#7dffd6', swap: '#ffd166', sap: '#8fe3ff' }[h.fx] || '#9ef'; };
 
   /* Tipos de arremesso */
   const SHOTS = [
@@ -183,6 +215,9 @@
   const TURBO_DV = 4.2, TURBO_V = 5;
   const TURBOS = [{ x: 7.9, z: 0.6, a: 0 }, { x: -7.9, z: -0.6, a: 0 }]
     .map(r => Object.assign(r, { dx: Math.sin(r.a), dz: Math.cos(r.a), w: 1.15, l: 0.6 }));
+  // v48: pilares de ricochete (simétricos para o online): rebatem a esfera com força e dão Poder
+  const BUMP_V = 5;
+  const BUMPS = [{ x: 6.6, z: 5.6 }, { x: -6.6, z: -5.6 }, { x: -6.6, z: 5.6 }, { x: 6.6, z: -5.6 }].map(b => Object.assign(b, { r: 0.55 }));
   // batida direta numa criatura rival: tira Poder (vida), mas a esfera perde o bônus de abertura
   const HIT_MAX = 120;
   function rampH(x, z) {
@@ -299,6 +334,18 @@
         (b.ev || (b.ev = [])).push({ t: 'turbo', i });
       }
     }
+    if (!air) for (let i = 0; i < BUMPS.length; i++) {
+      const B = BUMPS[i], dx = b.x - B.x, dz = b.z - B.z, d = Math.hypot(dx, dz), rr = B.r + BR;
+      if (d >= rr || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d, vn = b.vx * nx + b.vz * nz;
+      b.x = B.x + nx * rr; b.z = B.z + nz * rr;
+      if (vn >= 0) continue;
+      b.vx -= 2 * vn * nx; b.vz -= 2 * vn * nz;
+      const s0 = Math.hypot(b.vx, b.vz) || 1, s2 = Math.min(Math.max(s0 * 1.08, s0 + 1.6), b.k.vmax);
+      b.vx *= s2 / s0; b.vz *= s2 / s0;
+      const first = !((b.bb || 0) & (1 << i)); b.bb = (b.bb || 0) | (1 << i);
+      (b.ev || (b.ev = [])).push({ t: 'bump', i, first });
+    }
     const r = Math.hypot(b.x, b.z);
     if (!air && !b.rode && !b.noRide && r > WALL - 0.08 && b.x * (TIT.sg || 1) < 0 && Math.abs(b.z - TIT.gz) < TIT.gw && sp > 0.5) { titanExit(b); return; }
     if (r > WALL) {
@@ -381,17 +428,19 @@
     const G = GATES[B.gate.gid] || {};
     const gl = { p: 0, a: 0 };
     if (!gateOff) {
-      if (G.fx === 'el') for (const s of ['p', 'a']) for (const u of B.u[s]) if ((CARD()[u.cid].el || []).includes(G.el)) gl[s] += G.v;
+      for (const s of ['p', 'a']) for (const u of B.u[s]) gl[s] += elBon(B.gate.gid, u.cid);
       if (G.fx === 'tr') for (const s of ['p', 'a']) for (const u of B.u[s]) if (CARD()[u.cid].tr === G.tr) gl[s] += G.v;
       if (G.fx === 'owner') gl[B.gate.owner] += G.v;
       if (G.fx === 'under') { if (base.p < base.a) gl.p += G.v; else if (base.a < base.p) gl.a += G.v; }
       g.p += gl.p; g.a += gl.a;
       if (G.fx === 'swap') { const t = g.p; g.p = g.a; g.a = t; }
     }
+    const pg = { ...g };
     for (const a of acts) {
       if (a.x) continue;
       const h = HABS[a.id], s = a.s, o = other(s);
-      if (h.fx === 'elb') g[s] += B.u[s].some(u => (CARD()[u.cid].el || []).includes(h.el)) ? 100 : 40;
+      if (h.fx === 'elb') g[s] += B.u[s].some(u => els(u.cid).includes(h.el)) ? 100 : 40;
+      else if (h.fx === 'sap') { g[o] -= (gateOff ? 0 : gl[o]) + 40; gl[o] = 0; }
       else if (h.fx === 'deb') g[o] -= h.v;
       else if (h.fx === 'drain') { g[s] += h.v; g[o] -= h.v; }
       else if (h.fx === 'charge') g[s] += B.att === s ? 120 : 60;
@@ -401,7 +450,7 @@
       g.p = Math.max(0, g.p); g.a = Math.max(0, g.a);
     }
     g.p = Math.max(0, g.p); g.a = Math.max(0, g.a);
-    return { g, gl, gateOff };
+    return { g, gl, gateOff, pg };
   }
   function applyHab(B, s, id) {
     const a = { s, id };
@@ -427,6 +476,8 @@
     for (const id of ids) { const el = $('#s-' + id); if (el) el.hidden = id !== scr; }
     try { document.body.dataset.scr = scr; if (DH().S) DH().S.screen = scr; } catch (e) {}
     window.scrollTo(0, 0);
+    // a vitrine 3D do lobby para de renderizar fora do menu (antes ela continuava ligada atrás da arena)
+    if (scr !== 'menu') { try { if (DH().msClose) DH().msClose(); } catch (e) {} }
     if (scr === 'portal') { try { if (DH().music) DH().music('board'); } catch (e) {} renderPortal(); } else { p3dispose(); pvDispose(); }
   }
 
@@ -436,29 +487,32 @@
       const g = GATES[id]; let v = 0;
       for (const cid of team) {
         const c = CARD()[cid]; if (!c) continue;
-        if (g.fx === 'el' && (c.el || []).includes(g.el)) v += 3;
-        if (g.fx === 'tr' && c.tr === g.tr) v += 3;
+        v += elBon(id, cid) / 40;
+        if (g.fx === 'tr' && c.tr === g.tr) v += 2.5;
       }
       if (g.fx === 'owner') v += 2.5;
       if (g.fx === 'under') v += 1;
       sc[id] = v + Math.random() * 0.8;
     }
-    return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+    return TIERS.map(t => Object.keys(sc).filter(id => gTier(id) === t).sort((a, b) => sc[b] - sc[a])[0]);
   }
   function suggestHabs(team) {
     const sc = {};
     for (const id of Object.keys(HABS)) {
       const h = HABS[id]; let v = 1;
-      if (h.fx === 'elb') v = team.some(cid => (CARD()[cid].el || []).includes(h.el)) ? 3.2 : 0.2;
-      if (h.fx === 'deb') v = 2.6; if (h.fx === 'drain') v = 2.4; if (h.fx === 'charge') v = 2.2;
+      if (h.fx === 'elb') v = team.some(cid => els(cid).includes(h.el)) ? 3.2 : 0.2;
+      if (h.fx === 'deb') v = 2.6; if (h.fx === 'drain') v = 2.4; if (h.fx === 'charge') v = 2.2; if (h.fx === 'sap') v = 2.3;
       if (h.fx === 'cancel') v = 1.6; if (h.fx === 'swap') v = 1.2; if (h.fx === 'nogate') v = 1.4;
       sc[id] = v + Math.random() * 0.8;
     }
-    return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+    return HCOLS.map(k => Object.keys(sc).filter(id => hCor(id) === k).sort((a, b) => sc[b] - sc[a])[0]);
   }
+  /* deck válido: 1 portal de cada nível e 1 habilidade de cada cor (decks antigos são completados) */
+  const fixGates = (l, team) => { const sg = suggestGates(team || PORT.team); return TIERS.map((t, i) => (l || []).find(id => GATES[id] && gTier(id) === t) || sg[i]); };
+  const fixHabs = (l, team) => { const sh = suggestHabs(team || PORT.team); return HCOLS.map((k, i) => (l || []).find(id => HABS[id] && hCor(id) === k) || sh[i]); };
 
   const monImg = cid => PV.snap[cid] || kSrc(cid);
-  const elCols = cid => { const e = (CARD()[cid] || {}).el || []; const a = ELC[e[0]] || '#5ef0ff'; return [a, ELC[e[1]] || a]; };
+  const elCols = cid => { const e = els(cid); const a = ELC[e[0]] || '#5ef0ff'; return [a, ELC[e[1]] || a]; };
   function monChip(cid, on) {
     const c = CARD()[cid]; if (!c) return '';
     const [c1, c2] = elCols(cid);
@@ -514,10 +568,10 @@
       return;
     }
     if (PORT.phase === 'cards') {
-      const gt = Object.keys(GATES).map(id => `<button type="button" class="px-cc ${PORT.gatesSel.includes(id) ? 'on' : ''}" style="--cc:${gateColor(id)}" data-pxa="gsel" data-v="${id}">
-          <em>${L('PORTAL', 'PORTAL')}</em><b>${esc(gateName(id))}</b><small>${esc(gateText(id))}</small></button>`).join('');
-      const hb = Object.keys(HABS).map(id => `<button type="button" class="px-cc hab ${PORT.habsSel.includes(id) ? 'on' : ''}" style="--cc:${habColor(id)}" data-pxa="hsel" data-v="${id}">
-          <em>${L('HABILIDADE', 'ABILITY')}</em><b>${esc(habName(id))}</b><small>${esc(habText(id))}</small></button>`).join('');
+      const gt = TIERS.map(t => `<div class="px-tier" style="--tc:${TIERC[t]}"><h4><i></i>${L('Portal de ', '')}${esc(tierN(t))}${L('', ' Portal')} <small>${L('escolha 1', 'pick 1')}</small></h4><div class="px-cgrid">${Object.keys(GATES).filter(id => gTier(id) === t).map(id => `<button type="button" class="px-cc ${PORT.gatesSel.includes(id) ? 'on' : ''}" style="--cc:${gateColor(id)}" data-pxa="gsel" data-v="${id}">
+          <em>${esc(tierN(t).toUpperCase())}</em><b>${esc(gateName(id))}</b><small>${esc(gateText(id))}</small>${gateTab(id, 1)}</button>`).join('')}</div></div>`).join('');
+      const hb = HCOLS.map(k => `<div class="px-tier" style="--tc:${HCC[k]}"><h4><i></i>${L('Habilidade ', '')}${esc(hcN(k))}${L('', ' Ability')} <small>${L('escolha 1', 'pick 1')}</small></h4><div class="px-cgrid">${Object.keys(HABS).filter(id => hCor(id) === k).map(id => `<button type="button" class="px-cc hab ${PORT.habsSel.includes(id) ? 'on' : ''}" style="--cc:${habColor(id)}" data-pxa="hsel" data-v="${id}">
+          <em>${esc(hcN(k).toUpperCase())}</em><b>${esc(habName(id))}</b><small>${esc(habText(id))}</small></button>`).join('')}</div></div>`).join('');
       const team = PORT.team.map(cid => {
         const st = bStats(cid);
         return `<div class="px-tm" style="--ec:${elCols(cid)[0]}"><img src="${monImg(cid)}" alt="" onerror="this.src='${pSrc(cid)}'"><div><b>${esc(CARD()[cid].n)}</b><span>${gPow(cid)} ${L('Poder', 'Power')}</span><span class="pv-els in">${elChips(cid, true)}</span>
@@ -529,16 +583,18 @@
         <div class="px-rules">
           <b>${L('Como jogar', 'How to play')}</b>
           <ol>
-            <li>${L('Jogue uma <b>Carta Portal</b> no campo (uma por turno). Ela fica virada para baixo.', 'Place a <b>Portal Card</b> on the field (one per turn). It stays face down.')}</li>
+            <li>${L('<b>Preparação:</b> com o campo vazio, os <b>dois</b> duelistas colocam uma Carta Portal. Depois, só quem está na vez pode colocar mais uma.', '<b>Set phase:</b> when the field is empty, <b>both</b> duelists place a Portal Card. After that, only the player whose turn it is may add one.')}</li>
             <li>${L('Mire, escolha a esfera e o tipo de arremesso, e pare o <b>medidor de força</b> na faixa verde.', 'Aim, choose a sphere and shot type, and stop the <b>power meter</b> in the green zone.')}</li>
             <li>${L('Quando o anel encolher até a esfera, toque para <b>abrir no tempo certo</b> (+Poder).', 'When the ring shrinks onto the sphere, tap to <b>open on time</b> (+Power).')}</li>
-            <li>${L('Rivais no mesmo portal: ele se abre e o efeito vale. Use uma <b>habilidade</b>. Mais Poder vence, captura o portal e a criatura derrotada sai da partida.', 'Rivals on the same portal: it opens and its effect applies. Use an <b>ability</b>. Higher Power wins and captures the portal; the loser leaves the match.')}</li>
+            <li>${L('Errou o portal? A esfera vai para os <b>usados</b> e a vez passa. Sozinha num portal, ela fica esperando. Duas suas no mesmo portal = <b>Captura Dupla</b> automática!', 'Missed? The sphere goes to the <b>used pile</b> and the turn passes. Alone on a portal it stays. Two of yours on one portal = automatic <b>Double Capture</b>!')}</li>
+            <li>${L('Rivais no mesmo portal: ele se abre e dá o bônus do <b>atributo</b>. Vocês jogam habilidades em sequência até os dois passarem. <b>Total = Base + Portal + Habilidades</b>; empate fica com quem chegou primeiro. O vencedor captura o portal e as duas criaturas vão para os usados.', 'Rivals on one portal: it opens and grants its <b>attribute</b> bonus. You take turns playing abilities until both pass. <b>Total = Base + Portal + Abilities</b>; a tie goes to whoever landed first. The winner captures the portal and both creatures go to the used pile.')}</li>
+            <li>${L('Quando as 3 esferas forem usadas, todas (e as habilidades) voltam para a mão. Capture <b>3 portais</b> para vencer.', 'When all 3 spheres are used, they (and your abilities) return to your hand. Capture <b>3 portals</b> to win.')}</li>
           </ol>
         </div>
-        <div class="pf-sel">${L('Cartas Portal', 'Portal Cards')}: <b>${PORT.gatesSel.length}/3</b> <button class="btn sm" data-pxa="gauto">${L('Sugerir', 'Suggest')}</button></div>
-        <div class="px-cgrid">${gt}</div>
-        <div class="pf-sel">${L('Habilidades (uso único)', 'Abilities (single use)')}: <b>${PORT.habsSel.length}/3</b> <button class="btn sm" data-pxa="hauto">${L('Sugerir', 'Suggest')}</button></div>
-        <div class="px-cgrid">${hb}</div>
+        <div class="pf-sel">${L('Cartas Portal · Bronze, Prata e Ouro', 'Portal Cards · Bronze, Silver and Gold')}: <b>${PORT.gatesSel.length}/3</b> <button class="btn sm" data-pxa="gauto">${L('Sugerir', 'Suggest')}</button></div>
+        ${gt}
+        <div class="pf-sel">${L('Habilidades · Vermelha, Azul e Verde', 'Abilities · Red, Blue and Green')}: <b>${PORT.habsSel.length}/3</b> <button class="btn sm" data-pxa="hauto">${L('Sugerir', 'Suggest')}</button></div>
+        ${hb}
         <div class="pf-sel">${L('Sua esfera', 'Your sphere')} <small class="px-mut">${L('(“Elemento” usa a cor do elemento de cada criatura)', '(“Element” uses each creature\'s element color)')}</small></div>
         ${ballHTML()}
         <div class="pv-dock"><span>${L('Cartas', 'Cards')} <b>${PORT.gatesSel.length + PORT.habsSel.length}/6</b></span><button class="btn pri big" data-pxa="start" ${PORT.gatesSel.length === 3 && PORT.habsSel.length === 3 ? '' : 'disabled'}>${modeInfo().b}</button></div>
@@ -769,11 +825,11 @@
     try { if (DH().RNDS) DH().RNDS.delete(PV.r); } catch (e) {}
     Object.assign(PV, { r: null, sc: null, cam: null, host: null, view: null, ro: null, md: null, cid: null, ped: null, pts: null, burstM: null, tok: PV.tok + 1 });
   }
-  function toggleSel(list, id) {
+  // 1 por nível/cor: escolher outra do mesmo grupo substitui
+  function toggleSel(list, id, grp) {
     const i = list.indexOf(id);
     if (i >= 0) list.splice(i, 1);
-    else if (list.length < 3) list.push(id);
-    else { sfx('deny'); toast(L('Máximo de 3.', 'Up to 3.')); return; }
+    else { const j = list.findIndex(x => grp(x) === grp(id)); if (j >= 0) list.splice(j, 1, id); else list.push(id); }
     sfx('click'); renderPortal();
   }
 
@@ -859,11 +915,11 @@
   function plHTML(s) {
     const caps = PORT.caps[s];
     const nm = s === 'p' ? L('Você', 'You') : pName() ? esc(pName()) : L('Rival', 'Rival');
-    const al = alive(s).length;
+    const al = tray(s).length, us = PORT.units[s].filter(u => u.state === 'used').length;
     const img = PORT.heroes[s] ? dSrc(PORT.heroes[s]) : kSrc(PORT.aiTeam[0]);
     return `<span class="px-av"><img src="${img}" alt="" onerror="this.style.visibility='hidden'"></span>
       <span class="px-pi"><b>${nm}</b><span class="px-caps">${[0, 1, 2].map(i => `<i class="${caps[i] ? 'on' : ''}" style="${caps[i] ? '--cc:' + gateColor(caps[i]) : ''}"></i>`).join('')}</span>
-      <small>${al} ${L(al === 1 ? 'criatura' : 'criaturas', al === 1 ? 'creature' : 'creatures')}</small></span>`;
+      <small>${al} ${L('na mão', 'in hand')} · ${us} ${L(us === 1 ? 'usada' : 'usadas', 'used')}</small></span>`;
   }
   function hudTop() {
     const p = $('#pxPlP'), a = $('#pxPlA'), t = $('#pxTurn');
@@ -886,16 +942,16 @@
     const g = $('#pxGate');
     if (g) {
       const can = PORT.phase === 'aim' && !PORT.gateUsed && PORT.hand.p.length && emptySlots().length;
-      g.disabled = !can && PORT.phase !== 'gate';
+      g.disabled = (!can && PORT.phase !== 'gate') || !!PORT.setRes;
       g.classList.toggle('need', PORT.phase === 'aim' && !fieldSlots().length && !!can);
       g.classList.toggle('on', PORT.phase === 'gate');
-      g.innerHTML = `<span class="px-gi"></span><b>${PORT.phase === 'gate' ? L('Cancelar', 'Cancel') : L('Carta Portal', 'Portal Card')}</b><small>${PORT.hand.p.length}</small>`;
+      g.innerHTML = `<span class="px-gi"></span><b>${PORT.setRes ? L('Preparação', 'Set phase') : PORT.phase === 'gate' ? L('Cancelar', 'Cancel') : L('Carta Portal', 'Portal Card')}</b><small>${PORT.hand.p.length}</small>`;
     }
     const tr = $('#pxTray');
     bot.classList.toggle('rolling', PORT.phase === 'roll');
     if (tr) tr.innerHTML = `<span class="px-trl">${L('ESFERAS', 'SPHERES')}</span>` + PORT.units.p.map((u, i) => {
       const c = CARD()[u.cid], els = c.el || [], col = ELC[els[0]] || '#9ef', col2 = ELC[els[1]] || col;
-      const st = u.state === 'out' ? L('Fora', 'Out') : u.state === 'field' ? L('No campo', 'On field') : u.state === 'roll' ? L('Rolando', 'Rolling') : '';
+      const st = u.state === 'used' ? L('Usada', 'Used') : u.state === 'out' ? L('Fora', 'Out') : u.state === 'field' ? L('No campo', 'On field') : u.state === 'roll' ? L('Rolando', 'Rolling') : '';
       return `<button class="px-ball ${PORT.sel === i ? 'on' : ''} ${u.state}" style="--ec:${col};--ec2:${col2}" data-pxa="ball" data-v="${i}" ${u.state === 'tray' && PORT.phase === 'aim' ? '' : 'disabled'}>
         <span><img src="${monImg(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'"></span><i class="px-bel">${els.map(e => `<u style="--ec:${ELC[e]}">${elSvg(e)}</u>`).join('')}</i><b>${gPow(u.cid)}</b>${st ? `<em>${st}</em>` : `<kbd>${i + 1}</kbd>`}</button>`;
     }).join('');
@@ -1224,7 +1280,9 @@
     } catch (e) {}
     if (PORT.phase !== 'load') return false;
     P3.host = host;
-    P3.r = dh.mkRenderer ? dh.mkRenderer() : new T.WebGLRenderer({ antialias: true });
+    // com o bloom ligado a imagem final é um quadro de pós-processo com MSAA próprio: o antisserrilhado da tela seria trabalho dobrado
+    let noAA = false; try { const G = dh.GFX || {}; noAA = (G.q ? G.q !== 'baixa' : true) && typeof WebGL2RenderingContext !== 'undefined'; } catch (e) {}
+    P3.r = dh.mkRenderer ? dh.mkRenderer(false, noAA) : new T.WebGLRenderer({ antialias: true });
     P3.r.setClearColor(0x0a0f13, 1);
     P3.r.domElement.className = 'px-canvas';
     host.appendChild(P3.r.domElement);
@@ -1414,6 +1472,7 @@
     try { buildDeco(sc); } catch (e) { console.warn('portal deco', e); }
     try { const tg = new T.Group(); if ((TIT.sg || 1) < 0) tg.rotation.y = Math.PI; sc.add(tg); buildTitan(tg); } catch (e) { console.warn('portal titan', e); P3.titan = null; }
     try { buildRamps(sc); } catch (e) { console.warn('portal ramps', e); }
+    try { buildBumps(sc); buildArenaPlus(sc); } catch (e) { console.warn('portal v48 deco', e); }
     try { buildMotes(sc); } catch (e) { console.warn('portal motes', e); }
     try {
       const warm = [];
@@ -1629,6 +1688,95 @@
       });
     });
   }
+  // pilares de ricochete: cristal sobre base hexagonal, anel girando e brilho quando a esfera bate
+  function buildBumps(sc) {
+    const T = window.THREE; P3.bumpM = [];
+    const baseG = new T.CylinderGeometry(0.78, 0.9, 0.22, 6), crG = new T.OctahedronGeometry(0.5, 0), ringG = new T.TorusGeometry(0.72, 0.045, 6, 36);
+    const baseM = new T.MeshStandardMaterial({ color: 0x1d262b, metalness: 0.6, roughness: 0.35, emissive: 0x0d1418 });
+    BUMPS.forEach((B, i) => {
+      const g = new T.Group(); g.position.set(B.x, 0, B.z);
+      const base = new T.Mesh(baseG, baseM); base.position.y = 0.11; base.castShadow = base.receiveShadow = true; g.add(base);
+      const crM = new T.MeshStandardMaterial({ color: 0xffc8f6, emissive: 0xff5fe0, emissiveIntensity: 0.6, roughness: 0.15, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
+      const cr = new T.Mesh(crG, crM); cr.scale.set(0.95, 1.9, 0.95); cr.position.y = 1.15; cr.castShadow = true; g.add(cr);
+      const rgM = new T.MeshBasicMaterial({ color: 0xff8af0, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false });
+      const rg = new T.Mesh(ringG, rgM); rg.rotation.x = Math.PI / 2; rg.position.y = 0.3; g.add(rg);
+      const gl = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0xff7ae6, transparent: true, opacity: 0.4, depthWrite: false, blending: T.AdditiveBlending }));
+      gl.scale.set(3, 3, 1); gl.position.y = 1.1; g.add(gl);
+      sc.add(g);
+      const M = { flash: 0 }; P3.bumpM.push(M);
+      P3.deco.push(t => {
+        M.flash = Math.max(0, M.flash - 0.035);
+        cr.rotation.y = t * 0.6 + i; cr.position.y = 1.15 + Math.sin(t * 1.6 + i) * 0.08;
+        crM.emissiveIntensity = 0.55 + Math.sin(t * 3 + i) * 0.15 + M.flash * 2.2;
+        rg.scale.setScalar(1 + M.flash * 0.6); rg.position.y = 0.3 + Math.sin(t * 2 + i) * 0.1; rgM.opacity = 0.6 + M.flash * 0.4;
+        gl.material.opacity = 0.32 + M.flash * 0.6;
+      });
+    });
+  }
+  // arena maior: obeliscos de energia ao redor, telões com o placar e um anel de runas no céu
+  function buildArenaPlus(sc) {
+    const T = window.THREE;
+    const obM = new T.MeshStandardMaterial({ color: 0x1a2328, metalness: 0.55, roughness: 0.4, emissive: 0x0b1216 });
+    const obG = new T.CylinderGeometry(0.35, 0.75, 7.5, 6), capG = new T.OctahedronGeometry(0.6, 0);
+    const beamG = new T.CylinderGeometry(0.08, 0.35, 26, 8, 1, true);
+    const obs = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i + 0.5) / 8 * Math.PI * 2, R0 = RA + 7.5;
+      const x = Math.cos(a) * R0, z = Math.sin(a) * R0;
+      if (x < -RA && Math.abs(z) < 9) continue; // deixa o Dragão Titã livre
+      const g = new T.Group(); g.position.set(x, -0.6, z);
+      const ob = new T.Mesh(obG, obM); ob.position.y = 3.75; g.add(ob);
+      const cpM = new T.MeshBasicMaterial({ color: 0x8fe6ff }); const cp = new T.Mesh(capG, cpM); cp.position.y = 8.1; g.add(cp);
+      const bm = new T.Mesh(beamG, new T.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); bm.position.y = 21; g.add(bm);
+      const gl = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x8fe6ff, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(3.2, 3.2, 1); gl.position.y = 8.1; g.add(gl);
+      sc.add(g); obs.push({ cp, bm, gl, i });
+    }
+    // telões holográficos com o placar
+    const scr = [];
+    const mkScreen = (x, z, ry) => {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+      const tx = new T.CanvasTexture(cv);
+      const m = new T.Mesh(new T.PlaneGeometry(7.2, 3.6), new T.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.92, depthWrite: false, side: T.DoubleSide }));
+      m.position.set(x, 8.6, z); m.rotation.y = ry; sc.add(m);
+      const fr = new T.Mesh(new T.PlaneGeometry(7.6, 4.0), new T.MeshBasicMaterial({ color: 0x0a1218, transparent: true, opacity: 0.7, side: T.DoubleSide })); fr.position.copy(m.position); fr.rotation.y = ry; fr.translateZ(-0.05); sc.add(fr);
+      scr.push({ cv, tx, m });
+    };
+    mkScreen(RA + 4.5, 0, -Math.PI / 2);
+    mkScreen(0, -(RA + 5.5), 0);
+    let key = '';
+    const draw = t => {
+      const k = PORT.caps.p.length + ':' + PORT.caps.a.length + ':' + (PORT.turn || '') + ':' + (Math.floor(t * 2) % 2);
+      if (k === key) return; key = k;
+      for (const S of scr) {
+        const x = S.cv.getContext('2d'), w = 512, h = 256;
+        x.clearRect(0, 0, w, h);
+        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(12,30,40,.92)'); g.addColorStop(1, 'rgba(6,14,20,.92)');
+        x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.strokeStyle = 'rgba(127,220,255,.8)'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);
+        x.fillStyle = 'rgba(127,220,255,.08)'; for (let y = 10; y < h; y += 6) x.fillRect(8, y, w - 16, 2);
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.font = '700 26px "Chakra Petch",sans-serif'; x.fillStyle = '#9fdcf0'; x.fillText(L('CAMPO DE PORTAIS', 'PORTAL FIELD'), w / 2, 40);
+        x.font = '900 110px "Chakra Petch",sans-serif';
+        x.fillStyle = '#5ef0ff'; x.shadowColor = '#5ef0ff'; x.shadowBlur = 18; x.fillText(String(PORT.caps.p.length), w * 0.27, 145);
+        x.fillStyle = '#ff7a9c'; x.shadowColor = '#ff7a9c'; x.fillText(String(PORT.caps.a.length), w * 0.73, 145);
+        x.shadowBlur = 0; x.fillStyle = '#cfe3f2'; x.font = '900 60px "Chakra Petch",sans-serif'; x.fillText('×', w / 2, 145);
+        x.font = '700 24px Inter,sans-serif'; x.fillStyle = '#5ef0ff'; x.fillText(L('VOCÊ', 'YOU'), w * 0.27, 222);
+        x.fillStyle = '#ff7a9c'; x.fillText((pName() || L('RIVAL', 'RIVAL')).toUpperCase().slice(0, 12), w * 0.73, 222);
+        if (PORT.turn && (Math.floor(t * 2) % 2)) { x.fillStyle = PORT.turn === 'p' ? '#5ef0ff' : '#ff7a9c'; x.beginPath(); x.arc(PORT.turn === 'p' ? w * 0.27 : w * 0.73, 75, 7, 0, Math.PI * 2); x.fill(); }
+        S.tx.needsUpdate = true;
+      }
+    };
+    // anel de runas girando no céu
+    const rT = canvasTex(1024, 64, (x, w, h) => { x.fillStyle = 'rgba(0,0,0,0)'; x.fillRect(0, 0, w, h); x.font = '700 44px "Chakra Petch",sans-serif'; x.fillStyle = '#9fe8ff'; x.textBaseline = 'middle'; const s = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ'; for (let i = 0; i < 26; i++) x.fillText(s[i % s.length], 10 + i * 39, h / 2); });
+    rT.wrapS = T.RepeatWrapping; rT.repeat.set(4, 1);
+    const ring = new T.Mesh(new T.CylinderGeometry(RA + 9, RA + 9, 1.4, 64, 1, true), new T.MeshBasicMaterial({ map: rT, transparent: true, opacity: 0.45, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    ring.position.y = 13; sc.add(ring);
+    P3.deco.push(t => {
+      for (const o of obs) { o.cp.rotation.y = t * 0.8 + o.i; o.gl.material.opacity = 0.5 + Math.sin(t * 2 + o.i) * 0.2; o.bm.material.opacity = 0.08 + Math.sin(t * 1.3 + o.i * 0.7) * 0.05; }
+      ring.rotation.y = t * 0.03;
+      draw(t);
+    });
+  }
   // poeira de luz subindo pela arena
   function buildMotes(sc) {
     const T = window.THREE, N = 90;
@@ -1653,7 +1801,7 @@
       g.attributes.position.needsUpdate = true;
     });
   }
-  function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); if (P3.titan) titanFrame(dt); }
+  function decoFrame(dt) { if (P3.deco && P3.deco.length) for (const f of P3.deco) f(P3.t); if (P3.titan) titanFrame(dt); if (P3.vc) vcFrame(dt); }
 
   /* ============ Dragão Titã ============ */
   function titPos(u, off, out) { const p = titPosL(u, off, out); if ((TIT.sg || 1) < 0) { p.x = -p.x; p.z = -p.z; } return p; }
@@ -1669,7 +1817,32 @@
     const curve = new T.CatmullRomCurve3([[-WALL - 0.25, -0.45, 0], [-14.4, 0.15, 0.7], [-18.4, 1.8, -0.9], [-20.3, 3.7, -6.2], [-18.7, 5.2, -11.9], [-14.4, 5.9, -15.4], [-11.0, 5.7, -16.0]].map(p => new T.Vector3(...p)), false, 'catmullrom', 0.5);
     P3.titan = { curve };
     const N = 110, M = 16;
+    // v48: escamas de verdade (textura + relevo) e veios de energia brilhando
     const bodyM = new T.MeshStandardMaterial({ color: 0x36434a, roughness: 0.55, metalness: 0.25, flatShading: true, emissive: 0x0f161a });
+    const scT = canvasTex(512, 256, (x, w, h) => {
+      const bg = x.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#26343b'); bg.addColorStop(0.5, '#41545d'); bg.addColorStop(1, '#26343b');
+      x.fillStyle = bg; x.fillRect(0, 0, w, h);
+      const R0 = 16;
+      for (let r = -1; r < h / (R0 * 0.9) + 1; r++) for (let c = -1; c < w / (R0 * 1.6) + 1; c++) {
+        const cx = c * R0 * 1.6 + (r % 2 ? R0 * 0.8 : 0), cy = r * R0 * 0.9;
+        const g = x.createRadialGradient(cx, cy - R0 * 0.4, 2, cx, cy, R0 * 1.1);
+        g.addColorStop(0, 'rgba(150,180,192,.9)'); g.addColorStop(0.6, 'rgba(70,92,102,.95)'); g.addColorStop(1, 'rgba(18,26,30,1)');
+        x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(8,12,14,.8)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI); x.stroke();
+      }
+    });
+    scT.wrapS = scT.wrapT = T.RepeatWrapping; scT.repeat.set(30, 3);
+    const vnT = canvasTex(512, 128, (x, w, h) => {
+      x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#ffffff'; x.lineCap = 'round'; x.shadowColor = '#ffffff'; x.shadowBlur = 6;
+      for (const y0 of [h * 0.5, h * 0.06, h * 0.94]) {
+        x.lineWidth = y0 === h * 0.5 ? 3 : 2; x.beginPath();
+        for (let i = 0; i <= w; i += 16) x.lineTo(i, y0 + Math.sin(i * 0.05) * 6 + (i % 32 ? 3 : -3));
+        x.stroke();
+      }
+    });
+    vnT.wrapS = vnT.wrapT = T.RepeatWrapping; vnT.repeat.set(8, 2);
+    const skinM = new T.MeshStandardMaterial({ map: scT, bumpMap: scT, bumpScale: 0.08, color: 0xb6c8d0, roughness: 0.48, metalness: 0.3, emissive: 0x47c8ff, emissiveMap: vnT, emissiveIntensity: 0.75 });
     const geo = new T.TubeGeometry(curve, N, TIT.RT, M, false);
     const pa = geo.attributes.position, v = new T.Vector3();
     for (let i = 0; i <= N; i++) {
@@ -1677,7 +1850,59 @@
       for (let j = 0; j <= M; j++) { const k = i * (M + 1) + j; v.fromBufferAttribute(pa, k).sub(c).multiplyScalar(f).add(c); pa.setXYZ(k, v.x, v.y, v.z); }
     }
     geo.computeVertexNormals();
-    const body = new T.Mesh(geo, bodyM); body.castShadow = true; body.receiveShadow = true; sc.add(body);
+    const body = new T.Mesh(geo, skinM); body.castShadow = true; body.receiveShadow = true; sc.add(body);
+    // runas na espinha: acendem quando a esfera passa por cima
+    const runes = [];
+    const runeG = new T.BoxGeometry(0.5, 0.05, 0.32);
+    for (let i = 0; i < 26; i++) {
+      const u = 0.06 + i * 0.035; if (u > 0.97) break;
+      const m = new T.Mesh(runeG, new T.MeshBasicMaterial({ color: 0x4fd0ff, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }));
+      const p = titPosL(u, 0); p.y += 0.02 - BR + 0.04;
+      m.position.copy(p); const tg = curve.getTangentAt(u); m.lookAt(p.clone().add(tg)); m.rotateY(Math.PI / 2);
+      sc.add(m); runes.push({ m, lit: 0 });
+    }
+    // asas gigantes de membrana, presas no meio do corpo
+    const wings = [];
+    try {
+      const boneM = new T.MeshStandardMaterial({ color: 0x5d7480, roughness: 0.4, metalness: 0.35, emissive: 0x1a3440 });
+      const memT = canvasTex(256, 256, (x, w, h) => {
+        const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1d2d36'); g.addColorStop(0.6, '#2b4656'); g.addColorStop(1, '#4a7d94');
+        x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.strokeStyle = 'rgba(120,220,255,.35)'; x.lineWidth = 1.5;
+        for (let i = 0; i < 26; i++) { x.beginPath(); let px = Math.random() * w, py = Math.random() * h; x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (Math.random() - 0.3) * 40; py += (Math.random() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
+      });
+      const memM = new T.MeshStandardMaterial({ map: memT, color: 0xe2f2fa, roughness: 0.6, metalness: 0.05, emissive: 0x2fa8d8, emissiveMap: memT, emissiveIntensity: 1.1, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false });
+      const edgeM = new T.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
+      const pts = { root: [0, 0], el: [2.6, 2.3], wr: [5.3, 3.5], f1: [9.4, 4.4], f2: [8.9, 1.2], f3: [7.2, -1.5], f4: [4.5, -2.6], tail: [1.1, -1.1] };
+      const sh = new T.Shape(); const P = k => pts[k];
+      sh.moveTo(...P('root')); sh.lineTo(...P('el')); sh.lineTo(...P('wr')); sh.lineTo(...P('f1'));
+      const scal = (a, b) => { const A = P(a), B = P(b), W = P('wr'); sh.quadraticCurveTo((A[0] + B[0]) / 2 * 0.72 + W[0] * 0.28, (A[1] + B[1]) / 2 * 0.72 + W[1] * 0.28, B[0], B[1]); };
+      scal('f1', 'f2'); scal('f2', 'f3'); scal('f3', 'f4');
+      sh.quadraticCurveTo(2.6, -1.4, ...P('tail')); sh.lineTo(...P('root'));
+      const memG = new T.ShapeGeometry(sh, 10); memG.rotateX(-Math.PI / 2);
+      { const uv = memG.attributes.uv, pp = memG.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 9.5, -pp.getZ(i) / 7 + 0.4); }
+      const bone = (a, b, r) => {
+        const A = new T.Vector3(a[0], 0, -a[1]), B = new T.Vector3(b[0], 0, -b[1]), d = B.clone().sub(A), L0 = d.length();
+        const m = new T.Mesh(new T.CylinderGeometry(r * 0.6, r, L0, 7), boneM);
+        m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return m;
+      };
+      const u0 = 0.5, c0 = curve.getPointAt(u0), tg0 = curve.getTangentAt(u0), up = new T.Vector3(0, 1, 0);
+      const sd0 = new T.Vector3().crossVectors(tg0, up).normalize();
+      for (const sg of [-1, 1]) {
+        const X = sd0.clone().multiplyScalar(sg), Y = up.clone(), Z = new T.Vector3().crossVectors(X, Y).normalize();
+        const piv = new T.Group(); piv.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z));
+        piv.position.copy(c0).addScaledVector(X, TIT.RT * titF(u0) * 0.7).add(new T.Vector3(0, TIT.RT * 0.6, 0));
+        const wg = new T.Group(); piv.add(wg);
+        const inner = new T.Group(); inner.scale.set(0.95, 0.95, 0.95 * (Z.dot(tg0) > 0 ? -1 : 1)); wg.add(inner);
+        const mem = new T.Mesh(memG, memM); mem.renderOrder = 2; inner.add(mem);
+        // contorno de neon da membrana
+        const op = sh.getPoints(8).map(p => new T.Vector3(p.x, 0.02, -p.y));
+        inner.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(op, true), 120, 0.06, 4, true), edgeM));
+        for (const [a, b, r] of [['root', 'el', 0.24], ['el', 'wr', 0.2], ['wr', 'f1', 0.12], ['wr', 'f2', 0.11], ['wr', 'f3', 0.1], ['wr', 'f4', 0.09]]) inner.add(bone(P(a), P(b), r));
+        const claw = new T.Mesh(new T.ConeGeometry(0.16, 0.7, 5), boneM); claw.position.set(P('wr')[0], 0.2, -P('wr')[1]); claw.rotation.z = -0.8; inner.add(claw);
+        sc.add(piv); wings.push({ wg, sg });
+      }
+    } catch (e) { console.warn('titan wings', e); }
     // trilho brilhante nas costas (mostra o caminho da esfera)
     const top = []; for (let i = 0; i <= 60; i++) { const u = i / 60; top.push(curve.getPointAt(u).add(new T.Vector3(0, TIT.RT * titF(u) + 0.03, 0))); }
     const railM = new T.MeshBasicMaterial({ color: 0x81aac1, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
@@ -1702,6 +1927,14 @@
     head.lookAt(LP.x, end.y - 1.6, LP.z);
     const hg = new T.Group(); head.add(hg);
     const skull = new T.Mesh(new T.DodecahedronGeometry(1, 0), bodyM); skull.scale.set(1.45, 1.1, 1.75); hg.add(skull);
+    // chifres extras, espinhos nas bochechas e boca brilhando
+    for (const sg of [-1, 1]) {
+      for (let i = 0; i < 3; i++) { const hn = new T.Mesh(new T.ConeGeometry(1, 1, 5), new T.MeshStandardMaterial({ color: 0x8fb6c9, emissive: 0x23485a, roughness: 0.3, flatShading: true })); hn.scale.set(0.16 - i * 0.03, 1.1 - i * 0.2, 0.16 - i * 0.03); hn.position.set(sg * (1.05 + i * 0.12), 0.35 - i * 0.18, -0.4 - i * 0.45); hn.rotation.set(-1.3, 0, sg * -1.0); hg.add(hn); }
+      const ck = new T.Mesh(new T.ConeGeometry(0.14, 0.7, 4), bodyM); ck.position.set(sg * 0.95, -0.35, 0.6); ck.rotation.set(-0.6, 0, sg * -1.3); hg.add(ck);
+    }
+    const mouthP = new T.Object3D(); mouthP.position.set(0, -0.15, 2.9); hg.add(mouthP);
+    const mouthL = new T.PointLight(0x7fdcff, 1.5, 9); mouthL.position.set(0, -0.2, 2.4); hg.add(mouthL);
+    const core = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x9fe8ff, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending })); core.scale.set(2.6, 2.6, 1); core.position.set(0, -0.2, 2.2); hg.add(core);
     const snout = new T.Mesh(new T.BoxGeometry(1.5, 0.75, 2.1), bodyM); snout.position.set(0, 0.1, 1.85); hg.add(snout);
     const jaw = new T.Group(); jaw.position.set(0, -0.35, 0.7); hg.add(jaw);
     const jm = new T.Mesh(new T.BoxGeometry(1.3, 0.38, 2.3), bodyM); jm.position.set(0, -0.2, 1.15); jaw.add(jm);
@@ -1712,12 +1945,13 @@
     }
     for (const sg of [-1, 1]) {
       const horn = new T.Mesh(coneG, spM); horn.scale.set(0.28, 1.9, 0.28); horn.position.set(sg * 0.75, 0.95, -0.7); horn.rotation.set(-1.05, 0, sg * -0.35); hg.add(horn);
-      const eye = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0x74a1bb })); eye.position.set(sg * 0.66, 0.45, 1.05); hg.add(eye);
-      const eg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x6d9db7, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending })); eg.scale.set(0.9, 0.9, 1); eg.position.copy(eye.position); hg.add(eg);
+      const eye = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xbff3ff })); eye.position.set(sg * 0.66, 0.45, 1.05); hg.add(eye);
+      const eg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x5fd8ff, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending })); eg.scale.set(1.3, 1.3, 1); eg.position.copy(eye.position); hg.add(eg);
+      (P3.titEyes = P3.titEyes || []).push(eg);
     }
     for (let i = 0; i < 3; i++) { const cr = new T.Mesh(coneG, spM); cr.scale.set(0.2, 0.8 - i * 0.15, 0.2); cr.position.set(0, 1.05 - i * 0.08, 0.3 - i * 0.55); cr.rotation.x = -0.5; hg.add(cr); }
     const mg = new T.Sprite(new T.SpriteMaterial({ map: P3.glowTex, color: 0x81aac1, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending })); mg.scale.set(1.8, 1.8, 1); mg.position.set(0, -0.2, 2.0); hg.add(mg);
-    hg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    hg.traverse(o => { if (o.isMesh) o.castShadow = false; }); // a sombra da cabeça cairia fora da arena
     sc.add(head);
     // arco de entrada na grade + setas no chão
     const archM = new T.MeshStandardMaterial({ color: 0x212b30, emissive: 0x6a9bb6, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 });
@@ -1738,7 +1972,8 @@
       g.add(core, lab); g.position.copy(titPosL(u, off)); sc.add(g);
       orbs.push({ g, core, u, off, got: false, dead: 0 });
     });
-    Object.assign(P3.titan, { head, hg, jaw, chT, signS: sign, orbs, roar: 0 });
+    Object.assign(P3.titan, { head, hg, jaw, chT, signS: sign, orbs, roar: 0, runes, wings, mouthP, mouthL, core, eyes: P3.titEyes || [], boost: 0, vnT });
+    P3.titEyes = null;
   }
   function titanFrame(dt) {
     const TT = P3.titan, t = P3.t;
@@ -1749,10 +1984,44 @@
     TT.hg.rotation.x = Math.sin(t * 0.9) * 0.05 - r * 0.35;
     TT.hg.position.y = Math.sin(t * 0.9) * 0.12;
     TT.signS.position.y = 4.9 + Math.sin(t * 2.2) * 0.12;
+    // v48: asas batendo (mais forte enquanto alguém passa), runas, olhos e boca
+    const rideOn = !!(P3.roll && P3.roll.ride) || (P3.ball && P3.ball.position.y > 1.2 && P3.camMode === 'ride');
+    TT.boost = rideOn ? Math.min(1, TT.boost + dt * 2) : Math.max(0, TT.boost - dt * 0.5);
+    const bst = TT.boost;
+    TT.flp = (TT.flp || 0) + dt * (0.8 + bst * 2.6);
+    for (const wn of TT.wings || []) wn.wg.rotation.z = 0.8 + Math.sin(TT.flp) * (0.12 + bst * 0.3) + bst * 0.15;
+    if (TT.vnT) TT.vnT.offset.x = (TT.vnT.offset.x - dt * (0.05 + bst * 0.6)) % 1;
+    const bp = P3.ball && rideOn ? P3.ball.position : null;
+    for (const rn of TT.runes || []) {
+      if (bp) { if (!rn.wp) rn.wp = rn.m.getWorldPosition(new window.THREE.Vector3()); if (Math.hypot(rn.wp.x - bp.x, rn.wp.y - bp.y, rn.wp.z - bp.z) < 1.4) rn.lit = 1; }
+      rn.lit = Math.max(0, rn.lit - dt * 0.35);
+      rn.m.material.opacity = 0.22 + rn.lit * 0.75 + Math.sin(t * 2 + rn.m.position.x) * 0.05;
+      rn.m.material.color.setHex(rn.lit > 0.05 ? 0xff8af0 : 0x4fd0ff);
+    }
+    for (const e of TT.eyes || []) { e.material.color.setHex(bst > 0.1 ? 0xff7ae6 : 0x5fd8ff); e.scale.setScalar(1.3 + bst * 0.9 + Math.sin(t * 6) * 0.08); }
+    if (TT.mouthL) TT.mouthL.intensity = 1.2 + r * 7 + bst * 2;
+    if (TT.core) TT.core.material.opacity = Math.min(1, r * 1.1 + bst * 0.3);
     for (const o of TT.orbs) {
       if (o.got) { if (o.dead < 1) { o.dead = Math.min(1, o.dead + dt * 2.5); o.g.scale.setScalar(Math.max(0.01, 1.4 * (1 - o.dead))); o.g.position.y += dt * 3; } continue; }
       o.core.rotation.y += dt * 2.6; o.core.position.y = 0.1 + Math.sin(t * 3 + o.u * 20) * 0.08;
     }
+  }
+  function titRideFx() {
+    const TT = P3.titan; if (!TT) return;
+    TT.boost = 1; flash('#ffb8f4', 200); sfx('gong');
+    for (const rn of TT.runes || []) rn.lit = Math.max(rn.lit, 0.15);
+  }
+  // sopro do Titã: a cabeça cospe a esfera com uma rajada de energia
+  function titBreath() {
+    const T = window.THREE, TT = P3.titan; if (!TT || !TT.mouthP) return;
+    const at = TT.mouthP.getWorldPosition(new T.Vector3());
+    const dir = new T.Vector3(TIT.L.x - at.x, -at.y * 0.6, TIT.L.z - at.z).normalize();
+    P3.parts.emit(at, '#7fdcff', 46, 9, 0, { dir, spread: 0.22, g: 0, life: 0.7, drag: 0.94 });
+    P3.parts.emit(at, '#ff8af0', 26, 7, 0, { dir, spread: 0.3, g: 0, life: 0.8, drag: 0.94 });
+    P3.parts.emit(at, '#ffffff', 18, 5, 0, { dir, spread: 0.15, g: 0, life: 0.5 });
+    if (P3.big) P3.big.emit(at, '#9fe8ff', 10, 4, 0, { dir, spread: 0.3, g: 0, life: 0.6 });
+    flash('#dff8ff', 160); shake(0.16, 0.45);
+    banner(L('SOPRO DO TITÃ!', 'TITAN BREATH!'), 'big', '#7fdcff');
   }
   function startRide(R) {
     const TT = P3.titan;
@@ -1762,6 +2031,7 @@
     banner(L('SUBIU NO TITÃ!', 'TITAN RIDE!'), 'big', '#ff5fe0');
     sfx('riser'); shake(0.08, 0.3);
     TT.roar = 0.0001;
+    titRideFx();
     P3.camMode = 'ride';
     hudRoll();
   }
@@ -1798,7 +2068,7 @@
       if (u >= 1) {
         Q.ph = 'jump'; Q.t = 0; Q.p0 = p.clone(); recEv(R, ['rj']);
         R.gem = (R.gem || 0) + TIT.jump;
-        TT.roar = 0.0001; sfx('launch'); shake(0.12, 0.35);
+        TT.roar = 0.0001; sfx('launch'); shake(0.12, 0.35); titBreath();
         P3.parts.emit(p, '#ff5fe0', 22, 4, 0.5, { g: 2, life: 1.3 }); P3.parts.emit(p, col, 12, 3);
         popAt('+' + TIT.jump + ' ' + L('TITÃ', 'TITAN'), p.clone().setY(p.y + 0.6), 'up gem');
         const c = $('#pxGemC'); if (c) c.querySelector('b').textContent = '+' + R.gem;
@@ -2033,6 +2303,7 @@
 
   function p3dispose(keepDom) {
     P3.on = false;
+    P3.vc = null; { const el = $('#pxVic'); if (el) el.remove(); }
     for (const t of P3.tws.splice(0)) { try { t.fn(1); } catch (e) {} t.res(); }
     for (const f of P3.fx.splice(0)) { try { if (f.done) f.done(); } catch (e) {} f.res(); }
     P3.sup = null; P3.shk = null; P3.hs = 0; P3.dragSteer = 0; P3.hold = null; P3.kHold = null;
@@ -2183,6 +2454,7 @@
     if (PORT.clock <= 0) {
       PORT.clock = 0; el.hidden = true;
       banner(L('TEMPO!', 'TIME!'), 'bad', '#ffb547'); sfx('deny');
+      if (PORT.setRes) { autoSetGate(); return; }
       if (NETP.on) { netAuto().catch(e => console.warn('portal', e)); return; }
       if (PORT.phase === 'aim') { startPower(); PORT.meter = 0.2 + Math.random() * 0.6; }
       if (PORT.phase === 'power') release();
@@ -2235,6 +2507,13 @@
         P.set(mx + pp.x * 6 * b - d.x * (sky ? 1.5 : 0), sky ? 1.0 : 1.9 + 0.5 * b, mz + pp.z * 6 * b - d.z * (sky ? 1.5 : 0));
         Lk.set(mx + d.x * (sky ? 0.8 : 0), sky ? 2.6 : 0.85, mz + d.z * (sky ? 0.8 : 0));
       }
+    } else if (m === 'dbg' && P3.dbgCam) {
+      P.set(...P3.dbgCam.P); Lk.set(...P3.dbgCam.L);
+    } else if (m === 'vcut' && P3.vc) {
+      const V = P3.vc, e = Math.min(1, Math.max(0, (P3.t - V.t0) / 3.6)), k = e * e * (3 - 2 * e);
+      const prt = P3.cam && P3.cam.aspect < 0.8, a = -0.75 + 1.05 * k + (P3.t - V.t0) * 0.04, R = (9.5 - 4.3 * k) * (prt ? 1.45 : 1);
+      P.set(Math.sin(a) * R, 4.4 - 2.3 * k, V.sg * Math.cos(a) * R);
+      Lk.set(0, prt ? 0.2 : 1.5, -V.sg * 1.0);
     } else if (m === 'land' && P3.landC) {
       const c = P3.landC, s = P3.landS === 'p' ? 1 : -1;
       P.set(c.x + 2.6 * s, 2.3, c.z + 4.3 * s);
@@ -2262,6 +2541,7 @@
     P3.cam.lookAt(P3.camAt.l);
     for (const sd of ['p', 'a']) {
       const h = P3.hum[sd]; if (!h || !h.root) continue;
+      if (P3.camMode === 'vcut' && P3.vc) { h.root.visible = sd === P3.vc.w; continue; }
       const hp = h.root.position, c = P3.cam.position, l = P3.camAt.l;
       const d = Math.hypot(c.x - hp.x, (c.y - 1.3) * 0.8, c.z - hp.z);
       // distância da cabeça do duelista até a linha câmera → alvo
@@ -2455,10 +2735,24 @@
     if (checkOver()) return;
     PORT.turn = side; PORT.gateUsed = false; PORT.round++;
     PORT.lock = -1; PORT.aimSide = side; PORT.ride = false;
-    // sem esferas na mão: as que estão paradas no campo voltam
+    // sem esferas na mão: as usadas voltam (com as habilidades); se não houver, as do campo voltam
+    const used = PORT.units[side].filter(u => u.state === 'used');
+    if (!tray(side).length && used.length) {
+      for (const u of used) u.state = 'tray';
+      for (const h of PORT.habs[side]) h.used = false;
+      banner(L('RECARGA!', 'RELOAD!'), 'ok', '#7dffd6'); sfx('scan');
+      hudMsg(side === 'p' ? L('Suas esferas usadas e suas habilidades voltaram para a mão!', 'Your used spheres and abilities are back in hand!') : L('As esferas e habilidades do rival voltaram para a mão.', 'The rival\'s spheres and abilities are back in hand.'));
+      hudBot(); await wait(650);
+    }
     if (!tray(side).length && PORT.units[side].some(u => u.state === 'field')) {
       hudMsg(side === 'p' ? L('Sem esferas na mão: as suas voltam do campo.', 'No spheres in hand: yours return from the field.') : L('As esferas do rival voltam do campo.', 'The rival\'s spheres return from the field.'));
       for (const u of PORT.units[side].filter(x => x.state === 'field')) await recall(u);
+    }
+    // campo vazio: fase de preparação (os dois colocam um portal)
+    if (!fieldSlots().length && emptySlots().length && (PORT.hand.p.length || PORT.hand.a.length)) {
+      await setPhase(side);
+      if (!P3.on || PORT.winner) return;
+      PORT.turn = side; PORT.gateUsed = true;
     }
     const canThrow = tray(side).length && (fieldSlots().length || (PORT.hand[side].length && emptySlots().length));
     if (!canThrow) {
@@ -2486,6 +2780,7 @@
         L('Passe rápido pelas RAMPAS amarelas para pular por cima das criaturas (+' + JUMP_V + ' de Poder)!', 'Cross the yellow RAMPS fast to jump over creatures (+' + JUMP_V + ' Power)!'),
         L('Bata direto numa criatura rival para tirar Poder dela, mas a esfera perde o bônus de abertura.', 'Hit a rival creature directly to drain its Power, but the sphere loses its opening bonus.'),
         L('Os ANÉIS TURBO nas laterais aceleram a esfera (+' + TURBO_V + ' de Poder).', 'The side TURBO RINGS speed up the sphere (+' + TURBO_V + ' Power).'),
+        L('Os PILARES DE RICOCHETE rosa rebatem a esfera com força (+' + BUMP_V + ' de Poder).', 'The pink BOUNCE PILLARS kick the sphere back hard (+' + BUMP_V + ' Power).'),
       ];
       hudMsg(fieldSlots().length ? (PORT.round <= 10 ? tips[Math.floor((PORT.round - 1) / 2) % tips.length] : L('Mire num portal, escolha a esfera e arremesse.', 'Aim at a portal, pick a sphere and throw.')) : L('O campo está vazio: jogue uma Carta Portal primeiro.', 'The field is empty: place a Portal Card first.'));
       banner(L('SUA VEZ', 'YOUR TURN'), 'turn', '#5ef0ff');
@@ -2499,6 +2794,80 @@
       await wait(320);
       await aiTurn();
     }
+  }
+
+  /* --- fase de preparação --- */
+  async function setPhase(first) {
+    PORT.phase = 'wait'; hudBot(); hudKeys();
+    banner(L('PREPARAÇÃO', 'SET PHASE'), 'big', '#ffd166'); sfx('scan');
+    hudMsg(L('Campo vazio! Cada duelista coloca uma Carta Portal.', 'Empty field! Each duelist places a Portal Card.'));
+    await wait(900);
+    for (const s of [first, other(first)]) {
+      if (!P3.on || PORT.winner) return;
+      if (!PORT.hand[s].length || !emptySlots().length) continue;
+      PORT.turn = s; hudTop();
+      if (s === 'p') await humanSet();
+      else if (NETP.on) await netSetGate();
+      else await aiSetGate();
+      if (!P3.on) return;
+      hudAll(); hudTarget();
+    }
+    PORT.turn = first;
+  }
+  function humanSet() {
+    return new Promise(res => {
+      PORT.setRes = res; PORT.gateUsed = false; PORT.phase = 'aim'; PORT.lock = -1;
+      PORT.clock = CLOCK; PORT.clockS = CLOCK + 1;
+      enterGate();
+      hudMsg(L('Preparação: mova a mira até uma casa livre e escolha a sua Carta Portal.', 'Set phase: move the aim to a free spot and choose your Portal Card.'));
+    });
+  }
+  function autoSetGate() {
+    const e = emptySlots(); if (!e.length) return;
+    if (PORT.gateSlot < 0 || PORT.field[PORT.gateSlot]) PORT.gateSlot = e[Math.floor(Math.random() * e.length)];
+    placeGateCard(0);
+  }
+  async function netSetGate() {
+    PORT.phase = 'wait'; P3.camMode = 'aimA';
+    hudMsg((pName() || 'Rival') + L(' está escolhendo uma Carta Portal…', ' is choosing a Portal Card…'));
+    hudBot();
+    while (P3.on && NETP.on) {
+      const a = await netNextP();
+      if (!a || !P3.on || !NETP.on || PORT.winner) return;
+      if (a[0] === 'g' && await netGate(a)) return;
+      console.warn('portal net: esperava carta portal', a);
+    }
+  }
+  async function netGate(a) {
+    const gid = String(a[1]), sl = 8 - (a[2] | 0), hi = PORT.hand.a.indexOf(gid);
+    if (hi < 0 || sl < 0 || sl > 8 || PORT.field[sl]) { console.warn('portal net: carta inválida', a); return false; }
+    PORT.hand.a.splice(hi, 1); PORT.gateUsed = true;
+    hudMsg((pName() || 'Rival') + L(' jogou uma Carta Portal.', ' placed a Portal Card.'));
+    await tossCard('a', gid, sl);
+    hudAll(); hudTarget();
+    return true;
+  }
+  // IA escolhe a carta que combina com a sua criatura mais forte
+  async function aiSetGate() {
+    P3.camMode = 'aimA';
+    const best = (tray('a').length ? tray('a') : PORT.units.a).slice().sort((x, y) => gPow(y.cid) - gPow(x.cid))[0];
+    const c = best ? CARD()[best.cid] : null;
+    let gi = 0, gs = -1;
+    PORT.hand.a.forEach((gid, i) => {
+      const G = GATES[gid]; let v = Math.random();
+      if (best) v += elBon(gid, best.cid) / 20;
+      if (c && G.fx === 'tr' && c.tr === G.tr) v += 5;
+      if (G.fx === 'owner') v += 3;
+      if (v > gs) { gs = v; gi = i; }
+    });
+    const es = emptySlots();
+    const slot = es.slice().sort((a, b) => (SLOTS[a].z - SLOTS[b].z) + (Math.random() - 0.5) * 6)[0];
+    const gid = PORT.hand.a.splice(gi, 1)[0];
+    hudMsg(L('O rival jogou uma Carta Portal.', 'The rival placed a Portal Card.'));
+    PORT.aim = { x: SLOTS[slot].x, z: SLOTS[slot].z }; PORT.lock = -1;
+    await tossCard('a', gid, slot);
+    hudBot();
+    return { slot, best };
   }
 
   /* --- carta portal --- */
@@ -2516,11 +2885,12 @@
     sfx('click');
   }
   function gateHand() {
-    modal(`<div class="px-hand">${PORT.hand.p.map((gid, i) => `<button class="px-cc" style="--cc:${gateColor(gid)}" data-pxa="gcard" data-v="${i}"><em>${i + 1}</em><b>${esc(gateName(gid))}</b><small>${esc(gateText(gid))}</small></button>`).join('')}
-      <button class="px-x" data-pxa="gate">${L('Cancelar', 'Cancel')}</button></div>`);
+    modal(`<div class="px-hand">${PORT.hand.p.map((gid, i) => `<button class="px-cc" style="--cc:${gateColor(gid)}" data-pxa="gcard" data-v="${i}"><em>${i + 1} · ${esc(tierN(gTier(gid)))}</em><b>${esc(gateName(gid))}</b><small>${esc(gateText(gid))}</small>${gateTab(gid, 1)}</button>`).join('')}
+      ${PORT.setRes ? '' : `<button class="px-x" data-pxa="gate">${L('Cancelar', 'Cancel')}</button>`}</div>`);
     $('#pxModal').classList.add('low');
   }
   function exitGate() {
+    if (PORT.setRes) { sfx('deny'); return; }
     modal(null); $('#pxModal').classList.remove('low');
     PORT.phase = 'aim'; P3.camMode = 'aim';
     PORT.lock = -1; updateLock();
@@ -2538,6 +2908,7 @@
     PORT.gateUsed = true;
     if (NETP.on) netSend(['g', gid, slot]);
     await tossCard('p', gid, slot);
+    if (PORT.setRes) { const r = PORT.setRes; PORT.setRes = null; PORT.phase = 'wait'; r(); return; }
     PORT.phase = 'aim'; P3.camMode = 'aim';
     setAim(SLOTS[slot].x, SLOTS[slot].z);
     hudMsg(L('Portal no campo! Agora arremesse uma esfera.', 'Portal placed! Now throw a sphere.'));
@@ -2918,6 +3289,14 @@
       R.gem = (R.gem || 0) + TURBO_V; bonusHud(R);
       popAt('TURBO +' + TURBO_V, new T.Vector3(R.b.x, 1.4, R.b.z), 'up gem');
       shake(0.05, 0.2);
+    } else if (e.t === 'bump') {
+      sfx('hit');
+      const B = BUMPS[e.i], bm = P3.bumpM && P3.bumpM[e.i]; if (bm) bm.flash = 1;
+      const bp = new T.Vector3(B ? B.x : R.b.x, 0.9, B ? B.z : R.b.z);
+      P3.parts.emit(bp, '#ff9bf0', 22, 4.5, 0.6, { g: 3, life: 1 });
+      P3.parts.emit(bp, '#ffffff', 10, 3);
+      shake(0.07, 0.22);
+      if (e.first) { R.gem = (R.gem || 0) + BUMP_V; bonusHud(R); popAt(L('RICOCHETE +', 'BOUNCE +') + BUMP_V, bp.clone().setY(2), 'up gem'); }
     } else if (e.t === 'hit') onDirectHit(R, e);
   }
   function onDirectHit(R, e) {
@@ -2964,12 +3343,13 @@
     const T = window.THREE, u = R.u, side = R.side, ball = P3.ball;
     const slot = R.forceSlot != null ? (R.forceSlot >= 0 && PORT.field[R.forceSlot] ? R.forceSlot : -1) : slotAt(R.b.x, R.b.z);
     if (slot < 0) {
-      hudMsg(side === 'p' ? L('A esfera não parou num portal e voltou para a sua mão.', 'The sphere missed the portals and came back to you.') : L('A esfera do rival errou os portais.', 'The rival\'s sphere missed the portals.'));
+      hudMsg(side === 'p' ? L('A esfera não parou num portal e foi para os usados. A vez passa.', 'The sphere missed the portals and went to the used pile. Turn passes.') : L('A esfera do rival errou os portais e foi para os usados.', 'The rival\'s sphere missed and went to the used pile.'));
       banner(L('ERROU O PORTAL', 'MISSED'), 'bad', '#ff8a8a');
       sfx('deny');
       await tw(380, p => { ball.scale.setScalar(1 - p * 0.9); ball.position.y = BR + Math.sin(p * Math.PI) * 1.2; });
       P3.sc.remove(ball); P3.ball = null;
-      u.state = 'tray';
+      u.state = 'used';
+      hudBot();
       await wait(250);
       return endThrow(side);
     }
@@ -2984,11 +3364,41 @@
     await layoutSlot(slot);
     const foes = onSlot(slot, other(side));
     if (foes.length) await battle(slot, side);
+    else if (onSlot(slot, side).length >= 2) await doubleStand(slot, side);
     else {
       hudMsg(side === 'p' ? L(CARD()[u.cid].n + ' está de pé no portal. Ele espera um rival.', CARD()[u.cid].n + ' stands on the portal, waiting for a rival.') : L('O rival ocupou um portal com ' + CARD()[u.cid].n + '.', 'The rival took a portal with ' + CARD()[u.cid].n + '.'));
       await wait(450);
     }
     return endThrow(side);
+  }
+  /* Captura Dupla: duas criaturas do mesmo duelista no mesmo portal capturam na hora */
+  async function doubleStand(slot, side) {
+    const T = window.THREE, f = PORT.field[slot], cm = f.cm, us = onSlot(slot, side);
+    PORT.phase = 'battle'; hudBot(); hudKeys();
+    P3.battleC = SLOTS[slot]; P3.battleA = Math.PI / 2 - 0.32; P3.battleT = P3.t; P3.battleBig = 1.2; P3.camMode = 'battle';
+    banner(L('CAPTURA DUPLA!', 'DOUBLE CAPTURE!'), 'big', '#ffd166');
+    sfx('clash'); flash('#fff3c0', 220); shake(0.18, 0.35);
+    hudMsg((side === 'p' ? L('Você', 'You') : (NETP.on && pName()) || L('O rival', 'The rival')) + L(' colocou duas criaturas no mesmo portal: ', ' stacked two creatures on one portal: ') + us.map(u => CARD()[u.cid].n).join(' + ') + L(' capturam ', ' capture ') + gateName(f.gid) + '!');
+    f.open = true; sfx('flip');
+    await tw(420, p => { cm.inner.position.y = Math.sin(p * Math.PI) * 1.2; cm.inner.rotation.z = p * Math.PI; }, eio);
+    cm.inner.position.y = 0;
+    P3.parts.emit(new T.Vector3(SLOTS[slot].x, 0.2, SLOTS[slot].z), gateColor(f.gid), 60, 4, 1.2);
+    for (const u of us) try { if (u.md && u.md.ctl) u.md.ctl.once('win'); } catch (e) {}
+    await wait(900);
+    const D = DUEL[side], c0 = cm.g.position.clone();
+    sfx(side === 'p' ? 'cheer' : 'lose');
+    await tw(520, p => {
+      cm.g.position.set(c0.x + (D.x - c0.x) * p, Math.sin(p * Math.PI) * 3 + p * 1.6, c0.z + (D.z - c0.z) * p);
+      cm.g.rotation.y = p * Math.PI * 3; cm.g.scale.setScalar(1 - p * 0.6);
+    }, eio);
+    P3.sc.remove(cm.g);
+    P3.cards = P3.cards.filter(c => c.slot !== slot || c.g !== cm.g);
+    PORT.field[slot] = null;
+    PORT.caps[side].push(f.gid);
+    hudTop();
+    for (const u of us) { await shrinkAway(u); u.state = 'used'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0; }
+    hudBot();
+    await wait(150);
   }
   async function endThrow(side) {
     if (!P3.on || PORT.winner) return;
@@ -3698,19 +4108,24 @@
       banner(L('HABILIDADES BLOQUEADAS', 'ABILITIES BLOCKED'), 'bad', '#9aa7ff');
       await wait(750);
     } else {
-      const first = attacker, second = other(attacker);
-      for (const s of [first, second]) {
+      // os dois jogam habilidades em sequência (começa quem arremessou) até ambos passarem
+      let s = attacker, passes = 0, n = 0;
+      while (passes < 2 && n < 8) {
+        n++;
         if (!P3.on) return;
-        const id = s === 'p' ? await playerPickHab(B) : NETP.on ? await netPickHab(B) : aiPickHab(B, 'a');
+        const has = PORT.habs[s].some(h => !h.used);
+        const id = !has ? null : s === 'p' ? await playerPickHab(B) : NETP.on ? await netPickHab(B) : aiPickHab(B, 'a');
         if (!P3.on) return;
-        if (id) await useHab(B, s, id);
-        else { hudMsg(s === 'p' ? L('Você guardou suas habilidades.', 'You kept your abilities.') : L('O rival não usou habilidade.', 'The rival used no ability.')); await wait(380); }
+        if (id) { await useHab(B, s, id); passes = 0; }
+        else { passes++; if (has) { hudMsg(s === 'p' ? L('Você passou.', 'You passed.') : (NETP.on && pName() ? pName() : L('O rival', 'The rival')) + L(' passou.', ' passed.')); await wait(380); } }
+        s = other(s);
       }
     }
-    // resultado
-    const { g } = totals(B);
-    const win = g.p > g.a ? 'p' : g.a > g.p ? 'a' : other(attacker); // empate: quem já estava no portal
+    // resultado: Total = Base + Portal + Habilidades
+    const { g, pg } = totals(B);
+    const win = g.p > g.a ? 'p' : g.a > g.p ? 'a' : other(attacker); // empate: quem chegou primeiro ao portal
     const lose = other(win);
+    await narrate(B, g, pg, win, g.p === g.a);
     await wait(150);
     // golpe especial do vencedor (cada criatura tem o seu)
     await superMove(B, win, lose);
@@ -3718,10 +4133,10 @@
     for (const u of B.u[lose]) try { if (u.md && u.md.ctl) u.md.ctl.once('die'); } catch (e) {}
     sfx('ko');
     banner(win === 'p' ? L('VITÓRIA NO PORTAL!', 'PORTAL WON!') : L('PORTAL PERDIDO', 'PORTAL LOST'), win === 'p' ? 'big' : 'bad', win === 'p' ? '#7dffa8' : '#ff5c8a');
-    hudMsg((win === 'p' ? L('Você', 'You') : L('O rival', 'The rival')) + L(' capturou ', ' captured ') + gateName(f.gid) + '. ' + B.u[lose].map(u => CARD()[u.cid].n).join(', ') + L(' saiu da partida.', ' left the match.'));
+    hudMsg((win === 'p' ? L('Você', 'You') : L('O rival', 'The rival')) + L(' capturou ', ' captured ') + gateName(f.gid) + '. ' + L('As duas criaturas vão para os usados.', 'Both creatures go to the used pile.'));
     await wait(700);
     for (const u of B.u[win]) try { if (u.md && u.md.ctl) u.md.ctl.once('win'); } catch (e) {}
-    // perdedores saem
+    // perdedores voltam para a pilha de usados
     for (const u of B.u[lose]) {
       if (u.md) {
         const md = u.md;
@@ -3729,7 +4144,7 @@
         await tw(300, p => md.root.scale.setScalar(Math.max(0.01, s0 * (1 - p))));
         P3.sc.remove(md.root); P3.mons.delete(md);
       }
-      u.md = null; u.label = null; u.state = 'out'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0;
+      u.md = null; u.label = null; u.state = 'used'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0;
     }
     // portal capturado voa para o vencedor
     const D = DUEL[win], c0 = cm.g.position.clone();
@@ -3744,10 +4159,25 @@
     PORT.caps[win].push(f.gid);
     hideBattle();
     hudTop();
-    // vencedores voltam para a mão
-    for (const u of B.u[win]) { await shrinkAway(u); u.state = 'tray'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0; }
+    // vencedores também vão para os usados
+    for (const u of B.u[win]) { await shrinkAway(u); u.state = 'used'; u.slot = -1; u.pos = null; u.bonus = 0; u.dmg = 0; }
     hudBot();
     await wait(150);
+  }
+  /* narração épica com a conta exata */
+  async function narrate(B, g, pg, win, tie) {
+    const nm = s => B.u[s].map(u => CARD()[u.cid].n).join(' + ');
+    const sg = v => (v < 0 ? '− ' : '+ ') + Math.abs(v);
+    const line = s => { const b = B.u[s].reduce((a, u) => a + uG(u), 0), po = pg[s] - b, hb = g[s] - pg[s];
+      return { b, po, hb, t: g[s], txt: `${b} ${L('base', 'base')} ${sg(po)} ${L('portal', 'portal')} ${sg(hb)} ${L('habilidades', 'abilities')} = ${g[s]}` }; };
+    const lp = line('p'), la = line('a');
+    const who = s => (s === 'p' ? L('Você', 'You') : (NETP.on && pName()) || L('Rival', 'Rival'));
+    const lg = $('#pxBLog');
+    if (lg) lg.innerHTML += `<div class="px-calc"><p class="p"><b>${esc(nm('p'))}</b> ${esc(lp.txt)}</p><p class="a"><b>${esc(nm('a'))}</b> ${esc(la.txt)}</p>
+      <p class="w ${win}">${tie ? L('EMPATE! Vence quem chegou primeiro ao portal: ', 'TIE! The first to land wins: ') : ''}<b>${esc(nm(win))}</b> ${L('vence', 'wins')} (${g[win]} × ${g[other(win)]})</p></div>`;
+    const ep = rnd([L('O portal treme com o choque de poderes!', 'The portal shakes with the clash of powers!'), L('Energia pura explode no campo!', 'Pure energy bursts across the field!'), L('As duas lendas se encaram no centro do portal!', 'Two legends face off at the heart of the portal!')]);
+    hudMsg(`${ep} ${nm('p')}: ${lp.txt} · ${nm('a')}: ${la.txt}. ${tie ? L('Empate: quem chegou primeiro vence. ', 'Tie: first to land wins. ') : ''}${who(win)} ${L('vence!', 'win' + (win === 'p' ? '' : 's') + '!')}`);
+    await wait(1500);
   }
   function showBattle(B, first) {
     const el = $('#pxBattle'); if (!el) return;
@@ -3755,10 +4185,10 @@
       const us = B.u[s];
       return `<div class="px-bc ${s}">
         <div class="px-bi">${us.map(u => `<img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'">`).join('')}</div>
-        <div class="px-bn"><b>${esc(us.map(u => CARD()[u.cid].n).join(' + '))}</b><span class="px-bel2">${[...new Set(us.flatMap(u => CARD()[u.cid].el || []))].map(e => `<span class="px-elc" style="--ec:${ELC[e]}">${elSvg(e)}<b>${esc(elN(e))}</b></span>`).join('')}</span><strong id="pxG${s}">${us.reduce((a, u) => a + uG(u), 0)}</strong></div>
+        <div class="px-bn"><b>${esc(us.map(u => CARD()[u.cid].n).join(' + '))}</b><span class="px-bel2">${[...new Set(us.flatMap(u => els(u.cid)))].map(e => `<span class="px-elc" style="--ec:${ELC[e]}">${elSvg(e)}<b>${esc(elN(e))}</b></span>`).join('')}</span><strong id="pxG${s}">${us.reduce((a, u) => a + uG(u), 0)}</strong></div>
       </div>`;
     };
-    el.innerHTML = card('p') + `<div class="px-vs">VS</div>` + card('a') + `<div class="px-bg" id="pxBGate" style="--cc:${gateColor(B.gate.gid)}"><b>${esc(gateName(B.gate.gid))}</b><small>${esc(gateText(B.gate.gid))}</small></div><div class="px-bl" id="pxBLog"></div>`;
+    el.innerHTML = card('p') + `<div class="px-vs">VS</div>` + card('a') + `<div class="px-bg" id="pxBGate" style="--cc:${gateColor(B.gate.gid)}"><b>${esc(gateName(B.gate.gid))} · ${esc(tierN(gTier(B.gate.gid)))}</b><small>${esc(gateText(B.gate.gid))}</small>${gateTab(B.gate.gid, 1)}</div><div class="px-bl" id="pxBLog"></div>`;
     el.hidden = false;
     B.shown = { p: B.u.p.reduce((a, u) => a + uG(u), 0), a: B.u.a.reduce((a, u) => a + uG(u), 0) };
   }
@@ -3793,7 +4223,7 @@
     return new Promise(res => {
       P3.choiceRes = res;
       if (NETP.on) { clearTimeout(P3.habT); P3.habT = setTimeout(() => { if (P3.choiceRes === res) res(null); }, 20000); }
-      modal(`<div class="px-box hab"><h3>${L('Usar uma habilidade?', 'Use an ability?')}</h3>${NETP.on ? `<p class="px-mut">${L('Você tem 20 s para decidir.', 'You have 20 s to decide.')}</p>` : ''}
+      modal(`<div class="px-box hab"><h3>${B.acts.length ? L('Responder com uma habilidade?', 'Respond with an ability?') : L('Usar uma habilidade?', 'Use an ability?')}</h3>${NETP.on ? `<p class="px-mut">${L('Você tem 20 s para decidir.', 'You have 20 s to decide.')}</p>` : ''}
         <p class="px-bsum"><span class="p">${L('Você', 'You')} ${g.p}</span> × <span class="a">${L('Rival', 'Rival')} ${g.a}</span></p>
         <div class="px-hand">${opts.map(h => {
           const pv = totals(B, { s: 'p', id: h.id, fb: HABS[h.id].fx === 'cancel' && !B.acts.some(a => a.s === 'a' && !a.x) }).g;
@@ -3801,7 +4231,8 @@
           if (HABS[h.id].fx === 'cancel') { const prev = B.acts.slice().reverse().find(x => x.s === 'a' && !x.x); if (prev) { prev.x = true; prv = totals(B).g; prev.x = false; } }
           return `<button class="px-cc hab" style="--cc:${habColor(h.id)}" data-pxa="hpick" data-v="${h.id}"><em>${L('HABILIDADE', 'ABILITY')}</em><b>${esc(habName(h.id))}</b><small>${esc(habText(h.id))}</small><i>${prv.p} × ${prv.a}</i></button>`;
         }).join('')}</div>
-        <button class="btn" data-pxa="hpick" data-v="">${L('Não usar', 'Don\'t use')}</button></div>`);
+        <p class="px-mut">${L('Os dois jogam habilidades em sequência até ambos passarem.', 'Both sides play abilities in turn until both pass.')}</p>
+        <button class="btn" data-pxa="hpick" data-v="">${L('Passar', 'Pass')}</button></div>`);
       const m = $('#pxModal'); if (m) m.classList.add('low');
     }).then(id => { clearTimeout(P3.habT); const m = $('#pxModal'); if (m) m.classList.remove('low'); modal(null); P3.choiceRes = null; if (NETP.on && P3.on) netSend(['h', id || '']); return id || null; });
   }
@@ -3823,14 +4254,9 @@
       if (m > bm) { bm = m; best = h.id; }
     }
     if (!best) return null;
-    if (B.att === s && B.acts.length === 0) {
-      // vai primeiro: só usa se estiver perdendo ou apertado
-      if (m0 > 70) return null;
-    } else {
-      // responde: usa só se mudar o resultado ou se estiver perdendo
-      if (m0 > 0 && Math.random() < 0.7) return null;
-      if (bm <= 0 && m0 <= 0 && Math.random() < 0.5) return null;
-    }
+    // rodadas de habilidades: se já está ganhando, passa (o rival ainda pode responder)
+    if (m0 > 0 || (m0 === 0 && B.att !== s)) return null;
+    if (bm <= 0 && Math.random() < 0.5) return null;
     return best;
   }
   async function useHab(B, s, id) {
@@ -3869,7 +4295,7 @@
         let pg = foes.reduce((a, x) => a + uG(x), 0), ag = mine.reduce((a, x) => a + uG(x), 0) + gPow(u.cid) + 25;
         if (f.owner === 'a') {
           const G = GATES[f.gid], c = CARD()[u.cid];
-          if (G.fx === 'el' && (c.el || []).includes(G.el)) ag += G.v;
+          ag += elBon(f.gid, u.cid);
           if (G.fx === 'tr' && c.tr === G.tr) ag += G.v;
           if (G.fx === 'owner') ag += G.v;
         }
@@ -3879,9 +4305,9 @@
         sc = 18;
         if (f.owner === 'a') {
           const G = GATES[f.gid], c = CARD()[u.cid];
-          if ((G.fx === 'el' && (c.el || []).includes(G.el)) || (G.fx === 'tr' && c.tr === G.tr) || G.fx === 'owner') sc += 30;
+          if (elBon(f.gid, u.cid) >= 80 || (G.fx === 'tr' && c.tr === G.tr) || G.fx === 'owner') sc += 30;
         }
-      } else sc = -10;
+      } else sc = 70 + (PORT.caps.a.length >= 2 ? 40 : 0); // Captura Dupla
       // caminho bloqueado deixa mais difícil
       const S = SLOTS[slot];
       return sc - Math.hypot(S.x - START.a.x, S.z - START.a.z) * 0.6 + Math.random() * 8;
@@ -3891,26 +4317,10 @@
       if (!plan || s > plan.s) plan = { s, slot, u };
     }
     // carta portal
-    if (PORT.hand.a.length && emptySlots().length && (!plan || plan.s < 30 || Math.random() < 0.55)) {
-      const best = avail.slice().sort((a, b) => myBest(b) - myBest(a))[0];
-      const c = best ? CARD()[best.cid] : null;
-      let gi = 0, gs = -1;
-      PORT.hand.a.forEach((gid, i) => {
-        const G = GATES[gid]; let v = Math.random();
-        if (c && G.fx === 'el' && (c.el || []).includes(G.el)) v += 5;
-        if (c && G.fx === 'tr' && c.tr === G.tr) v += 5;
-        if (G.fx === 'owner') v += 3;
-        if (v > gs) { gs = v; gi = i; }
-      });
-      const es = emptySlots();
-      const slot = es.slice().sort((a, b) => (SLOTS[a].z - SLOTS[b].z) + (Math.random() - 0.5) * 6)[0];
-      const gid = PORT.hand.a.splice(gi, 1)[0];
+    if (!PORT.gateUsed && PORT.hand.a.length && emptySlots().length && (!plan || plan.s < 30 || Math.random() < 0.55)) {
       PORT.gateUsed = true;
-      hudMsg(L('O rival jogou uma Carta Portal.', 'The rival placed a Portal Card.'));
-      PORT.aim = { x: SLOTS[slot].x, z: SLOTS[slot].z }; PORT.lock = -1;
-      await tossCard('a', gid, slot);
-      hudBot();
-      if (best) {
+      const { slot, best } = await aiSetGate();
+      if (best && best.state === 'tray') {
         const s = evalTarget(slot, best) + 6;
         if (!plan || s > plan.s) plan = { s, slot, u: best };
       }
@@ -4058,11 +4468,138 @@
     let w = null;
     if (PORT.caps.p.length >= 3) w = 'p';
     else if (PORT.caps.a.length >= 3) w = 'a';
-    else if (!alive('a').length) w = 'p';
-    else if (!alive('p').length) w = 'a';
     if (!w) return false;
     finishMatch(w);
     return true;
+  }
+  /* ============ cutscene de vitória: o duelista vencedor e o seu time no centro da arena ============ */
+  function vcPillar(x, z, col, h) {
+    const T = window.THREE;
+    const m = new T.Mesh(new T.CylinderGeometry(0.55, 0.9, h || 9, 24, 1, true), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0.42, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    m.position.set(x, (h || 9) / 2, z); P3.sc.add(m);
+    tw(700, p => { m.material.opacity = 0.42 * (1 - p) * (1 - p); m.scale.set(1 - p * 0.8, 1, 1 - p * 0.8); }).then(() => { P3.sc.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  }
+  function vcShock(col, r) {
+    const T = window.THREE;
+    const m = new T.Mesh(new T.RingGeometry(0.8, 1.05, 64), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.06; P3.sc.add(m);
+    tw(1100, p => { m.scale.setScalar(1 + p * (r || 9)); m.material.opacity = 0.9 * (1 - p); }).then(() => { P3.sc.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  }
+  function vcFrame(dt) {
+    const V = P3.vc; if (!V) return;
+    const t = P3.t - V.t0, T = window.THREE;
+    V.cards.forEach((o, i) => {
+      const a = t * 0.7 + i * Math.PI * 2 / V.cards.length;
+      o.position.set(Math.sin(a) * 2.6, 3.3 + Math.sin(t * 2 + i * 2) * 0.18, Math.cos(a) * 2.6);
+      o.rotation.y = a;
+      o.scale.setScalar(Math.min(1, t * 1.5) * 0.5);
+    });
+    if (V.halo) { V.halo.rotation.z += dt * 0.6; V.halo.material.opacity = 0.5 + Math.sin(t * 3) * 0.2; }
+    V.cf = (V.cf || 0) + dt;
+    if (V.cf > 0.09 && t > 0.8) {
+      V.cf = 0;
+      const c = V.win ? rnd(['#ffd166', '#7dffd6', '#5ef0ff', '#ff8ad8', '#ffffff']) : rnd(['#ff5c8a', '#b98cff', '#ffffff']);
+      P3.parts.emit(new T.Vector3((Math.random() - 0.5) * 9, 6.5, (Math.random() - 0.5) * 9), c, 4, 0.6, 0.2, { g: 1.6, life: 2.6, drag: 0.99 });
+    }
+  }
+  async function victoryCut(w) {
+    if (!P3.on || !P3.sc) return;
+    const T = window.THREE, sg = w === 'p' ? 1 : -1, win = w === 'p';
+    const col = win ? '#ffd166' : '#ff5c8a';
+    PORT.aimSide = null; P3.aiHold = null;
+    modal(null); hideBattle();
+    const V = P3.vc = { w, sg, win, t0: P3.t + 99, cards: [], objs: [] };
+    const ar = $('#pxArena'); if (ar) ar.classList.add('vcut');
+    // o campo se esvazia
+    const outs = [];
+    for (const s of ['p', 'a']) for (const u of PORT.units[s]) if (u.md) outs.push(u);
+    const cards = P3.cards.slice();
+    await Promise.all([
+      ...outs.map(u => shrinkAway(u).catch(() => {})),
+      tw(420, p => { for (const c of cards) c.g.scale.setScalar(Math.max(0.01, 1 - p)); }),
+    ]);
+    if (!P3.on) return;
+    for (const c of cards) P3.sc.remove(c.g);
+    P3.cards = [];
+    for (let i = 0; i < PORT.field.length; i++) PORT.field[i] = null;
+    if (P3.held) { P3.sc.remove(P3.held.g); P3.sc.remove(P3.held.ring); P3.held = null; }
+    // o vencedor surge no centro
+    V.t0 = P3.t;
+    P3.camMode = 'vcut';
+    flash(win ? '#fff3c0' : '#ffd0dc', 320); shake(0.22, 0.5); sfx('super');
+    const h = P3.hum[w];
+    if (h && h.root) {
+      vcPillar(h.root.position.x, h.root.position.z, col, 10);
+      h.root.position.set(0, 0, 0); h.root.rotation.y = sg > 0 ? 0 : Math.PI; h.root.visible = true;
+      vcPillar(0, 0, col, 12); vcShock(col, 10);
+      P3.parts.emit(new T.Vector3(0, 1, 0), col, 70, 5, 1.2, { g: 3, life: 1.5 });
+      try { if (h.ctl) h.ctl.once('win'); } catch (e) {}
+    }
+    // aura dourada no chão
+    const halo = new T.Mesh(new T.RingGeometry(1.4, 1.75, 6), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; P3.sc.add(halo); V.halo = halo; V.objs.push(halo);
+    const lt = new T.PointLight(new T.Color(col), 3, 14); lt.position.set(0, 4, 2 * sg); P3.sc.add(lt); V.objs.push(lt);
+    vcOverlay(w);
+    await wait(650);
+    // o time aparece atrás, um por um
+    const spots = [[-2.5, 1.6], [2.5, 1.6], [0, 3.1]];
+    const us = PORT.units[w];
+    for (let i = 0; i < us.length && i < 3; i++) {
+      if (!P3.on) return;
+      const u = us[i], md = monFor(u), x = spots[i][0], z = -sg * spots[i][1];
+      md.root.position.set(x, 0, z); md.root.rotation.y = sg > 0 ? 0 : Math.PI; md.root.scale.setScalar(0.01);
+      P3.sc.add(md.root); P3.mons.add(md); V.objs.push(md.root);
+      const ec = ELC[els(u.cid)[0]] || col;
+      vcPillar(x, z, ec, 8); vcShock(ec, 3);
+      P3.parts.emit(new T.Vector3(x, 1, z), ec, 40, 4, 1, { g: 2, life: 1.3 });
+      sfx('holo');
+      const sc = md.fit * (i === 2 ? 1.75 : 1.5);
+      tw(420, p => md.root.scale.setScalar(Math.max(0.01, sc * (p < 0.7 ? p / 0.7 * 1.12 : 1.12 - (p - 0.7) / 0.3 * 0.12))), eio);
+      try { if (md.ctl) md.ctl.once('win'); } catch (e) {}
+      await wait(300);
+    }
+    // portais capturados orbitam o vencedor
+    for (const gid of PORT.caps[w]) {
+      const cm = mkCardMesh(gid, w), o = new T.Group();
+      cm.inner.rotation.z = Math.PI; cm.g.rotation.x = Math.PI / 2;
+      o.add(cm.g); o.scale.setScalar(0.01); P3.sc.add(o); V.cards.push(o); V.objs.push(o);
+    }
+    sfx(win ? 'cheer' : 'lose');
+    // espera o toque (ou o tempo acabar)
+    await new Promise(res => {
+      const t0 = Date.now(), el = $('#pxVic');
+      const done = () => { clearInterval(iv); if (el) el.removeEventListener('pointerdown', tap); res(); };
+      const tap = () => { if (Date.now() - t0 > 900) done(); };
+      const iv = setInterval(() => { if (!P3.on || Date.now() - t0 > 5200 * spd()) done(); }, 120);
+      if (el) el.addEventListener('pointerdown', tap);
+    });
+    const el = $('#pxVic'); if (el) el.classList.add('out');
+  }
+  function vcOverlay(w) {
+    const ar = $('#pxArena'); if (!ar) return;
+    let el = $('#pxVic'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'pxVic'; el.className = 'px-vic ' + w;
+    const win = w === 'p', hero = PORT.heroes[w];
+    const nm = w === 'p' ? ((DH().PROF && DH().PROF.nick) || L('Você', 'You')) : (pName() || L('Rival', 'Rival'));
+    const team = PORT.units[w].map(u => `<img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'" style="--ec:${ELC[els(u.cid)[0]] || '#fff'}">`).join('');
+    const caps = PORT.caps[w].map(g => `<i style="--cc:${gateColor(g)}">${esc(gateName(g))}</i>`).join('');
+    el.innerHTML = `<div class="vc-lb t"></div><div class="vc-lb b"></div><div class="rays"></div>
+      <div class="vc-card">
+        <div class="vc-av">${hero ? `<img src="${dSrc(hero)}" alt="" onerror="this.style.visibility='hidden'">` : ''}</div>
+        <div class="vc-tx"><small>${win ? L('O CAMPO DE PORTAIS É SEU', 'THE PORTAL FIELD IS YOURS') : L('O RIVAL DOMINOU O CAMPO', 'THE RIVAL RULED THE FIELD')}</small>
+          <h2 data-t="${win ? L('VITÓRIA', 'VICTORY') : L('DERROTA', 'DEFEAT')}">${win ? L('VITÓRIA', 'VICTORY') : L('DERROTA', 'DEFEAT')}</h2>
+          <p><b>${esc(nm)}</b> · ${PORT.caps.p.length} × ${PORT.caps.a.length} ${L('portais', 'portals')}</p>
+          <div class="vc-team">${team}</div><div class="vc-caps">${caps}</div></div>
+      </div>
+      <div class="vc-tap">${L('Toque para continuar', 'Tap to continue')}</div>`;
+    ar.appendChild(el);
+  }
+  function vcEnd() {
+    const V = P3.vc; if (!V) return;
+    for (const o of V.objs) { try { P3.sc && P3.sc.remove(o); } catch (e) {} }
+    P3.vc = null;
+    const el = $('#pxVic'); if (el) el.remove();
+    const ar = $('#pxArena'); if (ar) ar.classList.remove('vcut');
   }
   function finishMatch(w) {
     if (PORT.winner) return;
@@ -4070,13 +4607,11 @@
     let rw = null;
     if (!PORT.custom) { try { rw = modeResult(w); } catch (e) { console.warn('portal result', e); } }
     P3.camMode = 'over';
-    const h = P3.hum[w];
-    try { if (h && h.ctl) h.ctl.once('win'); } catch (e) {}
     sfx(w === 'p' ? 'win' : 'lose');
     hudAll(); hudTarget();
-    banner(w === 'p' ? L('VITÓRIA!', 'VICTORY!') : L('DERROTA', 'DEFEAT'), 'big', w === 'p' ? '#7dffa8' : '#ff5c8a');
-    setTimeout(() => {
-      if (PORT.phase !== 'over') return;
+    victoryCut(w).catch(e => console.warn('portal cutscene', e)).then(() => {
+      if (PORT.phase !== 'over' || !P3.on) return;
+      setTimeout(() => { const el = $('#pxVic'); if (el) el.remove(); }, 450);
       if (rw) { try { DH().closeModal(); } catch (e) {} window.openModal(rw); return; }
       if (PORT.custom) {
         const C = PORT.custom;
@@ -4091,7 +4626,7 @@
         <p>${L('Portais capturados', 'Portals captured')}: <b class="p">${PORT.caps.p.length}</b> × <b class="a">${PORT.caps.a.length}</b></p>
         <p>${w === 'p' ? L('Você dominou o Campo de Portais.', 'You ruled the Portal Field.') : L('O rival dominou o campo desta vez.', 'The rival ruled the field this time.')}</p>
         <div class="row"><button class="btn pri" data-pxa="again">${L('Jogar de novo', 'Play again')}</button><button class="btn" data-pxa="newteam">${L('Trocar time', 'Change team')}</button><button class="btn" data-a="menu">Menu</button></div></div>`);
-    }, 1800);
+    });
   }
 
   /* ============ ações de botões ============ */
@@ -4101,12 +4636,12 @@
       case 'focus': pvFocus(v); break;
       case 'tocards':
         if (PORT.team.length !== 3) return;
-        if (PORT.gatesSel.length !== 3) PORT.gatesSel = suggestGates(PORT.team);
-        if (PORT.habsSel.length !== 3) PORT.habsSel = suggestHabs(PORT.team);
+        PORT.gatesSel = PORT.gatesSel.length ? fixGates(PORT.gatesSel) : suggestGates(PORT.team);
+        PORT.habsSel = PORT.habsSel.length ? fixHabs(PORT.habsSel) : suggestHabs(PORT.team);
         PORT.phase = 'cards'; sfx('scan'); renderPortal(); break;
       case 'topick': PORT.phase = 'pick'; renderPortal(); break;
-      case 'gsel': toggleSel(PORT.gatesSel, v); break;
-      case 'hsel': toggleSel(PORT.habsSel, v); break;
+      case 'gsel': toggleSel(PORT.gatesSel, v, gTier); break;
+      case 'hsel': toggleSel(PORT.habsSel, v, hCor); break;
       case 'gauto': PORT.gatesSel = suggestGates(PORT.team); sfx('click'); renderPortal(); break;
       case 'hauto': PORT.habsSel = suggestHabs(PORT.team); sfx('click'); renderPortal(); break;
       case 'start': modeStart(); break;
@@ -4513,6 +5048,64 @@ body.px-live{padding:0!important;overflow:hidden}
 .px-bg.off{opacity:.45;text-decoration:line-through}
 .px-bl{grid-column:1/-1;justify-self:center;display:flex;flex-direction:column;gap:2px;font-size:11px;text-align:center}
 .px-bl div{background:rgba(14,26,30,.6);border-radius:6px;padding:2px 8px}
+.px-bl .px-calc{background:linear-gradient(180deg,rgba(10,20,34,.92),rgba(6,12,22,.92));border:1px solid rgba(255,209,102,.45);box-shadow:0 0 18px rgba(255,209,102,.18);padding:6px 12px;font-size:12px;animation:pxCalc .45s cubic-bezier(.2,1.4,.4,1)}
+.px-calc p{margin:2px 0;font-variant-numeric:tabular-nums}.px-calc .p b{color:#5ef0ff}.px-calc .a b{color:#ff7a9c}
+.px-calc .w{font-weight:800;letter-spacing:.04em;color:#ffd166;font-size:13px;text-shadow:0 0 10px rgba(255,209,102,.5)}
+@keyframes pxCalc{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+.px-gtab{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px;justify-content:center}
+.px-gtab i{display:inline-flex;align-items:center;gap:2px;font-style:normal;font-size:10px;font-weight:700;padding:1px 4px;border-radius:5px;color:var(--ec);background:rgba(255,255,255,.05);border:1px solid color-mix(in srgb,var(--ec) 35%,transparent)}
+.px-gtab i .px-eli{width:10px;height:10px}.px-gtab i.hi{background:color-mix(in srgb,var(--ec) 22%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--ec) 40%,transparent)}.px-gtab i.z{opacity:.4}
+.px-arena.vcut .px-top,.px-arena.vcut .px-msg,.px-arena.vcut .px-tgt,.px-arena.vcut .px-bot,.px-arena.vcut .px-keys,.px-arena.vcut .px-banner,.px-arena.vcut .px-battle,.px-arena.vcut .px-emo,.px-arena.vcut .px-clock{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+.px-vic{position:absolute;inset:0;z-index:30;overflow:hidden;cursor:pointer;--vc:#ffd166;--vc2:#7dffd6}
+.px-vic.a{--vc:#ff5c8a;--vc2:#b98cff}
+.px-vic.out{opacity:0;transition:opacity .4s}
+.px-vic .vc-lb{position:absolute;left:0;right:0;height:11vh;background:#020407;z-index:2;animation:vcLb .6s cubic-bezier(.2,.9,.3,1) both}
+.px-vic .vc-lb.t{top:0;transform-origin:top}.px-vic .vc-lb.b{bottom:0;transform-origin:bottom}
+.px-vic .vc-lb::after{content:'';position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--vc),transparent);opacity:.7}
+.px-vic .vc-lb.t::after{bottom:0}.px-vic .vc-lb.b::after{top:0}
+.px-vic .rays{position:absolute;left:50%;top:42%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--vc) 10%,transparent) 0 6deg,transparent 6deg 18deg);-webkit-mask-image:radial-gradient(closest-side,#000 10%,transparent 70%);mask-image:radial-gradient(closest-side,#000 10%,transparent 70%);animation:vcRay 30s linear infinite,vcIn 1.2s ease both;will-change:transform}
+.px-vic .vc-card{position:absolute;left:max(16px,4vw);bottom:calc(11vh + 18px);z-index:3;display:flex;gap:16px;align-items:center;max-width:min(560px,calc(100% - 32px));padding:14px 20px 14px 14px;border-radius:18px;background:linear-gradient(110deg,rgba(6,10,18,.88),rgba(6,10,18,.55) 70%,transparent);border-left:3px solid var(--vc);box-shadow:-8px 0 30px -10px var(--vc);animation:vcCard .8s .35s cubic-bezier(.2,1.3,.4,1) both}
+.px-vic .vc-av{flex:0 0 auto;width:86px;height:86px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:linear-gradient(135deg,var(--vc),var(--vc2));padding:3px}
+.px-vic .vc-av img{width:100%;height:100%;object-fit:cover;clip-path:inherit;background:#0b1320}
+.px-vic .vc-tx small{display:block;font:700 11px/1.2 Inter,sans-serif;letter-spacing:.22em;color:var(--vc2);opacity:.9}
+.px-vic h2{position:relative;margin:2px 0 4px;font:italic 900 clamp(38px,8vw,76px)/.95 "Chakra Petch",sans-serif;letter-spacing:.04em;background:linear-gradient(180deg,#fff 10%,var(--vc) 60%,color-mix(in srgb,var(--vc) 60%,#000));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px color-mix(in srgb,var(--vc) 55%,transparent))}
+.px-vic h2::after{content:attr(data-t);position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:vcShine 2.6s 1s ease-in-out infinite}
+.px-vic p{margin:0 0 8px;font:600 14px Inter,sans-serif;color:#dfe9f1}.px-vic p b{color:#fff}
+.px-vic .vc-team{display:flex;gap:6px;margin-bottom:6px}
+.px-vic .vc-team img{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#0b1320;border:2px solid var(--ec);box-shadow:0 0 10px color-mix(in srgb,var(--ec) 50%,transparent);animation:vcPop .5s cubic-bezier(.2,1.5,.4,1) both}
+.px-vic .vc-team img:nth-child(1){animation-delay:.9s}.px-vic .vc-team img:nth-child(2){animation-delay:1.2s}.px-vic .vc-team img:nth-child(3){animation-delay:1.5s}
+.px-vic .vc-caps{display:flex;flex-wrap:wrap;gap:4px}
+.px-vic .vc-caps i{font:700 10px Inter,sans-serif;font-style:normal;padding:2px 7px;border-radius:6px;color:#fff;background:color-mix(in srgb,var(--cc) 30%,rgba(0,0,0,.5));border:1px solid var(--cc)}
+.px-vic .vc-tap{position:absolute;right:max(16px,4vw);bottom:calc(11vh + 22px);z-index:3;font:700 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#cfe3f2;animation:vcIn .4s 2s both,vcBl 1.6s 2.4s ease-in-out infinite}
+@keyframes vcLb{from{transform:scaleY(0)}to{transform:none}}
+@keyframes vcRay{to{transform:rotate(360deg)}}
+@keyframes vcIn{from{opacity:0}to{opacity:1}}
+@keyframes vcCard{from{opacity:0;transform:translateX(-60px) skewX(-8deg)}to{opacity:1;transform:none}}
+@keyframes vcShine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+@keyframes vcPop{from{opacity:0;transform:scale(.3) rotate(-10deg)}to{opacity:1;transform:none}}
+@keyframes vcBl{0%,100%{opacity:.4}50%{opacity:1}}
+@media (max-width:600px){.px-vic .vc-av{width:62px;height:62px}.px-vic .vc-card{gap:10px;padding:10px 12px 10px 10px}.px-vic .vc-tap{left:16px;right:auto;bottom:calc(11vh - 30px)}}
+.box.over.pxo{position:relative;overflow:hidden;border:1px solid rgba(143,211,232,.28)}
+.box.over.pxo::before{content:'';position:absolute;inset:-40% -20% auto;height:70%;background:radial-gradient(closest-side,rgba(255,209,102,.18),transparent);pointer-events:none}
+.box.over.pxo.lose::before{background:radial-gradient(closest-side,rgba(255,92,138,.16),transparent)}
+.pxo-head{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:2px 0 10px;padding:10px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01));border:1px solid rgba(255,255,255,.07)}
+.pxo-s{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;opacity:.72}
+.pxo-s.wn{opacity:1}
+.pxo-s b{font:700 13px Inter,sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pxo-av{position:relative;width:62px;height:62px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:linear-gradient(135deg,#5ef0ff,#2a6f8a);padding:2px}
+.pxo-s.a .pxo-av{background:linear-gradient(135deg,#ff5c8a,#7a2a4a)}
+.pxo-s.wn .pxo-av{background:linear-gradient(135deg,#fff3c0,#ffd166 50%,#b8860b);box-shadow:0 0 18px rgba(255,209,102,.6)}
+.pxo-av img{width:100%;height:100%;object-fit:cover;clip-path:inherit;background:#0b1320}
+.pxo-av em{position:absolute;right:6px;bottom:2px;font-style:normal;color:#ffd166;text-shadow:0 0 6px #000}
+.pxo-tm{display:flex;gap:3px}.pxo-tm img{width:28px;height:28px;border-radius:7px;object-fit:cover;background:#0b1320;border:1.5px solid var(--ec)}
+.pxo-cp{display:flex;gap:4px}.pxo-cp i{width:12px;height:12px;transform:rotate(45deg);border-radius:2px;border:1px solid rgba(255,255,255,.25)}
+.pxo-cp i.on{background:var(--cc);border-color:var(--cc);box-shadow:0 0 8px var(--cc)}
+.pxo-vs{display:flex;align-items:center;gap:6px;font:900 30px "Chakra Petch",sans-serif}.pxo-vs span{font-size:16px;opacity:.5}
+.pxo.win .pxo-vs b:first-child,.pxo.lose .pxo-vs b:last-child{color:#ffd166;text-shadow:0 0 14px rgba(255,209,102,.6)}
+.px-tier{margin:4px 0 10px;padding:8px 10px 2px;border-radius:12px;border:1px solid color-mix(in srgb,var(--tc) 30%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 9%,transparent),transparent 60%)}
+.px-tier h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+.px-tier h4 i{width:14px;height:14px;transform:rotate(45deg);border-radius:3px;background:var(--tc);box-shadow:0 0 10px var(--tc)}
+.px-tier h4 small{font-size:10px;color:#9fb3c2;letter-spacing:0;text-transform:none;font-weight:500}
 .px-modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,17,20,.45);padding:16px}
 .px-modal.low{place-items:end center;background:transparent;padding-bottom:max(18px,env(safe-area-inset-bottom,0px));pointer-events:none}
 .px-modal.low>*{pointer-events:auto}
@@ -4606,7 +5199,7 @@ body.px-live{padding:0!important;overflow:hidden}
       && Array.isArray(t.gates) && t.gates.length === 3 && t.gates.every(id => typeof id === 'string' && GATES[id])
       && Array.isArray(t.habs) && t.habs.length === 3 && new Set(t.habs).size === 3 && t.habs.every(id => typeof id === 'string' && HABS[id]));
   }
-  function teamLoad() { try { const t = JSON.parse(localStorage.getItem('dh-pteam') || 'null'); if (okTeam(t)) return t; } catch (e) {} return null; }
+  function teamLoad() { try { const t = JSON.parse(localStorage.getItem('dh-pteam') || 'null'); if (okTeam(t)) { t.gates = fixGates(t.gates, t.team); t.habs = fixHabs(t.habs, t.team); return t; } } catch (e) {} return null; }
   function teamSave() {
     const t = { team: PORT.team.slice(0, 3), gates: PORT.gatesSel.slice(0, 3), habs: PORT.habsSel.slice(0, 3) };
     if (okTeam(t)) try { localStorage.setItem('dh-pteam', JSON.stringify(t)); } catch (e) {}
@@ -4661,6 +5254,18 @@ body.px-live{padding:0!important;overflow:hidden}
     PORT.cfg = m === 'tower' ? towerCfg(PORT.modeArg | 0) : null;
     startMatch().catch(e => console.warn('portal', e));
   }
+  // cabeçalho do resultado: os dois duelistas, seus times e os portais capturados
+  function ovHead(w) {
+    try {
+      const side = s => {
+        const hero = PORT.heroes[s], nm = s === 'p' ? ((DH().PROF && DH().PROF.nick) || L('Você', 'You')) : (pName() || L('Rival', 'Rival'));
+        const team = (PORT.units[s] || []).map(u => `<img src="${kSrc(u.cid)}" alt="" onerror="this.src='${pSrc(u.cid)}'" style="--ec:${ELC[els(u.cid)[0]] || '#fff'}">`).join('');
+        const caps = [0, 1, 2].map(i => PORT.caps[s][i] ? `<i class="on" style="--cc:${gateColor(PORT.caps[s][i])}" title="${esc(gateName(PORT.caps[s][i]))}"></i>` : '<i></i>').join('');
+        return `<div class="pxo-s ${s} ${w === s ? 'wn' : ''}"><div class="pxo-av">${hero ? `<img src="${dSrc(hero)}" alt="" onerror="this.style.visibility='hidden'">` : ''}${w === s ? '<em>★</em>' : ''}</div><b>${esc(nm)}</b><div class="pxo-tm">${team}</div><div class="pxo-cp">${caps}</div></div>`;
+      };
+      return `<div class="pxo-head">${side('p')}<div class="pxo-vs"><b>${PORT.caps.p.length}</b><span>×</span><b>${PORT.caps.a.length}</b></div>${side('a')}</div>`;
+    } catch (e) { return ''; }
+  }
   function overHTML(G, w, xp, C) {
     const win = w === 'p', E = s => esc(String(s));
     const st = `<div class="stats"><div><b>${G.st.p.won}</b><span>${L('seus portais', 'your portals')}</span></div><div><b>${G.st.a.won}</b><span>${L('portais do rival', 'rival portals')}</span></div><div><b>${G.round}</b><span>${L('rodadas', 'rounds')}</span></div><div><b>${G.st.p.dmg | 0}</b><span>${L('dano direto', 'direct damage')}</span></div></div>`;
@@ -4679,7 +5284,7 @@ body.px-live{padding:0!important;overflow:hidden}
       btns = `<button class="btn pri" data-pxa="again">${L('Jogar de novo', 'Play again')}</button><button class="btn" data-pxa="newteam">${L('Trocar time', 'Change team')}</button><button class="btn" data-a="menu">Menu</button>`;
     }
     let xl = ''; try { xl = window.xpLine(xp); } catch (e) {}
-    return `<div class="box over"><h2 class="${win ? 'win' : 'lose'}">${win ? L('Vitória', 'Victory') : L('Derrota', 'Defeat')}</h2><p>${why}</p>${st}${extra}${xl}<div class="row">${btns}</div></div>`;
+    return `<div class="box over pxo ${win ? 'win' : 'lose'}">${ovHead(w)}<h2 class="${win ? 'win' : 'lose'}">${win ? L('Vitória', 'Victory') : L('Derrota', 'Defeat')}</h2><p>${why}</p>${st}${extra}${xl}<div class="row">${btns}</div></div>`;
   }
   function modeResult(w) {
     const dh = DH(), C = PORT.cfg || {};
@@ -4748,14 +5353,8 @@ body.px-live{padding:0!important;overflow:hidden}
     while (P3.on && NETP.on) {
       const a = await netNextP();
       if (!a || !P3.on || !NETP.on || PORT.winner) return;
-      if (a[0] === 'g') {
-        const gid = String(a[1]), sl = 8 - (a[2] | 0), hi = PORT.hand.a.indexOf(gid);
-        if (hi < 0 || sl < 0 || sl > 8 || PORT.field[sl]) { console.warn('portal net: carta inválida', a); continue; }
-        PORT.hand.a.splice(hi, 1); PORT.gateUsed = true;
-        hudMsg((pName() || 'Rival') + L(' jogou uma Carta Portal.', ' placed a Portal Card.'));
-        await tossCard('a', gid, sl);
-        hudAll(); hudTarget();
-      } else if (a[0] === 't' && a[1] && typeof a[1] === 'object') { await netReplay(a[1]); return; }
+      if (a[0] === 'g') { await netGate(a); }
+      else if (a[0] === 't' && a[1] && typeof a[1] === 'object') { await netReplay(a[1]); return; }
       else console.warn('portal net: ação inesperada', a);
     }
   }
@@ -4816,13 +5415,14 @@ body.px-live{padding:0!important;overflow:hidden}
     if (k === 'jump') rollEvent(R, { t: 'jump', i: ((ev[2] | 0) + 2) % 4, first: !!ev[3] });
     else if (k === 'land') rollEvent(R, { t: 'land', h: +ev[4] || 0 });
     else if (k === 'turbo') rollEvent(R, { t: 'turbo', i: 1 - (ev[2] | 0) });
+    else if (k === 'bump') rollEvent(R, { t: 'bump', i: (ev[2] | 0) ^ 1, first: !!ev[3] });
     else if (k === 'x') { const u = PORT.units.p[ev[2] | 0]; if (u) onDirectHit(R, { t: 'hit', u, v: +ev[4] || 0, fix: Math.max(0, ev[3] | 0) }); }
     else if (k === 'g') { const G = (P3.gems || []).find(g => g.id === ev[2] && !g.dead && !g.gone); if (G) gemTake(R, G); }
     else if (k === 'q') { R.pressed = true; R.q = ev[2] | 0; qShow(R.q); }
     else if (k === 'r') {
       const TT = P3.titan;
       if (TT) { for (const o of TT.orbs) if (o.got) { o.got = false; o.dead = 0; o.g.scale.setScalar(1); o.g.position.copy(titPosL(o.u, o.off)); } TT.roar = 0.0001; }
-      banner(L('RIVAL SUBIU NO TITÃ!', 'RIVAL RIDES THE TITAN!'), 'turn', '#ff5fe0'); sfx('riser'); shake(0.06, 0.3);
+      banner(L('RIVAL SUBIU NO TITÃ!', 'RIVAL RIDES THE TITAN!'), 'turn', '#ff5fe0'); sfx('riser'); shake(0.06, 0.3); titRideFx();
     } else if (k === 'o') {
       const TT = P3.titan, o = TT && TT.orbs[ev[2] | 0];
       if (o && !o.got) {
@@ -4832,7 +5432,7 @@ body.px-live{padding:0!important;overflow:hidden}
       }
     } else if (k === 'rj') {
       const TT = P3.titan; if (TT) TT.roar = 0.0001;
-      R.gem = (R.gem || 0) + TIT.jump; sfx('launch'); shake(0.1, 0.3);
+      R.gem = (R.gem || 0) + TIT.jump; sfx('launch'); shake(0.1, 0.3); titBreath();
       if (P3.ball) popAt('+' + TIT.jump + ' ' + L('TITÃ', 'TITAN'), P3.ball.position.clone().setY(P3.ball.position.y + 0.6), 'up gem');
       bonusHud(R);
     } else if (k === 'rl') { sfx('hit'); shake(0.1, 0.3); }
@@ -5012,5 +5612,5 @@ body.px-live{padding:0!important;overflow:hidden}
     dh._portalPatched = true;
   }
   (function waitBoot() { if (window.__DH && window.__DH.show) { patchGame(); hookIndex(); return; } setTimeout(waitBoot, 50); })();
-  window.__PORTAL = { open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo, BALLS, ballPref, ballOwn, ballHTML, _throw: doThrow, RAMPS, TURBOS, START, SLOTS, obstacles, slotAt, NETP, TIT, openPick, teamGet, modeInfo };
+  window.__PORTAL = { _lock: updateLock, _finish: finishMatch, open: openPortalMode, render: renderPortal, custom: customMatch, PORT, P3, solve, simulate, kin, SHOTS, GATES, HABS, totals, onAction, gPow, gateName, habName, gateText, habText, gateColor, habColor, ELC, SUPER, superName, _demo: superDemo, BALLS, ballPref, ballOwn, ballHTML, _throw: doThrow, RAMPS, TURBOS, START, SLOTS, obstacles, slotAt, NETP, TIT, openPick, teamGet, modeInfo };
 })();

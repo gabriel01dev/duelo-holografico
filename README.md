@@ -1,6 +1,6 @@
 # Holobeasts — atualizações
 
-Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **47**).
+Este repositório guarda as atualizações do jogo **Holobeasts** (versão atual: **48**).
 O aplicativo para Windows (EXE) e para Android (APK) consulta o arquivo `version.json` daqui ao abrir.
 Quando existe uma versão nova, ele baixa sozinho só os arquivos que mudaram (pasta `files/`) e reinicia.
 O jogador não precisa baixar outro EXE ou APK.
@@ -16,6 +16,24 @@ O jogador não precisa baixar outro EXE ou APK.
 
 
 Não edite estes arquivos à mão: um código de verificação errado faz a atualização ser recusada.
+
+## Novidades da versão 48
+
+- **Desempenho:** o lobby 3D não fica mais desenhando por trás da partida; o antisserrilhado não é mais aplicado duas vezes quando o bloom está ligado; o menu perdeu os desfoques animados (`backdrop-filter`/`blur`) e as animações que recalculavam o layout a cada quadro
+- **Regras novas dos portais (adaptadas ao Holobeasts):**
+  - Portais em três níveis: Bronze, Prata e Ouro (um de cada no deck)
+  - Habilidades em três cores: Vermelha, Azul e Verde (uma de cada)
+  - Seis atributos: Fogo, Água, Ar, Terra, Luz e Trevas; cada portal dá um bônus diferente para cada atributo
+  - Fase de Preparação: quando o campo está vazio, cada jogador coloca um portal antes de jogar
+  - Pilha de usados: depois de uma batalha ou de um erro, a criatura vai para a pilha de usados; quando a mão acaba, todas voltam (Recarga) e as habilidades também
+  - Captura Dupla: se duas criaturas suas param no mesmo portal sem rival, você captura o portal
+  - Na batalha, os dois jogadores usam habilidades em sequência até os dois passarem; o empate vai para quem chegou primeiro
+  - A narração mostra a conta: base + portal + habilidades = total
+  - Novas habilidades: Clarão Solar, Presa do Eclipse e Correntes de Gelo
+  - Vence quem capturar 3 portais
+- **Dragão Titã:** escamas com relevo e veias brilhantes, asas com membrana, garras e contorno neon, 26 runas na espinha, chifres e boca brilhando; a passagem tem clarão, gongo e o Sopro do Titã
+- **Arena:** quatro Pilares de Ricochete (+5 na bola), oito obeliscos com feixes de luz, dois telões com o placar e um anel de runas girando no céu
+- **Interface:** faixa de novidades e botão Batalhar com anel e elementos no menu, botões com cor própria, cutscene de vitória/derrota com o personagem vencedor e a equipe, e tela de resultado com os dois duelistas, as equipes e o placar
 
 ## Novidades da versão 47
 

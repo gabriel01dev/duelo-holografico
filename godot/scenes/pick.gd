@@ -15,9 +15,10 @@ var t := 0.0
 var cam: Camera3D
 
 func _ready() -> void:
-	team = Game.prof.team.duplicate()
-	gates = Data.fix_gates(Game.prof.gates, team)
-	habs = Data.fix_habs(Game.prof.habs, team)
+	var T: Dictionary = St.team()
+	team = T.team.duplicate()
+	gates = T.gates.duplicate()
+	habs = T.habs.duplicate()
 	focus = team[0] if team.size() else "c1"
 	_world()
 	var cl := CanvasLayer.new()
@@ -179,7 +180,7 @@ func _render() -> void:
 			sh.add_child(UI.label("  " + Game.L("vazio", "empty"), 14, Color(1, 1, 1, 0.5)))
 		slot.add_child(sh)
 		bh.add_child(slot)
-	var pw := UI.label(Game.L("Poder ", "Power ") + str(Game.team_power(team)), 20, UI.GOLD, "title", 5)
+	var pw := UI.label(Game.L("Poder ", "Power ") + str(St.team_power(team)), 20, UI.GOLD, "title", 5)
 	pw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(pw)
 	var sp2 := Control.new()
@@ -405,9 +406,6 @@ func _next() -> void:
 		habs = Data.fix_habs(habs, team)
 		_render()
 		return
-	Game.prof.team = team.duplicate()
-	Game.prof.gates = Data.fix_gates(gates, team)
-	Game.prof.habs = Data.fix_habs(habs, team)
-	Game.save_prof()
+	St.set_team(team, gates, habs)
 	Game.match_cfg = {}
 	Game.goto("arena")

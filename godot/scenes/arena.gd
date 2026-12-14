@@ -55,6 +55,7 @@ var ring_target: MeshInstance3D
 var ring_move: MeshInstance3D
 var ring_mat: StandardMaterial3D
 var heroes := {}
+var mstat := {"mg": 0, "sup": 0, "sup9": 0}   # para as missões do passe
 
 # HUD
 var hud: Control
@@ -84,12 +85,12 @@ func _ready() -> void:
 	if auto:
 		Engine.time_scale = float(Game.arg("ts", "3"))
 	M = PMatch.new()
-	var team: Array = Game.match_cfg.get("team", Game.prof.team)
+	var team: Array = Game.match_cfg.get("team", St.team().team)
 	var ai_team: Array = Game.match_cfg.get("ai_team", PMatch.random_team(team))
-	var gates: Array = Game.match_cfg.get("gates", Game.prof.gates)
-	var habs: Array = Game.match_cfg.get("habs", Game.prof.habs)
+	var gates: Array = Game.match_cfg.get("gates", St.team().gates)
+	var habs: Array = Game.match_cfg.get("habs", St.team().habs)
 	M.setup(team, ai_team, Data.fix_gates(gates, team), Data.suggest_gates(ai_team), Data.fix_habs(habs, team), Data.suggest_habs(ai_team))
-	M.heroes.p = Game.prof.hero
+	M.heroes.p = St.hero()
 	var hs: Array = []
 	for a in Data.AVS:
 		if a.id != M.heroes.p and Data.HERO_MDL.has(a.id):
@@ -1279,6 +1280,8 @@ func battle(slot: int, attacker: String) -> void:
 
 func _use_hab(B: Dictionary, s: String, id: String) -> void:
 	var a := M.apply_hab(B, s, id)
+	if s == "p":
+		mstat.mg += 1
 	var col: Color = Data.hab_color(id)
 	banner(Data.hab_name(id).to_upper(), col)
 	Sfx.play("mugic")
@@ -1304,6 +1307,8 @@ func _narrate(B: Dictionary, g: Dictionary, pg: Dictionary, win: String, tie: bo
 		for u in B.u[s]:
 			b += P.uG(u)
 		var po: int = pg[s] - b
+		if s == "p" and po > 0 and win == "p":
+			mstat.sup += 1
 		var hb: int = g[s] - pg[s]
 		lines[s] = "%d %s %s %s %s %s = %d" % [b, Game.L("base", "base"), sg.call(po), Game.L("portal", "portal"), sg.call(hb), Game.L("habilidades", "abilities"), g[s]]
 	_blog("%s: %s" % [nm.call("p"), lines.p], UI.CYAN, "p")
@@ -1321,6 +1326,8 @@ func _super_move(B: Dictionary, win: String, lose: String) -> void:
 		return
 	var A: Beast = att[0].node
 	var T: Beast = tgt[0].node
+	if win == "p":
+		mstat.sup9 += 1
 	var col: Color = Data.el_color(att[0].cid)
 	var nm := Data.super_name(att[0].cid)
 	_cut_in(att[0], nm if nm != "" else Game.L("GOLPE ESPECIAL", "SPECIAL MOVE"), col)
@@ -1488,24 +1495,15 @@ func finish_match(w: String) -> void:
 	_result_modal(w, rw)
 
 func _rewards(w: String) -> Dictionary:
-	var r := {"xp": 0, "tr": 0, "cr": 0}
-	var mode := Game.mode
-	r.xp = 40 if w == "p" else 15
-	if mode == "bot":
-		r.tr = 30 if w == "p" else -10
-		r.cr = 15 if w == "p" else 3
-	elif mode == "train":
-		r.cr = 5 if w == "p" else 0
 	if auto:
-		return r
-	Game.prof.games = int(Game.prof.games) + 1
-	if w == "p":
-		Game.prof.wins = int(Game.prof.wins) + 1
-	Game.prof.tr = max(0, int(Game.prof.tr) + r.tr)
-	Game.prof.cr = int(Game.prof.cr) + r.cr
-	Game.add_xp(r.xp)
+		return {"xp": 0, "tr": 0, "cr": 0}
+	var mode := Game.mode
+	var cr0 := int(St.cr.n)
+	var g := {"bot": mode == "bot", "net": mode == "net", "won": M.caps.p.size(), "dmg": int(M.dmg_d.p), "mg": mstat.mg, "sup": mstat.sup, "sup9": mstat.sup9, "rt": int(Game.match_cfg.get("rt", St.prof.tr))}
+	var r := St.match_end(g, w == "p")
+	r.tr = r.trd
+	r.cr = int(St.cr.n) - cr0
 	Game.last_result = {"w": w, "caps": [M.caps.p.size(), M.caps.a.size()], "rw": r}
-	Game.save_prof()
 	return r
 
 func _victory_cut(w: String) -> void:
@@ -1978,7 +1976,7 @@ func _side_panel(s: String) -> PanelContainer:
 	if pt:
 		av.add_child(UI.tex_rect(pt, 52, 52))
 	var v := UI.vbox(2)
-	var nm := UI.label(Game.prof.nick if s == "p" else Data.hero_name(M.heroes.a).split(" ")[0], 17, Color.WHITE, "title", 5)
+	var nm := UI.label(str(St.prof.nick) if s == "p" else Data.hero_name(M.heroes.a).split(" ")[0], 17, Color.WHITE, "title", 5)
 	v.add_child(nm)
 	var pips := UI.hbox(5)
 	h_caps[s] = pips
@@ -2485,8 +2483,8 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 	v.add_child(cl)
 	var rh := UI.hbox(12)
 	rh.alignment = BoxContainer.ALIGNMENT_CENTER
-	for r in [["star", UI.CYAN, "+%d XP" % rw.xp], ["trophy", UI.GOLD, ("%+d" % rw.tr)], ["gem", UI.CYAN, "+%d" % rw.cr]]:
-		if r[2] == "+0" or r[2] == "+0 XP":
+	for r in [["star", UI.CYAN, "+%d XP" % rw.xp], ["trophy", UI.GOLD, ("%+d" % rw.tr)], ["gem", UI.CYAN, "+%d" % rw.cr], ["star", UI.YEL, Game.L("Passe +%d", "Pass +%d") % int(rw.get("pass", 0))]]:
+		if r[2] in ["+0", "+0 XP", Game.L("Passe +0", "Pass +0")]:
 			continue
 		var c := PanelContainer.new()
 		c.add_theme_stylebox_override("panel", UI.box(Color(0, 0, 0, 0.3), Color(1, 1, 1, 0.2), 14, 1))
@@ -2496,6 +2494,10 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 		c.add_child(hh)
 		rh.add_child(c)
 	v.add_child(rh)
+	if rw.get("up", false):
+		var up := UI.label(Game.L("Subiu para o nível %d! Ganhou caixa + 25 cristais.", "Reached level %d! Got a box + 25 crystals.") % int(rw.lv), 18, UI.GOLD, "title", 4)
+		up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(up)
 	var tx := UI.label(Game.L("Você dominou o Campo de Portais.", "You ruled the Portal Field.") if w == "p" else Game.L("O rival dominou o campo desta vez.", "The rival ruled the field this time."), 16, Color(1, 1, 1, 0.8))
 	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(tx)

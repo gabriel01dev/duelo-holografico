@@ -5,22 +5,7 @@ const SAVE := "user://perfil.json"
 const VERSION := 100  # versão do jogo no Godot
 
 var lang := "pt"
-var prof := {
-	"nick": "",
-	"xp": 0,
-	"cr": 0,          # cristais
-	"tr": 0,          # troféus
-	"hero": "rafa",
-	"team": ["c1", "c2", "c3"],
-	"gates": [],
-	"habs": [],
-	"ball": "el",
-	"own": ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16"],
-	"wins": 0,
-	"games": 0,
-	"pass_xp": 0,
-	"boxes": 1,
-}
+var old_prof := {}   # perfil da primeira versão Godot (migrado para St)
 var cfg := {"music": 0.7, "sfx": 0.9, "gfx": 2, "speed": 1.0, "lang": ""}
 var mode := "train"          # modo da próxima partida
 var match_cfg := {}          # configuração extra (torre, história, online)
@@ -34,13 +19,6 @@ func _ready() -> void:
 		lang = cfg.lang
 	if arg("shot") != "":
 		_auto_shot()
-	if prof.nick == "":
-		prof.nick = "Duelista " + _rand_code(3)
-	if prof.gates.size() != 3:
-		prof.gates = Data.fix_gates(prof.gates, prof.team)
-	if prof.habs.size() != 3:
-		prof.habs = Data.fix_habs(prof.habs, prof.team)
-	save_prof()
 
 func L(pt: String, en: String) -> String:
 	return en if lang == "en" else pt
@@ -59,45 +37,18 @@ func load_prof() -> void:
 	var d = JSON.parse_string(f.get_as_text())
 	if typeof(d) != TYPE_DICTIONARY:
 		return
-	for k in d.get("prof", {}):
-		var v = d.prof[k]
-		if v is float and v == floor(v):
-			v = int(v)
-		prof[k] = v
+	if d.get("prof") is Dictionary and not d.get("mig", false):
+		old_prof = d.prof
 	for k in d.get("cfg", {}):
 		cfg[k] = d.cfg[k]
 
 func save_prof() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"prof": prof, "cfg": cfg}))
+	f.store_string(JSON.stringify({"cfg": cfg, "mig": true}))
 
 func set_lang(l: String) -> void:
 	lang = l
 	cfg.lang = l
-	save_prof()
-
-# nível: cada nível pede um pouco mais de XP
-func level_of(xp: int) -> Dictionary:
-	var lv := 1
-	var need := 100
-	var rest := xp
-	while rest >= need:
-		rest -= need
-		lv += 1
-		need = 100 + (lv - 1) * 40
-	return {"lv": lv, "cur": rest, "need": need}
-
-func team_power(team: Array = []) -> int:
-	if team.is_empty():
-		team = prof.team
-	var t := 0
-	for cid in team:
-		t += Data.gpow(cid)
-	return t
-
-func add_xp(v: int) -> void:
-	prof.xp += v
-	prof.pass_xp += v
 	save_prof()
 
 # ---------- navegação ----------

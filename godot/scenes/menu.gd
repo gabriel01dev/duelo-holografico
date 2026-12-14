@@ -189,7 +189,7 @@ func _build_world() -> void:
 	add_child(dust)
 
 	_spawn_star()
-	hero = Beast.hero(Game.prof.hero, 1.75)
+	hero = Beast.hero(St.hero(), 1.75)
 	hero.position = Vector3(-2.9, 0.28, 0.9)
 	hero.rotation.y = 0.55
 	add_child(hero)
@@ -237,7 +237,7 @@ func _tower(pos: Vector3, h: float, rng: RandomNumberGenerator) -> void:
 func _spawn_star() -> void:
 	if star:
 		star.queue_free()
-	var cid: String = Game.prof.team[0] if Game.prof.team.size() > 0 else "c1"
+	var cid: String = St.team().team[0]
 	star = Beast.creature(cid, 1.9)
 	star.position = Vector3(0, 0.4, 0)
 	add_child(star)
@@ -305,7 +305,7 @@ func _top_bar() -> void:
 	var h := UI.hbox(14)
 	bar.add_child(h)
 	# avatar
-	var lv: Dictionary = Game.level_of(int(Game.prof.xp))
+	var lv: Dictionary = St.lv_of(int(St.prof.xp))
 	var avw := Control.new()
 	avw.custom_minimum_size = Vector2(58, 56)
 	var av := Panel.new()
@@ -314,7 +314,7 @@ func _top_bar() -> void:
 	av.size = Vector2(54, 54)
 	av.position = Vector2(0, 1)
 	av.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var pt := Data.hero_portrait(Game.prof.hero)
+	var pt := Data.hero_portrait(St.hero())
 	if pt:
 		var tr := UI.tex_rect(pt, 54, 54)
 		tr.size = Vector2(54, 54)
@@ -333,7 +333,7 @@ func _top_bar() -> void:
 	h.add_child(avw)
 	var nv := UI.vbox(2)
 	nv.alignment = BoxContainer.ALIGNMENT_CENTER
-	nv.add_child(UI.label(Game.prof.nick, 19, Color.WHITE, "title", 6))
+	nv.add_child(UI.label(str(St.prof.nick), 19, Color.WHITE, "title", 6))
 	var xp := ProgressBar.new()
 	xp.custom_minimum_size = Vector2(150, 12)
 	xp.show_percentage = false
@@ -343,9 +343,9 @@ func _top_bar() -> void:
 	xp.add_theme_stylebox_override("fill", UI.box(UI.CYAN, Color(0, 0, 0, 0), 6))
 	nv.add_child(xp)
 	h.add_child(nv)
-	h.add_child(_stat_chip("trophy", UI.GOLD, str(int(Game.prof.tr)), "tr"))
-	h.add_child(_stat_chip("bolt", UI.YEL, str(Game.team_power()), "pw"))
-	var gem := _stat_chip("gem", UI.CYAN, str(int(Game.prof.cr)), "cr")
+	h.add_child(_stat_chip("trophy", UI.GOLD, str(int(St.prof.tr)), "tr"))
+	h.add_child(_stat_chip("bolt", UI.YEL, str(St.team_power()), "pw"))
+	var gem := _stat_chip("gem", UI.CYAN, str(int(St.cr.n)), "cr")
 	var plus := Button.new()
 	plus.custom_minimum_size = Vector2(26, 26)
 	plus.focus_mode = Control.FOCUS_NONE
@@ -474,7 +474,7 @@ func _side_buttons() -> void:
 		left.add_child(b)
 		UI.pop_in(b, 0.05 * i)
 		i += 1
-		if d[0] == "caixas" and int(Game.prof.boxes) > 0:
+		if d[0] == "caixas" and St.col.boxes.size() > 0:
 			_badge(b, Game.L("Grátis", "Free"))
 		if d[0] == "historia":
 			_badge(b, Game.L("Novo", "New"))
@@ -503,7 +503,7 @@ func _badge(b: Control, text: String) -> void:
 	b.add_child(c)
 
 func _name_plate() -> void:
-	var cid: String = Game.prof.team[0]
+	var cid: String = St.team().team[0]
 	var v := UI.vbox(0)
 	v.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -565,7 +565,7 @@ func _battle_button() -> void:
 	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t1)
-	var t2 := UI.label("Online · " + Game.L("Poder ", "Power ") + str(Game.team_power()), 15, Color("#6a3a00"))
+	var t2 := UI.label("Online · " + Game.L("Poder ", "Power ") + str(St.team_power()), 15, Color("#6a3a00"))
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t2)
@@ -731,7 +731,7 @@ func _matchmaking() -> void:
 	var sp := Icon.make("sphere", 64, UI.CYAN)
 	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(sp)
-	var info := UI.label(Game.L("Poder do time: ", "Team power: ") + str(Game.team_power()), 17, Color(1, 1, 1, 0.8))
+	var info := UI.label(Game.L("Poder do time: ", "Team power: ") + str(St.team_power()), 17, Color(1, 1, 1, 0.8))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(info)
 	var cancel := UI.button(Game.L("Cancelar", "Cancel"), "red", 20)
@@ -821,7 +821,7 @@ func _settings() -> void:
 	nl.custom_minimum_size.x = 150
 	nh.add_child(nl)
 	var ed := LineEdit.new()
-	ed.text = Game.prof.nick
+	ed.text = str(St.prof.nick)
 	ed.max_length = 16
 	ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nh.add_child(ed)
@@ -831,9 +831,8 @@ func _settings() -> void:
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok.pressed.connect(func():
 		var n := ed.text.strip_edges()
-		if n != "" and n != Game.prof.nick:
-			Game.prof.nick = n
-			Game.save_prof()
+		if n != "" and n != str(St.prof.nick):
+			St.set_nick(n)
 			Game.goto("menu")
 		dim.queue_free())
 	v.add_child(ok)

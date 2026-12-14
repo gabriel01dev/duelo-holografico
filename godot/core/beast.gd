@@ -24,6 +24,7 @@ var height := 1.8
 var _base := "idle"
 var _rim: ShaderMaterial
 var cid := ""
+var rig: BeastRig = null
 
 static func load_scene(name: String) -> PackedScene:
 	if _scenes.has(name):
@@ -36,7 +37,7 @@ static func load_scene(name: String) -> PackedScene:
 static func creature(id: String, target_h: float = 1.6) -> Beast:
 	var b := Beast.new()
 	b.cid = id
-	b._setup(Data.MON_MDL.get(id, "M_Tree"), false, target_h, Data.el_color(id))
+	b._setup_rig(id, target_h)
 	return b
 
 static func hero(id: String, target_h: float = 1.9) -> Beast:
@@ -87,6 +88,32 @@ func _setup(mdl: String, hum: bool, target_h: float, rim: Color) -> void:
 		mi.material_overlay = _rim
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	play("idle")
+
+## criatura blindada gerada pela Forja (animação procedural)
+func _setup_rig(id: String, target_h: float) -> void:
+	rig = Forge.build(id)
+	model = Node3D.new()
+	model.add_child(rig)
+	add_child(model)
+	var aabb := _aabb(model)
+	var h: float = max(0.2, aabb.size.y)
+	var k := target_h / h
+	model.scale = Vector3.ONE * k
+	model.position.y = -aabb.position.y * k
+	height = target_h
+	if rig.floating:
+		model.position.y += target_h * 0.2
+		height = target_h * 1.2
+	if _rim_shader == null:
+		_rim_shader = Shader.new()
+		_rim_shader.code = "shader_type spatial;\nrender_mode blend_add, unshaded, depth_draw_never, cull_back;\nuniform vec4 rim : source_color = vec4(0.4,0.9,1.0,1.0);\nuniform float power = 3.2;\nuniform float energy = 0.55;\nvoid fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), power); ALBEDO = rim.rgb * f * energy; ALPHA = f; }\n"
+	_rim = ShaderMaterial.new()
+	_rim.shader = _rim_shader
+	_rim.set_shader_parameter("rim", Data.el_color(id))
+	_rim.set_shader_parameter("energy", 0.35)
+	for mi in _meshes(model):
+		mi.material_overlay = _rim
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func set_rim(c: Color, energy: float = 0.9) -> void:
 	if _rim:
@@ -148,17 +175,26 @@ func _anim_for(act: String) -> String:
 	return ""
 
 func has_act(act: String) -> bool:
+	if rig:
+		return true
 	return _anim_for(act) != ""
 
 ## animação contínua (parado, andando…)
 func play(act: String, blend: float = 0.25) -> void:
 	_base = act
+	if rig:
+		rig.play(act)
+		return
 	var n := _anim_for(act)
 	if n != "":
 		ap.play(n, blend)
 
 ## animação única que volta para a contínua no final
 func once(act: String, speed: float = 1.0, then: String = "") -> void:
+	if rig:
+		var d := rig.once(act, speed)
+		await get_tree().create_timer(d).timeout
+		return
 	var n := _anim_for(act)
 	if n == "":
 		return

@@ -49,7 +49,7 @@ func _ready() -> void:
 	_load()
 
 func _load() -> void:
-	var names: Array = Data.MON_MDL.values() + Data.HERO_MDL.values()
+	var names: Array = Data.HERO_MDL.values()
 	var i := 0
 	for n in names:
 		Beast.load_scene(n)

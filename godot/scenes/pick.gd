@@ -20,6 +20,8 @@ func _ready() -> void:
 	gates = T.gates.duplicate()
 	habs = T.habs.duplicate()
 	focus = team[0] if team.size() else "c1"
+	if Game.arg("step") == "2":
+		step = 1
 	_world()
 	var cl := CanvasLayer.new()
 	add_child(cl)
@@ -76,7 +78,18 @@ func _world() -> void:
 	add_child(cam)
 	cam.position = Vector3(-2.3, 1.7, 7.6)
 	cam.look_at(Vector3(-2.3, 0.1, 0))
+	if Game.portrait:
+		cam.position = Vector3(-1.5, 1.7, 8.0)
+		cam.look_at(Vector3(-1.5, 0.7, 0))
+		Env3D.portrait_cam(cam, (70.0 + _stage_h() * 0.62) / Game.view().y, 40.0)
 	_show_preview()
+
+## celular em pé: altura do 3D no topo e da barra de baixo
+func _stage_h() -> float:
+	return Game.view().y * 0.25
+
+func _bot_h() -> float:
+	return 150.0 if Game.portrait else 84.0
 
 func _show_preview() -> void:
 	if preview:
@@ -115,7 +128,11 @@ func _render() -> void:
 			step = 0
 			_render())
 	th.add_child(back)
-	var title := UI.title(Game.L("Escolha seu time", "Choose your team") if step == 0 else Game.L("Portais e habilidades", "Portals and abilities"), 30)
+	var title := UI.title(Game.L("Escolha seu time", "Choose your team") if step == 0 else Game.L("Portais e habilidades", "Portals and abilities"), 24 if Game.portrait else 30)
+	if Game.portrait:
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	th.add_child(title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -130,6 +147,11 @@ func _render() -> void:
 	sc.offset_top = 70
 	sc.offset_bottom = -92
 	sc.offset_left = 14
+	if Game.portrait:
+		sc.anchor_right = 1.0
+		sc.offset_right = -14
+		sc.offset_top = 70 + _stage_h()
+		sc.offset_bottom = -_bot_h() - 8
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ui.add_child(sc)
 	body = UI.vbox(12)
@@ -148,6 +170,15 @@ func _render() -> void:
 	ip.offset_right = -18
 	ip.offset_bottom = -104
 	ip.custom_minimum_size.x = 380
+	if Game.portrait:
+		ip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		ip.grow_horizontal = Control.GROW_DIRECTION_END
+		ip.grow_vertical = Control.GROW_DIRECTION_END
+		ip.offset_left = 12
+		ip.offset_top = 78
+		ip.offset_right = 12
+		ip.offset_bottom = 78
+		ip.custom_minimum_size.x = 300
 	ip.add_child(UI.margin(info, 6, 4, 6, 4))
 	ui.add_child(ip)
 	_info()
@@ -158,15 +189,26 @@ func _render() -> void:
 	bs.border_color = UI.INK
 	bot.add_theme_stylebox_override("panel", bs)
 	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot.offset_top = -84
+	bot.offset_top = -_bot_h()
 	ui.add_child(bot)
 	var bh := UI.hbox(12)
-	bot.add_child(bh)
+	var slots := bh
+	if Game.portrait:
+		var bv := UI.vbox(8)
+		bot.add_child(UI.margin(bv, 10, 8, 10, 10))
+		slots = UI.hbox(8)
+		bv.add_child(slots)
+		bv.add_child(bh)
+	else:
+		bot.add_child(bh)
 	for i in 3:
 		var slot := PanelContainer.new()
 		var cid: String = team[i] if i < team.size() else ""
 		slot.add_theme_stylebox_override("panel", UI.box(Color(0, 0, 0, 0.3), Data.el_color(cid) if cid != "" else Color(1, 1, 1, 0.3), 12, 2))
 		slot.custom_minimum_size = Vector2(150, 60)
+		if Game.portrait:
+			slot.custom_minimum_size.x = 0
+			slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var sh := UI.hbox(6)
 		if cid != "":
 			var pt := Data.portrait(cid)
@@ -179,7 +221,7 @@ func _render() -> void:
 		else:
 			sh.add_child(UI.label("  " + Game.L("vazio", "empty"), 14, Color(1, 1, 1, 0.5)))
 		slot.add_child(sh)
-		bh.add_child(slot)
+		slots.add_child(slot)
 	var pw := UI.label(Game.L("Poder ", "Power ") + str(St.team_power(team)), 20, UI.GOLD, "title", 5)
 	pw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(pw)
@@ -194,7 +236,7 @@ func _render() -> void:
 			_render())
 		bh.add_child(sug)
 	next_btn = UI.button(Game.L("Próximo ▶", "Next ▶") if step == 0 else Game.L("DUELAR!", "DUEL!"), "yellow", 24)
-	next_btn.custom_minimum_size = Vector2(220, 62)
+	next_btn.custom_minimum_size = Vector2(200 if Game.portrait else 220, 58 if Game.portrait else 62)
 	next_btn.disabled = team.size() != 3
 	next_btn.pressed.connect(_next)
 	bh.add_child(next_btn)
@@ -204,7 +246,7 @@ func _team_step() -> void:
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(tip)
 	var g := GridContainer.new()
-	g.columns = 5
+	g.columns = 4 if Game.portrait else 5
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	body.add_child(g)
@@ -215,7 +257,8 @@ func _creature_card(cid: String) -> Button:
 	var on := cid in team
 	var col: Color = Data.el_color(cid)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(138, 168)
+	var cw := minf(160.0, floorf((Game.view().x - 28 - 46) / 4.0)) if Game.portrait else 138.0
+	b.custom_minimum_size = Vector2(cw, cw * 1.22)
 	b.focus_mode = Control.FOCUS_NONE
 	var bg := Color(0.1, 0.1, 0.36, 0.95)
 	b.add_theme_stylebox_override("normal", UI.box(bg, UI.YEL if on else col.darkened(0.3), 14, 4 if on else 2, 5, Color(0, 0, 0, 0.4)))
@@ -229,7 +272,7 @@ func _creature_card(cid: String) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pt := Data.portrait(cid)
 	if pt:
-		var tr := UI.tex_rect(pt, 120, 96)
+		var tr := UI.tex_rect(pt, cw - 18, (cw - 18) * 0.8)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(tr)
 	var n := UI.label(Data.cname(cid), 15, Color.WHITE, "title", 4)
@@ -304,6 +347,8 @@ func _gate_btn(gid: String, ti: int) -> Button:
 	var gc: Color = Data.gate_color(gid)
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(150, 92)
+	if Game.portrait:
+		b.custom_minimum_size.x = floorf((Game.view().x - 28 - 20 - 64 - 32) / 4.0)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", UI.box(gc.darkened(0.62), UI.YEL if on else gc.darkened(0.2), 12, 4 if on else 2, 4, Color(0, 0, 0, 0.4)))
 	b.add_theme_stylebox_override("hover", UI.box(gc.darkened(0.5), UI.YEL if on else gc, 12, 4 if on else 2, 4, Color(0, 0, 0, 0.4)))
@@ -369,7 +414,7 @@ func _hab_btn(id: String, ci: int) -> Button:
 func _info() -> void:
 	var cid := focus
 	var c: Dictionary = Data.CARD.get(cid, {})
-	info.add_child(UI.title(Data.cname(cid), 30))
+	info.add_child(UI.title(Data.cname(cid), 24 if Game.portrait else 30))
 	var h := UI.hbox(6)
 	for e in Data.els(cid):
 		h.add_child(UI.el_icon(e, 18))
@@ -380,13 +425,13 @@ func _info() -> void:
 	for k in Data.STAT_N:
 		var sh := UI.hbox(6)
 		var sl := UI.label(Data.Lp(Data.STAT_N[k]), 13, Color(1, 1, 1, 0.85))
-		sl.custom_minimum_size.x = 110
+		sl.custom_minimum_size.x = 90 if Game.portrait else 110
 		sh.add_child(sl)
 		var pb := ProgressBar.new()
 		pb.max_value = 5
 		pb.value = st[k]
 		pb.show_percentage = false
-		pb.custom_minimum_size = Vector2(200, 10)
+		pb.custom_minimum_size = Vector2(160 if Game.portrait else 200, 10)
 		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pb.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.4), Color(0, 0, 0, 0), 5))
 		pb.add_theme_stylebox_override("fill", UI.box(Data.el_color(cid), Color(0, 0, 0, 0), 5))

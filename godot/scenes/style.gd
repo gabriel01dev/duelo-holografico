@@ -9,6 +9,7 @@ func _title() -> String:
 
 func _ready() -> void:
 	tab = int(Game.arg("tab", "0"))
+	p_stage = 0.22
 	super._ready()
 
 func _process(dt: float) -> void:
@@ -34,13 +35,14 @@ func _build() -> void:
 func _bgs(c: VBoxContainer) -> void:
 	show_model(null)
 	c.add_child(UI.label(Game.L("O fundo aparece atrás do lobby.", "The background shows behind the lobby."), 15, Color(1, 1, 1, 0.75)))
-	var g := grid(c, 3, 10)
+	var g := grid(c, 2 if Game.portrait else 3, 10)
+	var cw := floorf((pw(760) - 40) / 2.0) if Game.portrait else 232.0
 	for B in St.BGS:
 		var ok := St.bg_ok(B.id)
 		var cur: bool = St.cos.bg == B.id
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(232, 160)
+		b.custom_minimum_size = Vector2(cw, cw * 0.69)
 		for k in ["normal", "hover", "pressed"]:
 			var sb := UI.box(Color("#1a2266"), UI.YEL if cur else Color(1, 1, 1, 0.2), 14, 4 if cur else 2, 4)
 			sb.set_content_margin_all(0)
@@ -53,7 +55,7 @@ func _bgs(c: VBoxContainer) -> void:
 		pv.offset_bottom = -8
 		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var p := "res://assets/img/bg/%s-t.webp" % B.id
-		var tr := UI.tex_rect(load(p) if ResourceLoader.exists(p) else null, 220, 118)
+		var tr := UI.tex_rect(load(p) if ResourceLoader.exists(p) else null, cw - 12, cw * 0.51)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if not ok:
 			tr.modulate = Color(0.35, 0.35, 0.45)
@@ -67,7 +69,7 @@ func _bgs(c: VBoxContainer) -> void:
 		b.add_child(pv)
 		if not ok:
 			var lk := Icon.make("lock", 30)
-			lk.position = Vector2(101, 46)
+			lk.position = Vector2(cw / 2 - 15, cw * 0.2)
 			lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(lk)
 		var id: String = B.id
@@ -86,13 +88,14 @@ func _balls(c: VBoxContainer) -> void:
 	var cur := str(St.ball().c)
 	_show_ball(cur)
 	c.add_child(UI.label(Game.L("A cor da sua esfera no Campo de Portais. \"Elemento\" usa a cor da criatura arremessada.", "Your sphere color on the Portal Field. \"Element\" uses the thrown creature's color."), 15, Color(1, 1, 1, 0.75)))
-	var g := grid(c, 4, 10)
+	var g := grid(c, 3 if Game.portrait else 4, 10)
+	var bw := floorf((pw(760) - 50) / 3.0) if Game.portrait else 170.0
 	for B in Data.BALLS:
 		var id: String = B.id
 		var req := St.ball_req(id)
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(170, 120)
+		b.custom_minimum_size = Vector2(bw, 120)
 		for k in ["normal", "hover", "pressed"]:
 			var sb := UI.box(Color("#1a2266"), UI.YEL if id == cur else Color(1, 1, 1, 0.2), 14, 4 if id == cur else 2, 4)
 			b.add_theme_stylebox_override(k, sb)
@@ -146,7 +149,7 @@ func _skins(c: VBoxContainer) -> void:
 	var tl := UI.label(Game.L("As skins de criaturas e do personagem ficam na Coleção.", "Creature and character skins are in the Collection."), 16, Color(1, 1, 1, 0.85))
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c.add_child(tl)
-	var h := UI.hbox(10)
+	var h: BoxContainer = UI.vbox(8) if Game.portrait else UI.hbox(10)
 	var b1 := UI.button(Game.L("Skins de criaturas", "Creature skins"), "blue", 20)
 	b1.pressed.connect(func(): Game.goto("collection"))
 	h.add_child(b1)

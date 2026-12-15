@@ -13,6 +13,7 @@ var top_vals := {}
 var t := 0.0
 var spin := true
 var stage_x := 3.2         # posição do pedestal (à direita)
+var p_stage := 0.0         # celular em pé: fração da altura da tela reservada ao 3D no topo (0 = painel ocupa tudo)
 
 func _title() -> String:
 	return ""
@@ -22,6 +23,8 @@ func _build() -> void:
 
 func _ready() -> void:
 	Sfx.music("menu")
+	if Game.portrait:
+		stage_x = 0.0
 	_world()
 	var cl := CanvasLayer.new()
 	add_child(cl)
@@ -122,6 +125,22 @@ func _world() -> void:
 	add_child(cam)
 	cam.position = Vector3(0, 1.5, 8.2)
 	cam.look_at(Vector3(0, -0.2, 0))
+	if Game.portrait:
+		portrait_cam()
+
+## altura (px) da área do 3D no topo, quando o celular está em pé
+func stage_px() -> float:
+	return p_stage * Game.view().y if Game.portrait else 0.0
+
+func portrait_cam() -> void:
+	cam.position = Vector3(0, 1.7, 8.6)
+	cam.look_at(Vector3(0, 0.6, 0))
+	var vh: float = Game.view().y
+	Env3D.portrait_cam(cam, (76.0 + maxf(stage_px(), 260.0) * 0.58) / vh, 40.0)
+
+## largura útil para conteúdo de um painel pedido com largura w
+func pw(w: float) -> float:
+	return minf(w, Game.view().x - 52.0) if Game.portrait else w
 
 ## coloca um modelo no pedestal (criatura ou duelista)
 func show_model(n: Node3D, burst: Color = Color(0, 0, 0, 0)) -> void:
@@ -165,7 +184,12 @@ func _top() -> void:
 	back.add_child(bi)
 	back.pressed.connect(_back)
 	h.add_child(back)
-	h.add_child(UI.title(_title(), 32))
+	var tl := UI.title(_title(), 26 if Game.portrait else 32)
+	if Game.portrait:
+		tl.clip_text = true
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(tl)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -202,11 +226,18 @@ func left_panel(w: float = 760.0) -> VBoxContainer:
 	var s := UI.box(Color(0.06, 0.06, 0.24, 0.86), Color(1, 1, 1, 0.16), 20, 2)
 	s.set_content_margin_all(14)
 	p.add_theme_stylebox_override("panel", s)
-	p.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	p.offset_left = 16
-	p.offset_top = 12
-	p.offset_bottom = -16
-	p.offset_right = 16 + w
+	if Game.portrait:
+		p.set_anchors_preset(Control.PRESET_FULL_RECT)
+		p.offset_left = 12
+		p.offset_right = -12
+		p.offset_top = 10 + stage_px()
+		p.offset_bottom = -12
+	else:
+		p.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+		p.offset_left = 16
+		p.offset_top = 12
+		p.offset_bottom = -16
+		p.offset_right = 16 + w
 	body.add_child(p)
 	var v := UI.vbox(10)
 	p.add_child(v)
@@ -333,7 +364,7 @@ func dim_bg() -> ColorRect:
 func window(title: String, w: float = 560.0) -> Array:
 	var dim := dim_bg()
 	var p := UI.panel(UI.NAVY, Color(1, 1, 1, 0.3), 22)
-	p.custom_minimum_size = Vector2(w, 0)
+	p.custom_minimum_size = Vector2(minf(w, Game.view().x - 28.0), 0)
 	var v := UI.vbox(14)
 	if title != "":
 		var tl := UI.title(title, 30)
@@ -353,7 +384,7 @@ func alert(title: String, text: String) -> void:
 	var l := UI.label(text, 18, Color(1, 1, 1, 0.9))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size.x = 500
+	l.custom_minimum_size.x = minf(500.0, Game.view().x - 90.0)
 	W[1].add_child(l)
 	var ok := UI.button("OK", "yellow", 22)
 	ok.custom_minimum_size = Vector2(180, 52)
@@ -368,7 +399,7 @@ func confirm(title: String, text: String, yes: String) -> bool:
 	var l := UI.label(text, 18, Color(1, 1, 1, 0.9))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size.x = 500
+	l.custom_minimum_size.x = minf(500.0, Game.view().x - 90.0)
 	W[1].add_child(l)
 	var h := UI.hbox(12)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER

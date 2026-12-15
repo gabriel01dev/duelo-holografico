@@ -11,7 +11,8 @@ func _build() -> void:
 	show_model(null)
 	var v := left_panel(1248)
 	# cabeçalho da temporada
-	var top := UI.hbox(16)
+	var top: BoxContainer = UI.vbox(8) if Game.portrait else UI.hbox(16)
+	var btns: BoxContainer = UI.hbox(10) if Game.portrait else top
 	var tv := UI.vbox(2)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_child(UI.label(St.L(St.SEASON.n), 24, UI.GOLD, "title", 5))
@@ -19,14 +20,16 @@ func _build() -> void:
 	var into := int(St.pss.xp) - tier * int(St.SEASON.per)
 	tv.add_child(UI.label(Game.L("Nível %d de %d · termina em %d dias", "Tier %d of %d · ends in %d days") % [tier, St.PTIERS, St.season_days()], 15, Color(1, 1, 1, 0.8)))
 	var xb := ProgressBar.new()
-	xb.custom_minimum_size = Vector2(420, 16)
+	xb.custom_minimum_size = Vector2(0 if Game.portrait else 420, 16)
 	xb.show_percentage = false
 	xb.max_value = int(St.SEASON.per)
 	xb.value = into if tier < St.PTIERS else int(St.SEASON.per)
 	xb.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.35), Color(0, 0, 0, 0), 8))
 	xb.add_theme_stylebox_override("fill", UI.box(UI.GOLD, Color(0, 0, 0, 0), 8))
 	tv.add_child(xb)
-	tv.add_child(UI.label(Game.L("%d/%d XP para o próximo nível — ganhe XP jogando partidas e completando missões", "%d/%d XP to next tier — earn XP by playing matches and completing missions") % [into, int(St.SEASON.per)], 13, Color(1, 1, 1, 0.65)))
+	var xl := UI.label(Game.L("%d/%d XP para o próximo nível — ganhe XP jogando partidas e completando missões", "%d/%d XP to next tier — earn XP by playing matches and completing missions") % [into, int(St.SEASON.per)], 13, Color(1, 1, 1, 0.65))
+	xl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tv.add_child(xl)
 	top.add_child(tv)
 	var pr := int(St.pss.get("pr", 0)) == 1
 	if pr:
@@ -36,17 +39,19 @@ func _build() -> void:
 		pb.custom_minimum_size = Vector2(220, 52)
 		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pb.pressed.connect(_buy_premium)
-		top.add_child(pb)
+		btns.add_child(pb)
 	if St.pass_ready() > 0:
 		var all := UI.button(Game.L("Resgatar tudo (%d)", "Claim all (%d)") % St.pass_ready(), "green", 20)
 		all.custom_minimum_size = Vector2(200, 52)
 		all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		all.pressed.connect(_claim_all)
-		top.add_child(all)
+		btns.add_child(all)
+	if btns != top and btns.get_child_count() > 0:
+		top.add_child(btns)
 	v.add_child(top)
 	# missões
 	section(v, Game.L("Missões de hoje", "Today's missions"))
-	var mh := UI.hbox(10)
+	var mh: BoxContainer = UI.vbox(6) if Game.portrait else UI.hbox(10)
 	for x in St.pass_daily().m:
 		var M := St.mission(x.id)
 		if M.is_empty():
@@ -58,7 +63,7 @@ func _build() -> void:
 		var mv := UI.vbox(4)
 		mv.add_child(UI.label(St.L(M.n), 17, Color.WHITE, "title", 4))
 		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(200, 12)
+		bar.custom_minimum_size = Vector2(0 if Game.portrait else 200, 12)
 		bar.show_percentage = false
 		bar.max_value = int(M.g)
 		bar.value = int(x.p)

@@ -253,6 +253,9 @@ func _world() -> void:
 	_props()
 	cam = Camera3D.new()
 	cam.fov = 45
+	if Game.portrait:
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		cam.fov = 62
 	add_child(cam)
 	cam.position = tw(14, 40) + CAM_OFF + Vector3(0, 2, 2)
 	cam.look_at(tw(14, 40))
@@ -1169,12 +1172,18 @@ func _build_ui() -> void:
 	dlg.offset_right = 400
 	dlg.offset_bottom = -20
 	dlg.custom_minimum_size = Vector2(800, 150)
+	var vw: float = Game.view().x
+	if Game.portrait:
+		dlg.offset_left = -(vw / 2.0 - 12)
+		dlg.offset_right = vw / 2.0 - 12
+		dlg.offset_bottom = -250
+		dlg.custom_minimum_size = Vector2(vw - 24, 150)
 	dlg.visible = false
 	dlg.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			press("a"))
 	var dh := UI.hbox(14)
-	dlg_pic = UI.tex_rect(null, 110, 110)
+	dlg_pic = UI.tex_rect(null, 84 if Game.portrait else 110, 84 if Game.portrait else 110)
 	dh.add_child(dlg_pic)
 	var dv := UI.vbox(6)
 	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1182,7 +1191,7 @@ func _build_ui() -> void:
 	dv.add_child(dlg_name)
 	dlg_text = UI.label("", 19, Color.WHITE)
 	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dlg_text.custom_minimum_size.x = 620
+	dlg_text.custom_minimum_size.x = vw - 24 - 28 - 98 if Game.portrait else 620
 	dv.add_child(dlg_text)
 	dlg_opts = UI.hbox(10)
 	dv.add_child(dlg_opts)
@@ -1270,6 +1279,8 @@ func _panel(title: String, w: float = 760.0) -> VBoxContainer:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_layer.add_child(dim)
 	var p := UI.panel(UI.NAVY, Color(1, 1, 1, 0.3), 22)
+	if Game.portrait:
+		w = minf(w, Game.view().x - 24)
 	p.custom_minimum_size = Vector2(w, 0)
 	var v := UI.vbox(12)
 	var th := UI.hbox(8)
@@ -1306,7 +1317,7 @@ func _title() -> void:
 	v.add_child(UI.label(Game.L("Capítulo 1 · A Floresta do Guardião", "Chapter 1 · The Guardian's Forest"), 22, UI.GOLD, "title", 5))
 	var d := UI.label(Game.L("Uma fenda se abriu no céu e espalhou criaturas holográficas pelas regiões.", "A rift opened in the sky and scattered holographic creatures across the land."), 17, Color(1, 1, 1, 0.85))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size.x = 760
+	d.custom_minimum_size.x = minf(760.0, Game.view().x - 90)
 	v.add_child(d)
 	var cur := "me"
 	var row := UI.hbox(16)
@@ -1384,6 +1395,8 @@ func _begin(fresh: bool, av: String) -> void:
 	on = true
 	last_reg = region(pl.y)
 	_show_reg()
+	if Game.arg("panel") == "menu":   # teste
+		_open_menu()
 	if fresh:
 		busy = true
 		await say([Game.L("Bom dia! Hoje é o grande dia: o Mestre Oren prometeu sua primeira criatura.", "Good morning! Today's the big day: Master Oren promised you your first creature."), Game.L("O laboratório fica à direita da praça. Use as setas (ou WASD) para andar e A (ou Espaço) para falar.", "The lab is right of the square. Use arrows (or WASD) to walk and A (or Space) to talk.")])

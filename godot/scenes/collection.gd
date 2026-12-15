@@ -4,6 +4,7 @@ extends Screen
 const CATS := [["cri", "Criaturas", "Creatures"], ["av", "Personagem", "Character"], ["eq", "Equipamentos", "Gear"], ["w", "Armas", "Weapons"]]
 var cat := 0
 var sel := ""
+var _pv: VBoxContainer
 var info: VBoxContainer
 
 func _title() -> String:
@@ -15,6 +16,7 @@ func _ready() -> void:
 	for i in CATS.size():
 		if CATS[i][0] == c:
 			cat = i
+	p_stage = 0.3
 	super._ready()
 
 func _ids() -> Array:
@@ -44,6 +46,7 @@ func _ids() -> Array:
 
 func _build() -> void:
 	var v := left_panel(700)
+	_pv = v
 	var names := []
 	for c in CATS:
 		names.append(Game.L(c[1], c[2]))
@@ -72,7 +75,7 @@ func _build() -> void:
 			sub = Game.L("Nível %d", "Level %d") % St.card_lv(id)
 		elif CATS[cat][0] == "av" and id == St.hero():
 			sub = Game.L("Em uso", "In use")
-		var b := item_card(id, 104, id == sel, not own, sub)
+		var b := item_card(id, 104 if not Game.portrait else floorf((pw(700) - 78) / 6.0), id == sel, not own, sub)
 		var cid: String = id
 		b.pressed.connect(func():
 			sel = cid
@@ -85,12 +88,18 @@ func _info() -> void:
 	var s := UI.box(Color(0.06, 0.06, 0.24, 0.88), Color(1, 1, 1, 0.16), 18, 2)
 	s.set_content_margin_all(14)
 	p.add_theme_stylebox_override("panel", s)
-	p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	p.offset_left = -520
-	p.offset_right = -16
-	p.offset_bottom = -16
-	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	body.add_child(p)
+	if Game.portrait and _pv:
+		s.bg_color = Color(1, 1, 1, 0.05)
+		s.set_content_margin_all(10)
+		_pv.add_child(p)
+		_pv.move_child(p, _pv.get_child_count() - 2)
+	else:
+		p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		p.offset_left = -520
+		p.offset_right = -16
+		p.offset_bottom = -16
+		p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		body.add_child(p)
 	info = UI.vbox(8)
 	p.add_child(info)
 	var id := sel

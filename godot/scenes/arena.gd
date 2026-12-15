@@ -2482,16 +2482,20 @@ func _gate_hand() -> void:
 	for i in M.hand.p.size():
 		var gid: String = M.hand.p[i]
 		h.add_child(_gate_card_btn(gid, i))
+	v.add_child(h)
 	if not set_mode:
 		var x := UI.button(Game.L("Cancelar", "Cancel"), "red", 16)
 		x.pressed.connect(exit_gate)
-		h.add_child(x)
-	v.add_child(h)
+		if Game.portrait:
+			x.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			v.add_child(x)
+		else:
+			h.add_child(x)
 
 func _gate_card_btn(gid: String, i: int) -> Button:
 	var gc: Color = Data.gate_color(gid)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(190, 120)
+	b.custom_minimum_size = Vector2(minf(190.0, floorf((Game.view().x - 92) / 3.0)) if Game.portrait else 190.0, 120)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", UI.box(gc.darkened(0.6), gc, 14, 2, 5, gc.darkened(0.75)))
 	b.add_theme_stylebox_override("hover", UI.box(gc.darkened(0.5), gc.lightened(0.2), 14, 2, 5, gc.darkened(0.75)))
@@ -2537,7 +2541,7 @@ func _player_pick_hab(B: Dictionary):
 		var pv := M.preview_hab(B, "p", id)
 		var hc: Color = Data.hab_color(id)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(200, 120)
+		b.custom_minimum_size = Vector2(minf(200.0, floorf((Game.view().x - 92) / 3.0)) if Game.portrait else 200.0, 130 if Game.portrait else 120)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_stylebox_override("normal", UI.box(hc.darkened(0.6), hc, 14, 2, 5, hc.darkened(0.75)))
 		b.add_theme_stylebox_override("hover", UI.box(hc.darkened(0.5), hc.lightened(0.2), 14, 2, 5, hc.darkened(0.75)))
@@ -2563,8 +2567,12 @@ func _player_pick_hab(B: Dictionary):
 	var ps := UI.button(Game.L("Passar", "Pass"), "navy", 20)
 	ps.custom_minimum_size = Vector2(120, 60)
 	ps.pressed.connect(func(): sig_hab.emit(""))
-	h.add_child(ps)
 	v.add_child(h)
+	if Game.portrait:
+		ps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ps)
+	else:
+		h.add_child(ps)
 	if net:
 		var lbl := UI.label(Game.L("Você tem 20 s para decidir.", "You have 20 s to decide."), 14, Color(1, 1, 1, 0.7))
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

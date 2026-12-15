@@ -106,6 +106,8 @@ func _build_world() -> void:
 	cam.position = cam_base
 	add_child(cam)
 	cam.look_at(cam_look)
+	if Game.portrait:
+		Env3D.portrait_cam(cam, 0.47, 42.0)
 
 	# chão hexagonal brilhante
 	var fl := MeshInstance3D.new()
@@ -225,7 +227,7 @@ func _build_world() -> void:
 
 	_spawn_star()
 	hero = Beast.hero(St.hero(), 1.75)
-	hero.position = Vector3(-2.9, 0.28, 0.9)
+	hero.position = Vector3(-1.75, 0.28, 1.5) if Game.portrait else Vector3(-2.9, 0.28, 0.9)
 	hero.rotation.y = 0.55
 	add_child(hero)
 	hero.play("idle")
@@ -357,7 +359,7 @@ func _top_bar() -> void:
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.custom_minimum_size.y = 68
 	ui.add_child(bar)
-	var h := UI.hbox(14)
+	var h := UI.hbox(8 if Game.portrait else 14)
 	bar.add_child(h)
 	# avatar
 	var lv: Dictionary = St.lv_of(int(St.prof.xp))
@@ -390,7 +392,7 @@ func _top_bar() -> void:
 	nv.alignment = BoxContainer.ALIGNMENT_CENTER
 	nv.add_child(UI.label(str(St.prof.nick), 19, Color.WHITE, "title", 6))
 	var xp := ProgressBar.new()
-	xp.custom_minimum_size = Vector2(150, 12)
+	xp.custom_minimum_size = Vector2(110 if Game.portrait else 150, 12)
 	xp.show_percentage = false
 	xp.max_value = lv.need
 	xp.value = lv.cur
@@ -406,7 +408,8 @@ func _top_bar() -> void:
 				Sfx.play("click")
 				AccUI.profile(modal_layer))
 	h.add_child(_stat_chip("trophy", UI.GOLD, str(int(St.prof.tr)), "tr"))
-	h.add_child(_stat_chip("bolt", UI.YEL, str(St.team_power()), "pw"))
+	if not Game.portrait:
+		h.add_child(_stat_chip("bolt", UI.YEL, str(St.team_power()), "pw"))
 	var gem := _stat_chip("gem", UI.CYAN, str(int(St.cr.n)), "cr")
 	var plus := Button.new()
 	plus.custom_minimum_size = Vector2(26, 26)
@@ -487,14 +490,14 @@ func _logo() -> void:
 	news.add_theme_stylebox_override("panel", ns)
 	var nh := UI.hbox(10)
 	nh.add_child(UI.chip(Game.L("NOVO", "NEW"), UI.YEL, 12))
-	nh.add_child(UI.label(Game.L("Holobeasts 2.0 · Modo História · Torre de Desafios · Duelos online", "Holobeasts 2.0 · Story Mode · Challenge Tower · Online duels"), 15))
+	nh.add_child(UI.label(Game.L("Holobeasts 2.1 · Criador de personagem · Celular em pé", "Holobeasts 2.1 · Character creator · Portrait on mobile"), 13 if Game.portrait else 15))
 	news.add_child(nh)
 	news.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(news)
 
 func _side_btn(d: Array) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(104, 92)
+	b.custom_minimum_size = Vector2(96, 86) if Game.portrait else Vector2(104, 92)
 	b.focus_mode = Control.FOCUS_NONE
 	UI.style_button(b, "navy")
 	for k in ["normal", "hover", "pressed"]:
@@ -527,7 +530,7 @@ func _side_buttons() -> void:
 	var left := UI.vbox(12)
 	left.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	left.offset_left = 14
-	left.offset_top = 84
+	left.offset_top = 196 if Game.portrait else 84
 	left.offset_bottom = -100
 	ui.add_child(left)
 	var i := 0
@@ -544,7 +547,7 @@ func _side_buttons() -> void:
 	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	right.offset_left = -118
 	right.offset_right = -14
-	right.offset_top = 110
+	right.offset_top = 196 if Game.portrait else 110
 	right.offset_bottom = -100
 	ui.add_child(right)
 	for d in SIDE_R:
@@ -603,7 +606,7 @@ func _battle_button() -> void:
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(ghost)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(420, 94)
+	b.custom_minimum_size = Vector2(380, 94) if Game.portrait else Vector2(420, 94)
 	b.focus_mode = Control.FOCUS_NONE
 	UI.style_button(b, "yellow")
 	for k in ["normal", "hover", "pressed"]:

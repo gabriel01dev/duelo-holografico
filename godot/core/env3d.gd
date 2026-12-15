@@ -126,6 +126,18 @@ static func environment(kind: String = "arena") -> WorldEnvironment:
 	we.environment = e
 	return we
 
+## celular em pé: câmera com a largura fixa (hfov) e a imagem deslocada para o ponto mirado
+## aparecer na altura yf da tela (0 = topo, 1 = base), como uma lente de deslocamento
+static func portrait_cam(cam: Camera3D, yf: float = 0.3, hfov: float = 44.0) -> void:
+	var vs: Vector2 = Game.view()
+	var n := 0.05
+	cam.near = n
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	var w := 2.0 * n * tan(deg_to_rad(hfov) / 2.0)
+	cam.size = w
+	cam.frustum_offset = Vector2(0, (0.5 - yf) * -w * vs.y / vs.x)
+
 static func floor_mat(radius: float = 12.5) -> ShaderMaterial:
 	if _floor_shader == null:
 		_floor_shader = Shader.new()

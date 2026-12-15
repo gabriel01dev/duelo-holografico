@@ -3,13 +3,19 @@ extends Screen
 
 const Avatar := preload("res://core/avatar.gd")
 
-const TAB_N := [["Corpo", "Body"], ["Rosto", "Face"], ["Cabelo", "Hair"], ["Roupas", "Outfit"]]
-const FACE_N := [["Rosto 1", "Face 1"], ["Rosto 2", "Face 2"], ["Rosto 3", "Face 3"]]
+const TAB_N := [["Corpo", "Body"], ["Rosto", "Face"], ["Cabelo", "Hair"], ["Roupas", "Outfit"], ["Acessórios", "Extras"]]
+const FACE_N := [["Rosto 1", "Face 1"], ["Rosto 2", "Face 2"], ["Rosto 3", "Face 3"], ["Rosto 4", "Face 4"]]
 const BEARD_N := [["Sem barba", "No beard"], ["Barba", "Beard"]]
-const HAIR_N := [["Raspado", "Shaved"], ["Longo", "Long"], ["Topete", "Quiff"], ["Médio", "Medium"]]
+const MARK_N := [["Nenhuma", "None"], ["Sardas", "Freckles"], ["Bochechas", "Blush"], ["Pintura", "War paint"], ["Cicatriz", "Scar"], ["Holográfica", "Holo lines"], ["Máscara", "Eye mask"]]
+const HAIR_N := [["Careca", "Bald"], ["Longo", "Long"], ["Topete", "Quiff"], ["Médio", "Medium"], ["Raspado", "Buzz cut"], ["Moicano", "Mohawk"], ["Black power", "Afro"],
+	["Coque", "Bun"], ["Rabo de cavalo", "Ponytail"], ["Maria-chiquinha", "Pigtails"], ["Espetado", "Spiky"], ["Cacheado", "Curly"]]
 const OUT_N := [["Explorador", "Explorer"], ["Cavaleiro", "Knight"], ["Mago", "Mage"], ["Bárbaro", "Barbarian"]]
-const HAT_N := [["Nenhum", "None"], ["Chapéu de mago", "Wizard hat"], ["Elmo", "Helmet"], ["Gorro de pele", "Fur hat"], ["Capuz", "Hood"]]
-const CAPE_N := [["Nenhuma", "None"], ["Explorador", "Explorer"], ["Mago", "Mage"], ["Cavaleiro", "Knight"], ["Bárbaro", "Barbarian"]]
+const PAT_N := [["Lisa", "Plain"], ["Listras", "Stripes"], ["Xadrez", "Checks"], ["Camuflada", "Camo"], ["Degradê", "Fade"], ["Losangos", "Diamonds"]]
+const HAT_N := [["Nenhum", "None"], ["Chapéu de mago", "Wizard hat"], ["Elmo", "Helmet"], ["Gorro de pele", "Fur hat"], ["Capuz", "Hood"], ["Boné", "Cap"], ["Gorro", "Beanie"],
+	["Coroa", "Crown"], ["Orelhas de gato", "Cat ears"], ["Chifres", "Horns"], ["Auréola", "Halo"], ["Elmo viking", "Viking helm"], ["Capuz sombrio", "Shadow hood"], ["Chapéu pontudo", "Pointed hat"]]
+const ACC_N := [["Nenhum", "None"], ["Óculos", "Glasses"], ["Óculos escuros", "Sunglasses"], ["Visor holográfico", "Holo visor"], ["Tapa-olho", "Eye patch"], ["Lenço", "Bandana"], ["Fones", "Headphones"], ["Bigode", "Mustache"]]
+const BACK_N := [["Nada", "None"], ["Mochila", "Backpack"], ["Aljava", "Quiver"], ["Escudo", "Shield"], ["Asas holográficas", "Holo wings"], ["Propulsor", "Jetpack"]]
+const CAPE_N := [["Nenhuma", "None"], ["Explorador", "Explorer"], ["Mago", "Mage"], ["Cavaleiro", "Knight"], ["Bárbaro", "Barbarian"], ["Sombria", "Shadow"]]
 
 var cfg := {}
 var tab := 0
@@ -30,6 +36,7 @@ func _ready() -> void:
 	Game.nav = {}
 	cfg = St.avatar()
 	spin = false
+	p_stage = 0.34
 	super._ready()
 	_preview()
 
@@ -118,6 +125,8 @@ func _build() -> void:
 			c.add_child(hl)
 		1:
 			_opts(c, Game.L("Rosto", "Face"), "face", FACE_N)
+			_colors(c, Game.L("Cor dos olhos", "Eye color"), "eyec", Avatar.EYE_C)
+			_opts(c, Game.L("Pintura", "Face paint"), "mark", MARK_N)
 			_opts(c, Game.L("Barba", "Beard"), "beard", BEARD_N)
 		2:
 			_opts(c, Game.L("Estilo", "Style"), "hair", HAIR_N)
@@ -125,9 +134,14 @@ func _build() -> void:
 		3:
 			_opts(c, Game.L("Parte de cima", "Top"), "top", OUT_N)
 			_opts(c, Game.L("Calça", "Pants"), "legs", OUT_N)
-			_opts(c, Game.L("Chapéu", "Headwear"), "hat", HAT_N)
-			_opts(c, Game.L("Capa", "Cape"), "cape", CAPE_N)
 			_colors(c, Game.L("Cor da roupa", "Outfit color"), "cloth", Avatar.CLOTH_C)
+			_colors(c, Game.L("Cor da calça", "Pants color"), "legc", Avatar.CLOTH_C, Game.L("Igual", "Same"))
+			_opts(c, Game.L("Estampa", "Pattern"), "pat", PAT_N)
+		4:
+			_opts(c, Game.L("Cabeça", "Headwear"), "hat", HAT_N)
+			_opts(c, Game.L("Rosto", "Face"), "acc", ACC_N)
+			_opts(c, Game.L("Costas", "Back"), "back", BACK_N)
+			_opts(c, Game.L("Capa", "Cape"), "cape", CAPE_N)
 	var bh := UI.hbox(10)
 	var rb := UI.button(Game.L("Aleatório", "Random"), "blue", 18)
 	rb.custom_minimum_size = Vector2(170, 54)
@@ -163,7 +177,7 @@ func _opts(c: Control, title: String, k: String, names: Array) -> void:
 		fl.add_child(b)
 	c.add_child(fl)
 
-func _colors(c: Control, title: String, k: String, cols: Array) -> void:
+func _colors(c: Control, title: String, k: String, cols: Array, zero := "") -> void:
 	section(c, title, UI.GOLD)
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 8)
@@ -178,7 +192,7 @@ func _colors(c: Control, title: String, k: String, cols: Array) -> void:
 		for st in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, UI.box(bg, Color.WHITE if sel else Color(1, 1, 1, 0.25), 24, 4 if sel else 2))
 		if col.a == 0:
-			b.text = Game.L("Orig.", "Orig.")
+			b.text = zero if zero != "" else Game.L("Orig.", "Orig.")
 			b.add_theme_font_size_override("font_size", 12)
 		b.tooltip_text = title
 		var idx := i

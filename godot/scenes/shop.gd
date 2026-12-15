@@ -11,6 +11,7 @@ func _title() -> String:
 func _ready() -> void:
 	tab = int(Game.nav.get("tab", Game.arg("tab", "0")))
 	Game.nav = {}
+	p_stage = 0.24
 	super._ready()
 
 func _build() -> void:
@@ -160,7 +161,7 @@ func _deals(c: VBoxContainer) -> void:
 	_row(c, pr, "Passe Premium · " + St.L(St.SEASON.n), Game.L("Libera a trilha premium: skins de personagem, caixas raras e lendárias e cristais.", "Unlocks the premium track: character skins, rare and legendary boxes and crystals."), "pr", UI.GOLD)
 
 func _view_hero(av: String, sk: String) -> void:
-	show_model(Beast.hero(av, 1.8, sk), Forge.SKIN.get(sk, {}).get("e", UI.CYAN))
+	show_model(Beast.hero(av, 1.5, sk), Forge.SKIN.get(sk, {}).get("e", UI.CYAN))
 
 func _view_cri(cid: String, sk: String) -> void:
 	show_model(Beast.creature(cid, 1.6, sk), Forge.SKIN.get(sk, {}).get("e", UI.CYAN))

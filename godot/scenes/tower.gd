@@ -11,6 +11,7 @@ func _title() -> String:
 
 func _ready() -> void:
 	stage_x = 3.4
+	p_stage = 0.3
 	super._ready()
 	spin = false
 	sel = mini(int(St.twr.get("best", 0)), Data.RAW.TOWER.size() - 1)
@@ -23,8 +24,9 @@ func _process(dt: float) -> void:
 		tower3d.rotation.y += dt * 0.15
 		var goal := 0.35 + sel * 0.62
 		cam_y = lerpf(cam_y, goal, dt * 3.0)
-		cam.position = Vector3(0.6, 2.2 + cam_y, 12.5)
-		cam.look_at(Vector3(0.6, cam_y + 0.2, 0))
+		var cx := 0.0 if Game.portrait else 0.6
+		cam.position = Vector3(cx, 2.2 + cam_y, 13.5 if Game.portrait else 12.5)
+		cam.look_at(Vector3(cx, cam_y + 0.2, 0))
 
 func _build_tower() -> void:
 	stage.visible = false
@@ -162,20 +164,26 @@ func _build() -> void:
 	var can := sel <= best
 	var go := UI.button((Game.L("Desafiar andar %d", "Challenge floor %d") % (sel + 1)) if can else Game.L("Vença o andar %d antes", "Clear floor %d first") % (best + 1), "yellow" if can else "gray", 26)
 	go.custom_minimum_size = Vector2(360, 70)
-	go.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	go.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	go.offset_left = 330
-	go.offset_right = 330
-	go.offset_top = -96
-	go.offset_bottom = -22
+	if Game.portrait:
+		go.custom_minimum_size = Vector2(0, 64)
+	else:
+		go.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		go.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		go.offset_left = 330
+		go.offset_right = 330
+		go.offset_top = -96
+		go.offset_bottom = -22
 	go.disabled = not can
 	go.pressed.connect(func():
 		Game.mode = "tower"
 		Game.match_cfg = St.tower_cfg(sel)
 		Game.goto("pick"))
-	body.add_child(go)
+	if not Game.portrait:
+		body.add_child(go)
 	if best >= Data.RAW.TOWER.size():
 		var tl := UI.label(Game.L("Torre completa!", "Tower complete!"), 22, UI.GOLD, "title", 5)
 		v.add_child(tl)
 	var hint := UI.label(("%s · IA %s" % [Data.trn(f2.rv) if f2.rv != "rand" else Game.L("Tribo surpresa", "Surprise tribe"), [Game.L("Fácil", "Easy"), Game.L("Média", "Medium"), Game.L("Difícil", "Hard")][int(f2.df)]]) + (Game.L(" · criaturas +%d", " · creatures +%d") % (int(f2.lv) * 20) if int(f2.lv) else ""), 14, Color(1, 1, 1, 0.75))
 	v.add_child(hint)
+	if Game.portrait:
+		v.add_child(go)

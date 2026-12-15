@@ -10,6 +10,7 @@ func _title() -> String:
 	return Game.L("Amigos", "Friends")
 
 func _ready() -> void:
+	p_stage = 0.22
 	super._ready()
 	show_model(Beast.hero(St.hero(), 2.0), UI.CYAN)
 	_reload()

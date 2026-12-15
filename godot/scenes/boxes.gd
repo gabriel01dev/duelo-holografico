@@ -16,6 +16,7 @@ func _title() -> String:
 
 func _ready() -> void:
 	stage_x = 2.6
+	p_stage = 0.3
 	super._ready()
 	spin = false
 	if Game.arg("do") == "open":
@@ -188,6 +189,8 @@ func _open() -> void:
 	tw.tween_property(cam, "position", Vector3(stage_x, 2.5, 6.6), 0.7).set_trans(Tween.TRANS_CUBIC)
 	await tw.finished
 	cam.look_at(stage.position + Vector3(0, 1.15, 0))
+	if Game.portrait:
+		Env3D.portrait_cam(cam, 0.4, 50.0)
 	# cai, treme
 	chest.position.y = 3.0
 	Sfx.play("whoosh")
@@ -224,6 +227,8 @@ func _open() -> void:
 	# resumo
 	_summary(items)
 	cam.transform = cam_from
+	if Game.portrait:
+		portrait_cam()
 	opening = false
 
 signal _next
@@ -259,6 +264,9 @@ func _reveal(it: Dictionary) -> void:
 	var card := item_card(id, 210, true, false, St.item_kind(id))
 	card.disabled = false
 	card.position = Vector2(110, 170)
+	var vs := Game.view()
+	if Game.portrait:
+		card.position = Vector2((vs.x - 210) / 2.0, vs.y * 0.47)
 	reveal_ui.add_child(card)
 	var glow := card.get_theme_stylebox("normal") as StyleBoxFlat
 	glow.border_color = rc
@@ -272,6 +280,9 @@ func _reveal(it: Dictionary) -> void:
 	var v := UI.vbox(6)
 	v.position = Vector2(860, 230)
 	v.custom_minimum_size.x = 380
+	if Game.portrait:
+		v.position = Vector2(40, vs.y * 0.47 + 320)
+		v.custom_minimum_size.x = vs.x - 80
 	var rl := UI.title(St.L(St.RAR[r].n).to_upper(), 36)
 	rl.add_theme_color_override("font_color", rc.lightened(0.2))
 	v.add_child(rl)

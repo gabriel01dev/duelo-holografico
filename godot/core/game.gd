@@ -12,7 +12,10 @@ var match_cfg := {}          # configuração extra (torre, história, online)
 var last_result := {}
 var nav := {}               # parâmetros para a próxima tela (ex.: aba da loja)
 
+var portrait := false        # celular: tela em pé (720 de largura lógica); PC: deitada (1280×720)
+
 func _ready() -> void:
+	_orientation()
 	load_prof()
 	if cfg.lang == "":
 		lang = "en" if not OS.get_locale_language().begins_with("pt") else "pt"
@@ -20,6 +23,17 @@ func _ready() -> void:
 		lang = cfg.lang
 	if arg("shot") != "":
 		_auto_shot()
+
+## No celular o jogo fica em pé: base lógica 720×1280 (a altura cresce com a proporção da tela).
+## No PC continua deitado em 1280×720. --portrait simula o celular no PC (testes).
+func _orientation() -> void:
+	portrait = OS.has_feature("mobile") or arg("portrait") != ""
+	if portrait:
+		get_window().content_scale_size = Vector2i(720, 1280)
+
+## tamanho lógico atual da tela
+func view() -> Vector2:
+	return get_viewport().get_visible_rect().size
 
 ## versão para mostrar ao jogador: 100 -> "2.0", 101 -> "2.0.1"
 static func vname(v: int = VERSION) -> String:

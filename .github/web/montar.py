@@ -23,6 +23,12 @@ else:
     mb = lambda k: str(round(v['shell'][k]['size'] / 1048576))
     notes = ''.join(f'<li>{html.escape(n)}</li>' for n in v.get('notes', []))
     ip = os.path.join(out, 'index.html'); t = open(ip, encoding='utf-8').read()
+    # links fixos para o instalador atual (a "última Release" pode ser só um pacote de atualização)
+    win_url = v['shell']['win']['parts'][0]; rel = win_url.rsplit('/', 1)[0]
+    t = t.replace('https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts.apk', v['shell']['android']['parts'][0])
+    t = t.replace('https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/Holobeasts.exe', win_url)
+    t = t.replace('https://github.com/gabriel01dev/duelo-holografico/releases/latest/download/', rel + '/')
+    assert 'releases/latest/download' not in t
     t = t.replace('{{VER}}', str(v['ver'])).replace('{{APK_MB}}', mb('android')).replace('{{EXE_MB}}', mb('win')).replace('{{NOTES}}', notes)
     assert '{{' not in t
     open(ip, 'w', encoding='utf-8').write(t)

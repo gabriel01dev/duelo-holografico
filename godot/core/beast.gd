@@ -14,6 +14,8 @@ const ACT_HUM := {
 }
 const LOOPS := ["Idle", "Flying", "Walk", "Walking_A", "Running_A", "Idle_Combat", "Dance"]
 
+const Avatar := preload("res://core/avatar.gd")
+
 static var _scenes := {}
 static var _rim_shader: Shader
 
@@ -47,16 +49,49 @@ const HSKIN := {"eclipse": [Color("#5a32a8"), 0.6], "glacial": [Color("#a8dcff")
 	"tempestade": [Color("#2f6cc0"), 0.6, Color("#e8f6ff")], "espectral": [Color("#3dffc8"), 0.55, Color("#3dffc8")], "sakura": [Color("#ff8fc0"), 0.55],
 	"abissal": [Color("#0a3a50"), 0.6, Color("#14d8e8")], "solar": [Color("#ffc23a"), 0.6, Color("#fff4c8")], "glitch": [Color("#ff3ad9"), 0.55, Color("#3af0ff")]}
 
+## duelista: "me" (o jogador), "@código~skin" (outro jogador/rival) ou id de NPC
 static func hero(id: String, target_h: float = 1.9, skin = null) -> Beast:
 	var b := Beast.new()
 	b.cid = id
-	b._setup(Data.HERO_MDL.get(id, "Barbarian"), true, target_h, Color("#5ef0ff"))
-	var sk: String = St.hs_cur(id) if skin == null else str(skin)
+	b._setup_avatar(Avatar.of(id), target_h)
+	var sk: String = Avatar.skin_of(id) if skin == null else str(skin)
 	if HSKIN.has(sk):
 		b._tint(HSKIN[sk])
 	return b
 
+func _setup_avatar(c: Dictionary, target_h: float) -> void:
+	is_hum = true
+	model = Avatar.build(c)
+	add_child(model)
+	ap = _find_ap(model)
+	if ap:
+		for n in ap.get_animation_list():
+			if n in LOOPS:
+				ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	var k := target_h / Avatar.REF_H * float(c.h)
+	model.scale = Vector3.ONE * k
+	height = target_h * float(c.h)
+	_add_rim(Color("#5ef0ff"), 0.55)
+	play("idle")
+
+func _add_rim(c: Color, energy: float) -> void:
+	if _rim_shader == null:
+		_rim_shader = Shader.new()
+		_rim_shader.code = "shader_type spatial;\nrender_mode blend_add, unshaded, depth_draw_never, cull_back;\nuniform vec4 rim : source_color = vec4(0.4,0.9,1.0,1.0);\nuniform float power = 3.2;\nuniform float energy = 0.55;\nvoid fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), power); ALBEDO = rim.rgb * f * energy; ALPHA = f; }\n"
+	_rim = ShaderMaterial.new()
+	_rim.shader = _rim_shader
+	_rim.set_shader_parameter("rim", c)
+	_rim.set_shader_parameter("energy", energy)
+	for mi in _meshes(model):
+		mi.material_overlay = _rim
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
 func _tint(T: Array) -> void:
+	if model and model.has_meta("avatar"):
+		Avatar.apply_skin(model, T)
+		if T.size() > 2:
+			set_rim(T[2], 0.8)
+		return
 	var c: Color = T[0]
 	var amt: float = T[1]
 	for mi in _meshes(model):

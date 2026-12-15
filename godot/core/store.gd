@@ -1,4 +1,5 @@
 extends Node
+const Avatar := preload("res://core/avatar.gd")
 ## Progresso do jogador, economia e conta — no mesmo formato do jogo HTML (chaves "dh-*"),
 ## para que o progresso salvo na nuvem funcione nas duas versões.
 
@@ -21,9 +22,8 @@ const RAR := {
 const RORD := ["c", "r", "e", "l"]
 const RTY := {"c1": "c", "c3": "c", "c7": "c", "c10": "c", "c12": "c", "c14": "c", "c2": "r", "c5": "r", "c9": "r", "c11": "r", "c15": "r", "c4": "e", "c6": "e", "c13": "e", "c8": "l", "c16": "l",
 	"g1": "c", "g2": "c", "g3": "c", "g5": "c", "g7": "c", "g10": "c", "g4": "r", "g9": "r", "g6": "e", "g8": "l",
-	"w1": "c", "w2": "c", "w3": "r", "w6": "r", "w4": "e", "w5": "l",
-	"rafa": "c", "iara": "c", "yumi": "r", "dante": "e", "kael": "l"}
-const START := ["c1", "c3", "c7", "c10", "c12", "c14", "g1", "g2", "g3", "g5", "g7", "g10", "w1", "w2", "rafa", "iara"]
+	"w1": "c", "w2": "c", "w3": "r", "w6": "r", "w4": "e", "w5": "l"}
+const START := ["c1", "c3", "c7", "c10", "c12", "c14", "g1", "g2", "g3", "g5", "g7", "g10", "w1", "w2"]
 const LVN := [0, 1, 3, 6, 11, 20]
 const LVMAX := 5
 const BOX := {
@@ -33,8 +33,8 @@ const BOX := {
 }
 const SEASON := {"n": ["Temporada 1 · Despertar Holográfico", "Season 1 · Holo Awakening"], "end": "2027-01-31", "per": 100}
 const PREW := [{}, {"box": "comum"}, {"cp": 2}, {"box": "rara"}, {"cp": 3}, {"it": "w3"}, {"box": "comum"}, {"cp": 3}, {"box": "rara"}, {"cp": 4}, {"it": "c13"},
-	{"box": "comum"}, {"cp": 4}, {"box": "rara"}, {"cp": 5}, {"it": "yumi"}, {"box": "comum"}, {"cp": 5}, {"box": "rara"}, {"cp": 6}, {"it": "w4"},
-	{"box": "rara"}, {"cp": 6}, {"box": "lendaria"}, {"cp": 8}, {"it": "dante"}, {"box": "rara"}, {"cp": 8}, {"box": "lendaria"}, {"cp": 10}, {"it": "c16"}]
+	{"box": "comum"}, {"cp": 4}, {"box": "rara"}, {"cp": 5}, {"box": "rara"}, {"box": "comum"}, {"cp": 5}, {"box": "rara"}, {"cp": 6}, {"it": "w4"},
+	{"box": "rara"}, {"cp": 6}, {"box": "lendaria"}, {"cp": 8}, {"box": "lendaria"}, {"box": "rara"}, {"cp": 8}, {"box": "lendaria"}, {"cp": 10}, {"it": "c16"}]
 const PTIERS := 30
 const HSPREM := ["rafa:glacial", "iara:cristal", "dante:magma", "yumi:eclipse", "kael:holo", "dante:ouro"]
 const MPOOL := [
@@ -211,6 +211,10 @@ func _ensure() -> void:
 	for k in ["hown", "cown"]:
 		if not (cos.get(k) is Array):
 			cos[k] = []
+	# skin que estava no duelista antigo passa para o personagem
+	if not cos.hs.has("me") and not cos.hs.is_empty():
+		var old_av := str(_dict("dh-decks").get("list", [{}])[0].get("av", "")) if not _dict("dh-decks").get("list", []).is_empty() else ""
+		cos.hs["me"] = cos.hs.get(old_av, cos.hs.values()[0])
 	pss = _dict("dh-pass")
 	if int(pss.get("v", 0)) != 1:
 		pss = {"v": 1, "xp": 0, "got": [], "daily": null}
@@ -309,16 +313,24 @@ func set_nick(n: String) -> void:
 	changed.emit("prof")
 	reg(true)
 
-# ---------- duelista e time ----------
+# ---------- personagem (duelista do jogador) ----------
 func hero() -> String:
-	var d := _dict("dh-decks")
-	var lst: Array = d.get("list", [])
-	var act := int(d.get("act", 0))
-	if act >= 0 and act < lst.size() and lst[act] is Dictionary:
-		var av := str(lst[act].get("av", ""))
-		if Data.HERO_MDL.has(av) and owned(av):
-			return av
-	return "rafa"
+	return "me"
+
+func has_avatar() -> bool:
+	return str(prof.get("av", "")) != ""
+
+func avatar() -> Dictionary:
+	return Avatar.unpack(str(prof.get("av", ""))) if has_avatar() else Avatar.defaults()
+
+func set_avatar(c: Dictionary) -> void:
+	prof.av = Avatar.pack(c)
+	save()
+	changed.emit("hero")
+
+## id para mandar ao rival (aparência + skin)
+func hero_net() -> String:
+	return Avatar.net_id(avatar(), hs_cur("me"))
 
 func set_hero(av: String) -> void:
 	if not Data.HERO_MDL.has(av):
@@ -459,7 +471,7 @@ func roll_rar(w: Dictionary, mn: String = "") -> String:
 
 func roll_item(r: String) -> String:
 	var cat := randf()
-	var kind := "cri" if cat < 0.55 else "eq" if cat < 0.75 else "w" if cat < 0.9 else "av"
+	var kind := "cri" if cat < 0.6 else "eq" if cat < 0.82 else "w"
 	var pool := _pool(r, kind)
 	if pool.is_empty():
 		pool = _pool(r, "cri")
@@ -671,7 +683,7 @@ func prem_txt(r: Dictionary) -> String:
 	if r.has("box"):
 		return L(BOX[r.box].n)
 	var p: PackedStringArray = str(r.hs).split(":")
-	return "Skin %s: %s" % [skin_name(p[1]), Data.hero_name(p[0]).split(" ")[0]]
+	return "Skin %s" % skin_name(p[1])
 
 ## resgata recompensas do Passe Premium no servidor (vários níveis de uma vez)
 func prem_claim(ts: Array) -> Array:
@@ -696,7 +708,7 @@ func prem_claim(ts: Array) -> Array:
 			give_box(g.box, "Passe Premium")
 			ms.append(L(BOX[g.box].n))
 		elif g.has("hs"):
-			ms.append(Game.L("Nova skin de duelista!", "New duelist skin!"))
+			ms.append(Game.L("Nova skin de personagem!", "New character skin!"))
 		elif g.has("cr"):
 			ms.append(Game.L("+%d cristais", "+%d crystals") % int(g.cr))
 	changed.emit("pass")
@@ -789,11 +801,7 @@ func tower_cfg(i: int) -> Dictionary:
 		ai = pool.slice(0, 3)
 	else:
 		ai = byp.call(pool.slice(0, 6)).slice(0, 3)
-	var hs := []
-	for a in Data.AVS:
-		if a.id != hero():
-			hs.append(a.id)
-	var c := {"tower": i, "ai_team": ai, "ai_name": f.n, "ai_hero": f.get("hero", hs.pick_random()),
+	var c := {"tower": i, "ai_team": ai, "ai_name": f.n, "ai_hero": f.get("hero", Avatar.rival_id()),
 		"ai_extra": int(f.df) * 15 + int(f.lv) * 20 + (40 if f.get("boss", 0) else 0),
 		"title": Game.L("ANDAR %d", "FLOOR %d") % (i + 1)}
 	if f.get("boss", 0):
@@ -883,16 +891,20 @@ func cos_sk(cid: String) -> String:
 	var s := str(cos.sk.get(cid, ""))
 	return s if s != "" and sk_ok(cid, s) else ""
 
-func hs_own(av: String, sk: String) -> bool:
+## skins de duelista valem para o personagem do jogador (inclusive as compradas para os duelistas antigos)
+func hs_own(_av: String, sk: String) -> bool:
 	if sk == "":
 		return true
 	if sk == "fundador":
 		return acc.get("fd") != null and int(acc.get("fd", 0)) > 0
-	return cos.hown.has(av + ":" + sk)
+	for x in cos.hown:
+		if str(x).ends_with(":" + sk):
+			return true
+	return false
 
-func hs_cur(av: String) -> String:
-	var s := str(cos.hs.get(av, ""))
-	return s if s != "" and hs_own(av, s) else ""
+func hs_cur(_av: String = "me") -> String:
+	var s := str(cos.hs.get("me", ""))
+	return s if s != "" and hs_own("me", s) else ""
 
 func set_skin(cid: String, sk: String) -> void:
 	if sk == "":
@@ -902,11 +914,11 @@ func set_skin(cid: String, sk: String) -> void:
 	save()
 	changed.emit("cos")
 
-func set_hskin(av: String, sk: String) -> void:
+func set_hskin(_av: String, sk: String) -> void:
 	if sk == "":
-		cos.hs.erase(av)
+		cos.hs.erase("me")
 	else:
-		cos.hs[av] = sk
+		cos.hs["me"] = sk
 	save()
 	changed.emit("cos")
 
@@ -929,6 +941,9 @@ static func mw_price(p: int) -> int:
 	return int(round(p * 0.75 / 10.0)) * 10
 
 func shop_daily() -> Dictionary:
+	var od = shop.get("ds")
+	if od is String and od.contains(":") and not od.begins_with("me:"):
+		shop.ds = "me:" + od.split(":")[1]
 	var d := today()
 	if str(shop.get("d", "")) != d or not shop.of.has("comum"):
 		shop.d = d
@@ -942,11 +957,9 @@ func shop_daily() -> Dictionary:
 				arr.append({"r": r, "id": roll_item(r)})
 			shop.of[t] = arr
 		var pool := []
-		for a in Data.AVS:
-			if owned(a.id):
-				for sk in HSK:
-					if not hs_own(a.id, sk):
-						pool.append(a.id + ":" + sk)
+		for sk in HSK:
+			if not hs_own("me", sk):
+				pool.append("me:" + sk)
 		shop.ds = pool[randi() % pool.size()] if not pool.is_empty() else null
 		save()
 	return shop
@@ -958,7 +971,7 @@ func item_of(k: String) -> Dictionary:
 	if p[0] == "hs" and p.size() == 3:
 		var ds: bool = str(shop.get("d", "")) == today() and str(shop.get("ds", "")) == p[1] + ":" + p[2]
 		var base: int = HSP[skin_r(p[2])]
-		it = {"n": "%s · %s" % [Data.hero_name(p[1]).split(" ")[0], skin_name(p[2])], "sub": Game.L("Skin de duelista", "Duelist skin"), "p": ds_price(base) if ds else base, "owned": hs_own(p[1], p[2])}
+		it = {"n": "Skin %s" % skin_name(p[2]), "sub": Game.L("Skin de personagem", "Character skin"), "p": ds_price(base) if ds else base, "owned": hs_own(p[1], p[2])}
 	elif p[0] == "cs" and p.size() == 3:
 		it = {"n": "%s · %s" % [Data.cname(p[1]), skin_name(p[2])], "sub": Game.L("Skin de criatura", "Creature skin"), "p": CSP[skin_r(p[2])], "owned": sk_ok(p[1], p[2])}
 	elif p[0] == "ch":
@@ -993,7 +1006,7 @@ func buy(k: String) -> String:
 			save()
 		return e
 	if p[0] == "hs":
-		cos.hs[p[1]] = p[2]
+		cos.hs["me"] = p[2]
 	elif p[0] == "cs":
 		cos.sk[p[1]] = p[2]
 	elif p[0] == "ch":
@@ -1181,9 +1194,8 @@ func reg(force: bool = false) -> bool:
 	if acc.get("fd") != null and int(acc.get("fd", 0)) > 0 and not int(acc.get("fdGot", 0)):
 		acc.fdGot = 1
 		give_box("lendaria", "Pacote Fundador")
-		for a in Data.AVS:
-			if not cos.hs.has(a.id):
-				cos.hs[a.id] = "fundador"
+		if not cos.hs.has("me"):
+			cos.hs["me"] = "fundador"
 		ws_ok = false
 	save()
 	return true

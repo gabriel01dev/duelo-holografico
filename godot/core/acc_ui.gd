@@ -70,6 +70,13 @@ static func profile(layer: Control) -> void:
 	xb.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.35), Color(0, 0, 0, 0), 6))
 	xb.add_theme_stylebox_override("fill", UI.box(UI.CYAN, Color(0, 0, 0, 0), 6))
 	nv.add_child(xb)
+	var eb := UI.button(Game.L("Editar personagem", "Edit character"), "blue", 16)
+	eb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	eb.custom_minimum_size = Vector2(200, 40)
+	eb.pressed.connect(func():
+		Game.nav = {"back": "menu"}
+		Game.goto("creator"))
+	nv.add_child(eb)
 	h.add_child(nv)
 	v.add_child(h)
 	# estatísticas

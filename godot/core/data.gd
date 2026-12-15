@@ -1,4 +1,5 @@
 extends Node
+const Avatar := preload("res://core/avatar.gd")
 ## Dados do jogo: criaturas, portais, habilidades, esferas e textos.
 ## Os números vêm da versão anterior (data/game.json) para manter as mesmas regras.
 
@@ -300,11 +301,9 @@ func portrait(id: String) -> Texture2D:
 			return load(p)
 	return null
 
+## retrato do duelista (gerado a partir do personagem)
 func hero_portrait(id: String) -> Texture2D:
-	var p := "res://assets/img/d_%s.webp" % id
-	if ResourceLoader.exists(p):
-		return load(p)
-	return portrait(id)
+	return Avatar.portrait(id)
 
 func hero_name(id: String) -> String:
 	for a in AVS:

@@ -1,7 +1,7 @@
 extends Screen
-## Coleção: criaturas (nível por cópias, skins), duelistas (escolher e skins), equipamentos e armas.
+## Coleção: criaturas (nível por cópias, skins), personagem (aparência e skins), equipamentos e armas.
 
-const CATS := [["cri", "Criaturas", "Creatures"], ["av", "Duelistas", "Duelists"], ["eq", "Equipamentos", "Gear"], ["w", "Armas", "Weapons"]]
+const CATS := [["cri", "Criaturas", "Creatures"], ["av", "Personagem", "Character"], ["eq", "Equipamentos", "Gear"], ["w", "Armas", "Weapons"]]
 var cat := 0
 var sel := ""
 var info: VBoxContainer
@@ -23,8 +23,7 @@ func _ids() -> Array:
 	if k == "cri":
 		out = Data.creatures()
 	elif k == "av":
-		for a in Data.AVS:
-			out.append(a.id)
+		out = ["me"]
 	elif k == "eq":
 		for id in St.RTY:
 			if id.begins_with("g"):
@@ -52,6 +51,9 @@ func _build() -> void:
 		cat = i
 		sel = ""
 		refresh())
+	if CATS[cat][0] == "av":
+		_char(v)
+		return
 	var ids := _ids()
 	var have := 0
 	for id in ids:
@@ -95,8 +97,9 @@ func _info() -> void:
 	var r: String = St.rty(id)
 	var own := St.copies(id) > 0
 	var h := UI.hbox(10)
-	h.add_child(UI.label(St.item_name(id), 24, Color.WHITE, "title", 5))
-	h.add_child(UI.chip(St.L(St.RAR[r].n), St.RAR[r].c, 14))
+	h.add_child(UI.label(str(St.prof.nick) if id == "me" else St.item_name(id), 24, Color.WHITE, "title", 5))
+	if id != "me":
+		h.add_child(UI.chip(St.L(St.RAR[r].n), St.RAR[r].c, 14))
 	info.add_child(h)
 	match CATS[cat][0]:
 		"cri":
@@ -174,30 +177,32 @@ func _cri_info(id: String, own: bool) -> void:
 		sh.add_child(b)
 	info.add_child(sh)
 
-func _hero_info(id: String, own: bool) -> void:
+func _char(v: VBoxContainer) -> void:
+	sel = "me"
+	var h := UI.hbox(16)
+	var pf := PanelContainer.new()
+	var ps := UI.box(Color("#1a2266"), UI.CYAN, 14, 3)
+	ps.set_content_margin_all(0)
+	pf.add_theme_stylebox_override("panel", ps)
+	pf.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	pf.add_child(UI.tex_rect(Data.hero_portrait("me"), 150, 150))
+	h.add_child(pf)
+	var rv := UI.vbox(8)
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.add_child(UI.label(str(St.prof.nick), 26, Color.WHITE, "title", 5))
+	var eb := UI.button(Game.L("Editar personagem", "Edit character"), "green", 20)
+	eb.custom_minimum_size = Vector2(240, 54)
+	eb.pressed.connect(func():
+		Game.nav = {"back": "collection"}
+		Game.goto("creator"))
+	rv.add_child(eb)
+	h.add_child(rv)
+	v.add_child(h)
+	_info()
+
+func _hero_info(id: String, _own: bool) -> void:
 	show_model(Beast.hero(id, 1.8), UI.CYAN)
-	var a: Dictionary = {}
-	for x in Data.AVS:
-		if x.id == id:
-			a = x
-	info.add_child(UI.label(str(a.get("cls", "")), 16, UI.CYAN, "title", 4))
-	var d := UI.label(str(a.get("d", "")), 15, Color(1, 1, 1, 0.85))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size.x = 480
-	info.add_child(d)
-	if own:
-		if id == St.hero():
-			info.add_child(UI.label(Game.L("Este é o seu duelista.", "This is your duelist."), 16, Color("#7dffa8"), "title", 4))
-		else:
-			var b := UI.button(Game.L("Usar este duelista", "Use this duelist"), "green", 20)
-			b.pressed.connect(func():
-				St.set_hero(id)
-				Game.toast(Game.L("Duelista trocado!", "Duelist changed!"))
-				refresh())
-			info.add_child(b)
-	else:
-		info.add_child(UI.label(Game.L("Ganhe este duelista em caixas ou no Passe.", "Get this duelist from boxes or the Pass."), 15, Color(1, 1, 1, 0.7)))
-	info.add_child(UI.label(Game.L("Skins de duelista", "Duelist skins"), 18, UI.GOLD, "title", 4))
+	info.add_child(UI.label(Game.L("Skins", "Skins"), 18, UI.GOLD, "title", 4))
 	var sh := HFlowContainer.new()
 	sh.add_theme_constant_override("h_separation", 6)
 	sh.add_theme_constant_override("v_separation", 6)

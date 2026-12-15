@@ -107,12 +107,8 @@ func _ready() -> void:
 	var ai_habs: Array = C.get("ai_habs", Data.suggest_habs(ai_team))
 	M.setup(team, ai_team, Data.fix_gates(gates, team), Data.fix_gates(ai_gates, ai_team), Data.fix_habs(habs, team), Data.fix_habs(ai_habs, ai_team))
 	M.heroes.p = str(C.get("hero", St.hero()))
-	var hs: Array = []
-	for a in Data.AVS:
-		if a.id != M.heroes.p and Data.HERO_MDL.has(a.id):
-			hs.append(a.id)
-	M.heroes.a = hs.pick_random() if hs.size() else "dante"
-	if C.get("ai_hero") is String and Data.HERO_MDL.has(C.ai_hero):
+	M.heroes.a = Beast.Avatar.rival_id()
+	if C.get("ai_hero") is String and str(C.ai_hero) != "":
 		M.heroes.a = C.ai_hero
 	for u in M.units.p:
 		u.extra = int(C.get("extra", 0))
@@ -131,7 +127,7 @@ func _ready() -> void:
 	cam.look_at(cam_l)
 	_ring_build()
 	for s in ["p", "a"]:
-		var h := Beast.hero(M.heroes[s], 1.55, null if s == "p" else "")
+		var h := Beast.hero(M.heroes[s], 1.55)
 		var D: Vector2 = P.DUEL[s]
 		h.position = Vector3(D.x, 0.3, D.y)
 		h.rotation.y = PI if s == "p" else 0.0
@@ -2077,7 +2073,7 @@ func _side_panel(s: String) -> PanelContainer:
 	if pt:
 		av.add_child(UI.tex_rect(pt, 52, 52))
 	var v := UI.vbox(2)
-	var nm := UI.label(str(St.prof.nick) if s == "p" else str(Game.match_cfg.get("ai_name", Data.hero_name(M.heroes.a).split(" ")[0])), 17, Color.WHITE, "title", 5)
+	var nm := UI.label(str(St.prof.nick) if s == "p" else str(Game.match_cfg.get("ai_name", "Rival")), 17, Color.WHITE, "title", 5)
 	v.add_child(nm)
 	var pips := UI.hbox(5)
 	h_caps[s] = pips

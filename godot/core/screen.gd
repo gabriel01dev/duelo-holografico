@@ -266,7 +266,7 @@ func item_card(id: String, w: float, sel: bool = false, dim: bool = false, sub: 
 	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var tx: Texture2D = Data.hero_portrait(id) if Data.HERO_MDL.has(id) else Data.portrait(id)
+	var tx: Texture2D = Data.hero_portrait(id) if id == "me" or Data.HERO_MDL.has(id) else Data.portrait(id)
 	if tx:
 		var tr := UI.tex_rect(tx, w - 10, w * 0.86)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE

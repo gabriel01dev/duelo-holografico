@@ -143,14 +143,14 @@ func _show_ball(id: String) -> void:
 
 func _skins(c: VBoxContainer) -> void:
 	show_model(Beast.creature(St.team().team[0], 1.6), UI.CYAN)
-	var tl := UI.label(Game.L("As skins de criaturas e de duelistas ficam na Coleção: escolha um item e toque na skin que quiser usar.", "Creature and duelist skins live in the Collection: pick an item and tap the skin you want."), 16, Color(1, 1, 1, 0.85))
+	var tl := UI.label(Game.L("As skins de criaturas e do personagem ficam na Coleção.", "Creature and character skins are in the Collection."), 16, Color(1, 1, 1, 0.85))
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c.add_child(tl)
 	var h := UI.hbox(10)
 	var b1 := UI.button(Game.L("Skins de criaturas", "Creature skins"), "blue", 20)
 	b1.pressed.connect(func(): Game.goto("collection"))
 	h.add_child(b1)
-	var b2 := UI.button(Game.L("Skins de duelistas", "Duelist skins"), "purple", 20)
+	var b2 := UI.button(Game.L("Personagem", "Character"), "purple", 20)
 	b2.pressed.connect(func():
 		Game.nav = {"cat": "av"}
 		Game.goto("collection"))

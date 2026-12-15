@@ -38,6 +38,9 @@ static var _upd_told := false
 
 func _ready() -> void:
 	Updater.mark_ok()
+	if not St.has_avatar() and Game.arg("shot") == "":
+		Game.goto("creator")   # primeira entrada: criar o personagem
+		return
 	Sfx.music("menu")
 	_build_world()
 	_build_ui()

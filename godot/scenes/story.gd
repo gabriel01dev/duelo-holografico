@@ -189,38 +189,18 @@ func walkable(x: int, y: int) -> bool:
 		return false
 	return true
 
+## cada NPC tem a própria aparência (gerada a partir do id)
 func _cast() -> Dictionary:
-	var used := [S.av]
-	var avfor := func(pref: String) -> String:
-		if not used.has(pref):
-			return pref
-		for a in Data.AVS:
-			if not used.has(a.id):
-				return a.id
-		return pref
-	var r: String = avfor.call("yumi")
-	used.append(r)
-	var b: String = avfor.call("rafa")
-	used.append(b)
-	var others := []
-	for a in Data.AVS:
-		if a.id != S.av:
-			others.append(a.id)
 	var out := {}
 	for n in NPC0:
-		if n.get("rival", 0):
-			out[n.id] = r
-		elif n.get("boss", 0):
-			out[n.id] = b
-		elif others.has(n.av):
-			out[n.id] = n.av
-		else:
-			out[n.id] = others[(n.id.unicode_at(0) + n.id.length()) % maxi(1, others.size())] if others.size() else n.av
+		out[n.id] = "npc-" + str(n.id)
 	return out
 
 func npc_name(d: Dictionary) -> String:
-	if d.get("rival", 0) or d.get("boss", 0):
-		return Data.hero_name(cast[d.id]).split(" ")[0]
+	if d.get("rival", 0):
+		return "Lyra"
+	if d.get("boss", 0):
+		return "Bran"
 	return L2(d.name)
 
 func who(n) -> Dictionary:
@@ -555,14 +535,14 @@ func _spawn_all() -> void:
 	npcs.clear()
 	if pl and pl.n:
 		pl.n.queue_free()
-	var hb := Beast.hero(S.av, 1.1)
+	var hb := Beast.hero("me", 1.1)
 	add_child(hb)
 	pl = {"n": hb, "x": int(S.x), "y": int(S.y), "f": str(S.f)}
 	_place(pl)
 	for d in NPC0:
 		if d.get("rival", 0) and S.beaten.has("lyra"):
 			continue
-		var b := Beast.hero(cast[d.id], 1.1, "")
+		var b := Beast.hero(cast[d.id], 1.1)
 		add_child(b)
 		var n := {"n": b, "x": int(d.x), "y": int(d.y), "f": str(d.f), "def": d}
 		_place(n)
@@ -817,7 +797,7 @@ func _door(x: int, y: int) -> void:
 			Sfx.play("ach")
 			await say([Game.L("Você descansou. Progresso salvo!", "You rested. Progress saved!")])
 	elif h.id == "shop":
-		await say([Game.L("Bem-vindo à Loja da Vila! Dê uma olhada.", "Welcome to the Village Shop! Take a look.")], {"name": Game.L("Lojista Bia", "Shopkeeper Bia"), "av": "iara"})
+		await say([Game.L("Bem-vindo à Loja da Vila! Dê uma olhada.", "Welcome to the Village Shop! Take a look.")], {"name": Game.L("Lojista Bia", "Shopkeeper Bia"), "av": "npc-bia"})
 		_open_shop()
 		return
 	elif h.id == "lab":
@@ -892,8 +872,8 @@ func _mentor(n: Dictionary) -> void:
 		_hud()
 		Sfx.play("cheer")
 		await say([Game.L("%s agora é sua parceira! Tome também 3 Esferas Vazias.", "%s is now your partner! Take these 3 Empty Spheres too.") % Data.cname(cid),
-			Game.L("Minha aprendiz %s já foi para a trilha. Ela adora um desafio…", "My apprentice %s already left for the trail. She loves a challenge…") % Data.hero_name(cast.lyra).split(" ")[0],
-			Game.L("No fim da trilha, o guardião %s protege a clareira. Vença-o e a Fenda perde força.", "At the end of the trail, guardian %s protects the clearing. Beat him and the Rift weakens.") % Data.hero_name(cast.bran).split(" ")[0],
+			Game.L("Minha aprendiz %s já foi para a trilha. Ela adora um desafio…", "My apprentice %s already left for the trail. She loves a challenge…") % "Lyra",
+			Game.L("No fim da trilha, o guardião %s protege a clareira. Vença-o e a Fenda perde força.", "At the end of the trail, guardian %s protects the clearing. Beat him and the Rift weakens.") % "Bran",
 			Game.L("Dica: aperte o botão Menu (ou Esc) para ver equipe, mochila e cartas.", "Tip: press Menu (or Esc) to see your team, bag and cards.")], w)
 	elif int(S.badge):
 		await say([Game.L("Você venceu o guardião! Estou orgulhoso. Descanse: o Capítulo 2 vem aí.", "You beat the guardian! I'm proud of you. Rest: Chapter 2 is coming.")], w)
@@ -986,7 +966,7 @@ func _duel(o: Dictionary, pending: Dictionary) -> void:
 	S.tonicOn = false
 	S.pending = pending
 	save()
-	var c := {"story": true, "back": "story", "team": S.team.slice(0, 3), "gates": S.dG, "habs": S.dH, "hero": S.av, "extra": extra}
+	var c := {"story": true, "back": "story", "team": S.team.slice(0, 3), "gates": S.dG, "habs": S.dH, "hero": St.hero_net(), "extra": extra}
 	c.merge(o, true)
 	Game.mode = "story"
 	Game.match_cfg = c
@@ -1324,43 +1304,30 @@ func _close_panel() -> void:
 func _title() -> void:
 	var v := _panel(Game.L("Modo História", "Story Mode"), 820)
 	v.add_child(UI.label(Game.L("Capítulo 1 · A Floresta do Guardião", "Chapter 1 · The Guardian's Forest"), 22, UI.GOLD, "title", 5))
-	var d := UI.label(Game.L("Uma fenda se abriu no céu e espalhou criaturas holográficas pelas regiões. Escolha quem vai viver essa jornada.", "A rift opened in the sky and scattered holographic creatures across the land. Choose who will live this journey."), 17, Color(1, 1, 1, 0.85))
+	var d := UI.label(Game.L("Uma fenda se abriu no céu e espalhou criaturas holográficas pelas regiões.", "A rift opened in the sky and scattered holographic creatures across the land."), 17, Color(1, 1, 1, 0.85))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 760
 	v.add_child(d)
-	var cur: String = S.av if S.av != "" else St.hero()
-	var row := UI.hbox(10)
-	var btns := []
-	for a in Data.AVS:
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(140, 170)
-		var bv := UI.vbox(4)
-		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bv.offset_left = 6
-		bv.offset_right = -6
-		bv.offset_top = 6
-		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var im := UI.tex_rect(Data.hero_portrait(a.id), 128, 124)
-		im.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bv.add_child(im)
-		var nl := UI.label(str(a.n).split(" ")[0], 16, Color.WHITE, "title", 4)
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bv.add_child(nl)
-		b.add_child(bv)
-		btns.append([b, a.id])
-		row.add_child(b)
-	var paint := func():
-		for x in btns:
-			for k in ["normal", "hover", "pressed"]:
-				x[0].add_theme_stylebox_override(k, UI.box(Color("#1a2266"), UI.YEL if x[1] == cur else Color(1, 1, 1, 0.2), 14, 4 if x[1] == cur else 2, 4))
-	for x in btns:
-		var id: String = x[1]
-		x[0].pressed.connect(func():
-			cur = id
-			paint.call())
-	paint.call()
+	var cur := "me"
+	var row := UI.hbox(16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var pf := PanelContainer.new()
+	var ps := UI.box(Color("#1a2266"), UI.YEL, 14, 3)
+	ps.set_content_margin_all(0)
+	pf.add_theme_stylebox_override("panel", ps)
+	pf.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	pf.add_child(UI.tex_rect(Data.hero_portrait("me"), 150, 150))
+	row.add_child(pf)
+	var rv := UI.vbox(8)
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.add_child(UI.label(str(St.prof.nick), 24, Color.WHITE, "title", 5))
+	var eb := UI.button(Game.L("Editar personagem", "Edit character"), "blue", 18)
+	eb.custom_minimum_size = Vector2(220, 50)
+	eb.pressed.connect(func():
+		Game.nav = {"back": "story"}
+		Game.goto("creator"))
+	rv.add_child(eb)
+	row.add_child(rv)
 	v.add_child(row)
 	var bh := UI.hbox(12)
 	bh.alignment = BoxContainer.ALIGNMENT_CENTER

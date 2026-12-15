@@ -1,5 +1,5 @@
 extends Screen
-## Loja: baús do dia, skins (duelistas e criaturas), Passe Premium e pacotes de cristais.
+## Loja: baús do dia, skins (personagem e criaturas), Passe Premium e pacotes de cristais.
 
 var tab := 0
 var focus_cid := ""
@@ -16,7 +16,7 @@ func _ready() -> void:
 func _build() -> void:
 	St.shop_daily()
 	var v := left_panel(740)
-	tabs(v, [Game.L("Ofertas", "Deals"), Game.L("Duelistas", "Duelists"), Game.L("Criaturas", "Creatures"), Game.L("Cristais", "Crystals")], tab, func(i):
+	tabs(v, [Game.L("Ofertas", "Deals"), Game.L("Personagem", "Character"), Game.L("Criaturas", "Creatures"), Game.L("Cristais", "Crystals")], tab, func(i):
 		tab = i
 		refresh())
 	var sc := scroll(v)
@@ -92,7 +92,7 @@ func _buy(k: String, it: Dictionary) -> void:
 	refresh()
 
 func _pic(id: String, s: float = 64) -> Control:
-	var tx: Texture2D = Data.hero_portrait(id) if Data.HERO_MDL.has(id) else Data.portrait(id)
+	var tx: Texture2D = Data.hero_portrait(id) if id == "me" or Data.HERO_MDL.has(id) else Data.portrait(id)
 	var p := PanelContainer.new()
 	var ps := UI.box(Color("#1a2266"), Color(1, 1, 1, 0.2), 10, 1)
 	ps.set_content_margin_all(0)
@@ -144,7 +144,7 @@ func _deals(c: VBoxContainer) -> void:
 	if ds is String and ds != "":
 		section(c, Game.L("Skin do dia · 30% off", "Skin of the day · 30% off"), Color("#7dffa8"))
 		var q: PackedStringArray = ds.split(":")
-		_row(c, _pic(q[0]), St.item_of("hs:" + ds).n, Game.L("Skin de duelista — só hoje com desconto", "Duelist skin — discounted today only"), "hs:" + ds, Color("#7dffa8"), func(): _view_hero(q[0], q[1]))
+		_row(c, _pic(q[0]), St.item_of("hs:" + ds).n, Game.L("Skin de personagem · desconto só hoje", "Character skin · today only"), "hs:" + ds, Color("#7dffa8"), func(): _view_hero(q[0], q[1]))
 	var wm := St.week_myth()
 	var M: Dictionary = {}
 	for m in Data.RAW.MYTH:
@@ -157,7 +157,7 @@ func _deals(c: VBoxContainer) -> void:
 	_row(c, _pic(lead), St.item_of("cs:%s:%s" % [lead, wm]).n, str(M.get("d", "")), "cs:%s:%s" % [lead, wm], Color("#ff4fd8"), func(): _view_cri(lead, wm))
 	section(c, "Passe Premium", UI.GOLD)
 	var pr := Icon.make("ticket", 54, UI.GOLD)
-	_row(c, pr, "Passe Premium · " + St.L(St.SEASON.n), Game.L("Libera a trilha premium: skins de duelista, caixas raras e lendárias e cristais.", "Unlocks the premium track: duelist skins, rare and legendary boxes and crystals."), "pr", UI.GOLD)
+	_row(c, pr, "Passe Premium · " + St.L(St.SEASON.n), Game.L("Libera a trilha premium: skins de personagem, caixas raras e lendárias e cristais.", "Unlocks the premium track: character skins, rare and legendary boxes and crystals."), "pr", UI.GOLD)
 
 func _view_hero(av: String, sk: String) -> void:
 	show_model(Beast.hero(av, 1.8, sk), Forge.SKIN.get(sk, {}).get("e", UI.CYAN))
@@ -165,17 +165,13 @@ func _view_hero(av: String, sk: String) -> void:
 func _view_cri(cid: String, sk: String) -> void:
 	show_model(Beast.creature(cid, 1.6, sk), Forge.SKIN.get(sk, {}).get("e", UI.CYAN))
 
-# ---------- duelistas ----------
+# ---------- personagem ----------
 func _heroes(c: VBoxContainer) -> void:
-	for a in Data.AVS:
-		var av: String = a.id
-		if not St.owned(av) or St.copies(av) == 0:
-			continue
-		section(c, St.item_name(av), UI.CYAN)
-		for sk in St.HSK + [St.week_myth()]:
-			var k := "hs:%s:%s" % [av, sk]
-			var skid: String = sk
-			_row(c, _pic(av, 56), St.skin_name(sk), St.L(St.RAR[St.skin_r(sk)].n), k, St.RAR[St.skin_r(sk)].c, func(): _view_hero(av, skid))
+	section(c, Game.L("Skins do personagem", "Character skins"), UI.CYAN)
+	for sk in St.HSK + [St.week_myth()]:
+		var k := "hs:me:%s" % sk
+		var skid: String = sk
+		_row(c, _pic("me", 56), St.skin_name(sk), St.L(St.RAR[St.skin_r(sk)].n), k, St.RAR[St.skin_r(sk)].c, func(): _view_hero("me", skid))
 	if shown == null:
 		_view_hero(St.hero(), "")
 

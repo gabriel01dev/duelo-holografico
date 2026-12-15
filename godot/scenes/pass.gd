@@ -132,7 +132,7 @@ func _cell(t: int, prem: bool, ready: bool, got: bool) -> PanelContainer:
 	elif r.has("it"):
 		ic = UI.tex_rect(Data.hero_portrait(r.it) if Data.HERO_MDL.has(r.it) else Data.portrait(r.it), 50, 50)
 	elif r.has("hs"):
-		ic = UI.tex_rect(Data.hero_portrait(str(r.hs).split(":")[0]), 50, 50)
+		ic = UI.tex_rect(Data.hero_portrait("me"), 50, 50)
 	elif r.has("cr"):
 		ic = Icon.make("gem", 40, UI.CYAN)
 	else:

@@ -226,7 +226,7 @@ func start_match(r: String, is_host: bool, f: Dictionary) -> bool:
 	join(r, is_host, f)
 	var tm := St.team()
 	var seed := randi() & 0x3fffffff
-	me_hi = {"team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": St.hero(), "ball": str(St.ball().c), "seed": seed, "nick": str(St.prof.nick), "tr": int(St.prof.tr), "v": Game.VERSION}
+	me_hi = {"team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": St.hero_net(), "ball": str(St.ball().c), "seed": seed, "nick": str(St.prof.nick), "tr": int(St.prof.tr), "v": Game.VERSION}
 	send(["hi", me_hi])
 	var a := await expect("hi", 40.0)
 	if a.size() < 2 or not (a[1] is Dictionary):
@@ -240,7 +240,7 @@ func start_match(r: String, is_host: bool, f: Dictionary) -> bool:
 	var fh := str(foe_hi.get("hero", ""))
 	Game.mode = "net"
 	Game.match_cfg = {"net": true, "team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": me_hi.hero, "ai_team": ft, "ai_gates": foe_hi.get("gates", []), "ai_habs": foe_hi.get("habs", []),
-		"ai_hero": fh if Data.HERO_MDL.has(fh) else "dante", "ai_name": str(foe_hi.get("nick", foe.get("nick", "Rival"))).substr(0, 18),
+		"ai_hero": fh if fh.begins_with("@") or Data.HERO_MDL.has(fh) else Beast.Avatar.rival_id(), "ai_name": str(foe_hi.get("nick", foe.get("nick", "Rival"))).substr(0, 18),
 		"title": Game.L("DUELO ONLINE!", "ONLINE DUEL!"), "seed": (seed ^ int(foe_hi.get("seed", 0))) & 0x3fffffff,
 		"first": "p" if is_host else "a", "foe_ball": str(foe_hi.get("ball", "el")), "rt": int(foe_hi.get("tr", foe.get("tr", 0)))}
 	Game.goto("arena")

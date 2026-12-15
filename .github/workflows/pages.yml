@@ -4,7 +4,7 @@ name: Site do jogo (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['files/**', 'web/**', 'functions/**', '.github/web/**', '.github/workflows/pages.yml']
+    paths: ['files/**', 'web/**', 'release/**', 'version.json', 'functions/**', '.github/web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: write

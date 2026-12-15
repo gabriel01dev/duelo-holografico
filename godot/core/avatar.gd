@@ -267,9 +267,9 @@ static func _render(c: Dictionary, sk: String, tex: ImageTexture) -> void:
 	var cam := Camera3D.new()
 	cam.fov = 30
 	var top := 2.25 if c.hat in [1, 2, 3] else 2.05
-	cam.position = Vector3(0, 1.62 + (top - 2.05) * 0.5, 3.7 + (top - 2.05) * 1.6)
+	var cp := Vector3(0, 1.62 + (top - 2.05) * 0.5, 3.7 + (top - 2.05) * 1.6)
+	cam.transform = Transform3D(Basis.looking_at(Vector3(0, 1.5 + (top - 2.05) * 0.5, 0) - cp), cp)
 	vp.add_child(cam)
-	cam.look_at(Vector3(0, 1.5 + (top - 2.05) * 0.5, 0))
 	var l := DirectionalLight3D.new()
 	l.rotation_degrees = Vector3(-30, 35, 0)
 	l.light_energy = 1.1

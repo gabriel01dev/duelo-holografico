@@ -126,7 +126,7 @@ func _bar(txt: String, val: float, mx: float, c: Color) -> HBoxContainer:
 	return h
 
 func _cri_info(id: String, own: bool) -> void:
-	show_model(Beast.creature(id, 1.6), Data.el_color(id))
+	show_model(Beast.creature(id, 1.3), Data.el_color(id))
 	var eh := UI.hbox(6)
 	for e in Data.els(id):
 		eh.add_child(UI.el_icon(e, 20))
@@ -172,7 +172,7 @@ func _cri_info(id: String, own: bool) -> void:
 					q = S.q
 			b.tooltip_text = Game.L("Libera com: ", "Unlock: ") + St.cos_req(q, id)
 			b.pressed.connect(func():
-				show_model(Beast.creature(id, 1.6, skid), Forge.SKIN[skid].e)
+				show_model(Beast.creature(id, 1.3, skid), Forge.SKIN[skid].e)
 				Game.toast(nm + " — " + Game.L("libera com: ", "unlock: ") + St.cos_req(q, id)))
 		sh.add_child(b)
 	info.add_child(sh)

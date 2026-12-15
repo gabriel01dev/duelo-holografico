@@ -58,7 +58,7 @@ for name in sorted(os.listdir(out + '/files')):
 json.dump({'files': files}, open(out + '/branch/release.json', 'w'), indent=1)
 open(out + '/branch/notes.md', 'w').write('Holobeasts %s (versão do jogo %d)\n' % (tag, ver))
 # manifesto lido pelo jogo (release/godot.json no ramo main)
-m = {'ver': ver, 'base': base, 'notes': [], 'pck': {}, 'full': {}}
+m = {'ver': ver, 'base': base, 'notes': {'pt': [], 'en': []}, 'pck': {}, 'full': {}}
 if modo == 'base':
     m['full'] = {'desktop': url + '/Holobeasts.exe', 'android': url + '/Holobeasts.apk'}
 else:
@@ -74,7 +74,7 @@ cat <<EOF
 Pronto em $OUT. Para publicar (confira antes!):
   1) Release: copie $OUT/branch para um ramo novo "bin-$TAG" (a partir do main) e dê push;
      o workflow .github/workflows/release.yml monta os arquivos, confere o SHA-256 e cria a Release $TAG.
-  2) Depois que a Release existir: escreva as novidades em "notes" e copie $OUT/godot.json
+  2) Depois que a Release existir: escreva as novidades em "notes" (pt e en, frases curtas, sem explicações) e copie $OUT/godot.json
      para release/godot.json no main (é o que o jogo consulta para se atualizar).
   3) Só no lançamento base: em version.json, suba shell.win.ver e shell.android.ver apontando
      para $URL/Holobeasts.exe e .apk (com sha e size acima) para os apps antigos instalarem o novo.

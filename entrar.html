@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Entrar · Holobeasts</title>
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="jogar/fonts/fonts.css">
+<style>
+:root{--bg:#0b1030;--card:#18205a;--ln:#2b3680;--fg:#f2f5ff;--mut:#a9b4e0;--cy:#3ee8ff;--ok:#7dffa8;--rd:#ffb3c7}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 20%,rgba(60,40,160,.45),transparent 60%),var(--bg);color:var(--fg);font:16px/1.55 Nunito,system-ui,sans-serif}
+.card{width:min(440px,100%);padding:30px 24px 24px;border-radius:24px;background:var(--card);border:1px solid var(--ln);text-align:center}
+.logo{width:76px;height:76px;border-radius:18px}
+h1{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;font-size:30px;margin:10px 0 4px}
+p{margin:8px 0;color:var(--mut)}
+p b{color:var(--fg)}
+#gbtn{display:flex;justify-content:center;min-height:48px;margin:18px 0 8px}
+#msg{min-height:1.4em;font-weight:800}
+#msg.ok{color:var(--ok)}#msg.err{color:var(--rd)}
+.sm{font-size:13px}
+a{color:#9fe9ff}
+.big{font-size:44px;line-height:1;margin:6px 0 0}
+</style>
+</head>
+<body>
+<main class="card">
+ <img class="logo" src="img/icone.png" alt="">
+ <h1 id="t">Entrar com Google</h1>
+ <p id="sub">Salve o progresso do Holobeasts na sua conta Google para não perder nada e jogar em outros aparelhos.</p>
+ <div id="gbtn"></div>
+ <p id="msg" role="status"></p>
+ <p class="sm">O Holobeasts guarda só o número de identificação da sua conta Google. Não guardamos e-mail, nome nem foto. <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
+</main>
+<script>
+const API='/api/v1';
+const tok=(location.hash||'').slice(1);
+const $=s=>document.querySelector(s);
+function msg(t,c){const m=$('#msg');m.textContent=t;m.className=c||''}
+function done(title,text){$('#t').textContent=title;$('#sub').innerHTML=text;$('#gbtn').innerHTML='<div class="big">✓</div>';msg('')}
+async function onCred(r){
+ msg('Conferindo…');
+ try{
+  const j=await (await fetch(API+'/acc/google',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tok,cred:r.credential})})).json();
+  if(!j.ok){msg(j.e==='expirou'?'Este link expirou. Volte ao jogo e toque em Entrar com Google de novo.':'Não deu para entrar agora. Tente de novo.','err');return}
+  history.replaceState(null,'',location.pathname);
+  if(j.st==='linked')done('Pronto!','Seu progresso agora fica salvo na sua conta Google. <b>Pode voltar para o jogo.</b>');
+  else if(j.st==='login')done('Pronto!','Encontramos o seu progresso. <b>Volte para o jogo</b> para carregar a conta.');
+  else if(j.st==='ok')done('Tudo certo','Essa conta Google já estava ligada ao jogo. <b>Pode voltar para o jogo.</b>');
+  else if(j.st==='outra')done('Conta diferente','Este progresso já está ligado a outra conta Google. Volte ao jogo e use <b>Entrar em outra conta</b> se quiser trocar.');
+  else msg('Resposta inesperada. Tente de novo.','err');
+ }catch(e){msg('Sem conexão. Tente de novo.','err')}
+}
+(async()=>{
+ if(!/^[a-z0-9]{24}$/.test(tok)){$('#sub').innerHTML='Abra esta página pelo jogo: <b>Configurações › Perfil › Entrar com Google</b>.';return}
+ let gid=null;try{gid=(await (await fetch(API+'/cfg')).json()).gid}catch(e){}
+ if(!gid){msg('O login com Google ainda não está ativo. No jogo, use Criar usuário e senha.','err');return}
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+ s.onload=()=>{google.accounts.id.initialize({client_id:gid,callback:onCred,ux_mode:'popup',auto_select:false,itp_support:true,use_fedcm_for_prompt:true});
+  google.accounts.id.renderButton($('#gbtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'continue_with',locale:'pt-BR',width:280})};
+ s.onerror=()=>msg('Não deu para carregar o Google. Verifique a internet.','err');
+ document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

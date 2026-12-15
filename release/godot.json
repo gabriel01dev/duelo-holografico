@@ -1,34 +1,21 @@
 {
- "ver": 101,
- "base": 100,
+ "ver": 110,
+ "base": 110,
  "notes": {
   "pt": [
-   "Criação de personagem: pele, altura, rosto, cabelo, barba e roupas",
-   "Personagem customizado no lugar dos duelistas pré-definidos",
-   "Skins de duelista aplicadas ao seu personagem",
-   "Rivais e personagens da história com aparência própria"
+   "Criador de personagem com mais rostos, cabelos, acessórios e roupas",
+   "Celular em pé (retrato) em todas as telas",
+   "Nova tela de carregamento"
   ],
   "en": [
-   "Character creation: skin, height, face, hair, beard and outfit",
-   "Custom character replaces the preset duelists",
-   "Duelist skins now apply to your character",
-   "Rivals and story characters with unique looks"
+   "Character creator with more faces, hairstyles, accessories and outfits",
+   "Portrait mode on phones across all screens",
+   "New loading screen"
   ]
  },
- "pck": {
-  "desktop": {
-   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v51/game-desktop-101.pck",
-   "sha": "208a4ae3a62ac758b2ae19551eb0fc99cded9c6660fa92848eed0a52660dc139",
-   "size": 88038812
-  },
-  "android": {
-   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v51/game-android-101.pck",
-   "sha": "208a4ae3a62ac758b2ae19551eb0fc99cded9c6660fa92848eed0a52660dc139",
-   "size": 88038812
-  }
- },
+ "pck": {},
  "full": {
-  "desktop": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.exe",
-  "android": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.apk"
+  "desktop": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v52/Holobeasts.exe",
+  "android": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v52/Holobeasts.apk"
  }
 }

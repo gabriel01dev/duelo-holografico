@@ -107,7 +107,7 @@ func _build_world() -> void:
 	add_child(cam)
 	cam.look_at(cam_look)
 	if Game.portrait:
-		Env3D.portrait_cam(cam, 0.47, 42.0)
+		Env3D.portrait_cam(cam, 0.56, 40.0)
 
 	# chão hexagonal brilhante
 	var fl := MeshInstance3D.new()
@@ -227,7 +227,7 @@ func _build_world() -> void:
 
 	_spawn_star()
 	hero = Beast.hero(St.hero(), 1.75)
-	hero.position = Vector3(-1.75, 0.28, 1.5) if Game.portrait else Vector3(-2.9, 0.28, 0.9)
+	hero.position = Vector3(-1.6, 0.28, 0.6) if Game.portrait else Vector3(-2.9, 0.28, 0.9)
 	hero.rotation.y = 0.55
 	add_child(hero)
 	hero.play("idle")

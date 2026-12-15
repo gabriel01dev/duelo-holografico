@@ -5,7 +5,7 @@ extends Node
 ## Limites de um pacote de atualização: não pode criar class_name novo nem mudar o project.godot
 ## (autoloads, entradas). Para isso, publique um executável/APK novo e suba BASE.
 
-const BASE := 100          # versão do jogo embutida neste executável/APK
+const BASE := 110          # versão do jogo embutida neste executável/APK
 const DIR := "user://upd"
 
 var loaded := 0            # versão do pacote carregado (0 = de fábrica)

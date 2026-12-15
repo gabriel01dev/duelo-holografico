@@ -22,7 +22,7 @@ else:
     v = json.load(open('version.json', encoding='utf-8'))
     mb = lambda k: str(round(v['shell'][k]['size'] / 1048576))
     g = json.load(open('release/godot.json', encoding='utf-8'))   # versão atual do jogo (Godot)
-    gv = int(g['ver']); gver = '2.0' if gv <= 100 else '2.0.%d' % (gv - 100)
+    gv = int(g['ver']); n = max(0, gv - 100); gver = '2.%d' % (n // 10) if n % 10 == 0 else '2.%d.%d' % (n // 10, n % 10)
     li = lambda l: ''.join(f'<li>{html.escape(n)}</li>' for n in g.get('notes', {}).get(l, []))
     ip = os.path.join(out, 'index.html'); t = open(ip, encoding='utf-8').read()
     # links fixos para o instalador atual (a "última Release" pode ser só um pacote de atualização)

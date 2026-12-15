@@ -1,27 +1,32 @@
 {
- "ver": 100,
+ "ver": 101,
  "base": 100,
  "notes": {
   "pt": [
-   "Novo motor gráfico, com modelos, iluminação e animações 3D refeitos",
-   "Criaturas redesenhadas com armaduras e animações de combate",
-   "Modo História: Capítulo 1",
-   "Torre de Desafios com 10 andares",
-   "Duelos online, convites de amigos e clãs",
-   "Atualizações automáticas mais rápidas",
-   "Progresso, coleção e conta mantidos"
+   "Criação de personagem: pele, altura, rosto, cabelo, barba e roupas",
+   "Personagem customizado no lugar dos duelistas pré-definidos",
+   "Skins de duelista aplicadas ao seu personagem",
+   "Rivais e personagens da história com aparência própria"
   ],
   "en": [
-   "New graphics engine with rebuilt 3D models, lighting and animations",
-   "Redesigned creatures with armor and combat animations",
-   "Story Mode: Chapter 1",
-   "Challenge Tower with 10 floors",
-   "Online duels, friend invites and clans",
-   "Faster automatic updates",
-   "Progress, collection and account kept"
+   "Character creation: skin, height, face, hair, beard and outfit",
+   "Custom character replaces the preset duelists",
+   "Duelist skins now apply to your character",
+   "Rivals and story characters with unique looks"
   ]
  },
- "pck": {},
+ "pck": {
+  "desktop": {
+   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v51/game-desktop-101.pck",
+   "sha": "208a4ae3a62ac758b2ae19551eb0fc99cded9c6660fa92848eed0a52660dc139",
+   "size": 88038812
+  },
+  "android": {
+   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v51/game-android-101.pck",
+   "sha": "208a4ae3a62ac758b2ae19551eb0fc99cded9c6660fa92848eed0a52660dc139",
+   "size": 88038812
+  }
+ },
  "full": {
   "desktop": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.exe",
   "android": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.apk"

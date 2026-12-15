@@ -1,0 +1,29 @@
+{
+ "ver": 100,
+ "base": 100,
+ "notes": {
+  "pt": [
+   "Novo motor gráfico, com modelos, iluminação e animações 3D refeitos",
+   "Criaturas redesenhadas com armaduras e animações de combate",
+   "Modo História: Capítulo 1",
+   "Torre de Desafios com 10 andares",
+   "Duelos online, convites de amigos e clãs",
+   "Atualizações automáticas mais rápidas",
+   "Progresso, coleção e conta mantidos"
+  ],
+  "en": [
+   "New graphics engine with rebuilt 3D models, lighting and animations",
+   "Redesigned creatures with armor and combat animations",
+   "Story Mode: Chapter 1",
+   "Challenge Tower with 10 floors",
+   "Online duels, friend invites and clans",
+   "Faster automatic updates",
+   "Progress, collection and account kept"
+  ]
+ },
+ "pck": {},
+ "full": {
+  "desktop": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.exe",
+  "android": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v50/Holobeasts.apk"
+ }
+}

@@ -484,7 +484,7 @@ func _logo() -> void:
 	news.add_theme_stylebox_override("panel", ns)
 	var nh := UI.hbox(10)
 	nh.add_child(UI.chip(Game.L("NOVO", "NEW"), UI.YEL, 12))
-	nh.add_child(UI.label(Game.L("Agora em Godot · Gráficos novos · Portais Bronze · Prata · Ouro · Asas do Titã", "Now on Godot · New graphics · Bronze · Silver · Gold Portals · Titan Wings"), 15))
+	nh.add_child(UI.label(Game.L("Holobeasts 2.0 · Modo História · Torre de Desafios · Duelos online", "Holobeasts 2.0 · Story Mode · Challenge Tower · Online duels"), 15))
 	news.add_child(nh)
 	news.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(news)

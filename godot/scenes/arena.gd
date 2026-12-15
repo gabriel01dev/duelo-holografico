@@ -252,7 +252,7 @@ func start_turn(side: String) -> void:
 	else:
 		phase = "wait"
 		_hud_all()
-		banner(Game.L("VEZ DO RIVAL", "RIVAL'S TURN") if side == "a" else Game.L("SUA VEZ (AUTO)", "YOUR TURN (AUTO)"), UI.ROSE if side == "a" else UI.CYAN)
+		banner(Game.L("VEZ DO RIVAL", "RIVAL'S TURN") if side == "a" else Game.L("SUA VEZ", "YOUR TURN"), UI.ROSE if side == "a" else UI.CYAN)
 		Sfx.play("turn")
 		await wait(0.32)
 		await ai_turn(side)
@@ -1513,7 +1513,7 @@ func ai_turn(side: String = "a") -> void:
 			alt = M.ai_hit_plan(plan.u, side)
 		if alt.is_empty() and randf() < 0.4:
 			alt = M.ai_jump_plan(plan.u, plan.slot, side)
-	var who := Game.L("O rival", "The rival") if side == "a" else Game.L("Você (auto)", "You (auto)")
+	var who := Game.L("O rival", "The rival") if side == "a" else Game.L("Você", "You")
 	if not alt.is_empty():
 		msg(who + (Game.L(" mira direto na criatura " + Data.cname(alt.foe.cid) + "!", " aims straight at " + Data.cname(alt.foe.cid) + "!") if alt.kind == "hit" else Game.L(" vai usar a rampa para saltar!", " will use the ramp to jump!")))
 		banner(Game.L("RIVAL VAI BATER!", "RIVAL GOES FOR A HIT!") if alt.kind == "hit" else Game.L("RIVAL VAI SALTAR!", "RIVAL GOES FOR A JUMP!"), Color("#ff4a6a") if alt.kind == "hit" else UI.GOLD)

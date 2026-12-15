@@ -17,12 +17,13 @@ CLIPS = [
     ('creator', 0.9, 6.4, 'Crie seu personagem', 'Create your character'),
     ('arena', None, None, 'Duelos no Campo de Portais', 'Duels on the Portal Field'),
     ('collection', 0.8, 5.6, '16 criaturas blindadas', '16 armored creatures'),
-    ('story', 3.6, 7.0, 'Modo História', 'Story Mode'),
+    ('story', 3.7, 5.3, 'Modo História', 'Story Mode'),
     ('boxes', 1.8, 5.0, 'Caixas, Passe e skins', 'Boxes, Pass and skins'),
     ('tower', 0.6, 3.2, 'Torre de Desafios', 'Challenge Tower'),
 ]
 # trechos da partida (início, duração), escolhidos na gravação arena-<lang>.avi
-ARENA = {l: [float(x) for x in os.environ.get('ARENA_' + l.upper(), '5.4,2.6,25,6.8,32.8,2.6').split(',')] for l in ('pt', 'en')}
+DEF = {'pt': '5.0,3.4,10.6,3.0,15.5,2.2,37.2,3.8', 'en': '5.0,3.2,12.4,3.4,21.8,2.4,24.6,2.0'}
+ARENA = {l: [float(x) for x in os.environ.get('ARENA_' + l.upper(), DEF[l]).split(',')] for l in ('pt', 'en')}
 END = {'pt': ('Grátis para Android e Windows', 'holobeasts.pages.dev'), 'en': ('Free on Android and Windows', 'holobeasts.pages.dev')}
 
 

@@ -2758,7 +2758,7 @@ const EL={fogo:{n:'Fogo',c:'#ff5a36'},agua:{n:'Água',c:'#3b9dff'},ar:{n:'Ar',c:
 const ST={cor:'Coragem',pod:'Poder',sab:'Sabedoria',vel:'Velocidade'};
 const STs={cor:'Cor',pod:'Pod',sab:'Sab',vel:'Vel'};
 const TYPES=['cri','eq','mug','atq','loc'];
-const DH_VER=49,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
+const DH_VER=50,UPD_URL='https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/';
 const LIM={cri:6,eq:6,mug:6,atq:20,loc:10},BPMAX=30;
 
 const CRI=[
@@ -4914,35 +4914,35 @@ function updGate(r){
  <div class="up-v"><span>Versão ${r.cur|0}</span><b>→</b><span class="nw">Versão ${r.latest|0}</span></div>
  ${(r.notes||[]).length?`<ul class="up-n">${r.notes.slice(0,8).map(n=>`<li>${esc(String(n))}</li>`).join('')}</ul>`:''}
  <div class="up-bar"><i id="upBar"></i></div><div class="up-s" id="upS"></div><div class="up-b" id="upB"></div>
- <p class="up-f">Seu progresso, decks e coleção continuam salvos. Você só pode jogar depois de atualizar, para todo mundo jogar na mesma versão.</p></div>`;
+ <p class="up-f">Seu progresso e sua coleção serão mantidos.</p></div>`;
  document.body.appendChild(el);sfx('gong');
  const S_=(t,p)=>{$('#upS').textContent=t;if(p!=null)$('#upBar').style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+'%'};
  const B=h=>{$('#upB').innerHTML=h};
- if(r.solo){S_('Esta cópia não se atualiza sozinha. Baixe a versão nova ou use o aplicativo para Windows ou Android, que se atualizam sozinhos.',0);B(`<a class="btn pri" href="${esc(r.solo)}" target="_blank" rel="noopener">Baixar versão ${r.latest|0}</a>`);return}
+ if(r.solo){S_('Esta cópia não possui atualização automática.',0);B(`<a class="btn pri" href="${esc(r.solo)}" target="_blank" rel="noopener">Baixar a versão ${r.latest|0}</a>`);return}
  if(r.shellNeed){
-  S_(`O aplicativo precisa de uma atualização maior desta vez (${mb(r.shellSize||0)}). É só tocar no botão: ele baixa e instala sozinho.`,0);
-  B(`<button class="btn pri" data-a="updshell">Atualizar o aplicativo</button>`);return}
+  S_(`Tamanho do download: ${mb(r.shellSize||0)}`,0);
+  B(`<button class="btn pri" data-a="updshell">Instalar atualização</button>`);return}
  updRun(r);
 }
 async function updRun(r){
  const S_=(t,p)=>{const s=$('#upS');if(s)s.textContent=t;if(p!=null&&$('#upBar'))$('#upBar').style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+'%'};
- $('#upB').innerHTML='';S_('Preparando o download…',0);
- const st=await fetchJ(UPD.api+'start');if(!st){S_('Não consegui iniciar o download. Verifique a internet.');$('#upB').innerHTML='<button class="btn pri" data-a="updretry">Tentar de novo</button>';return}
+ $('#upB').innerHTML='';S_('Preparando download…',0);
+ const st=await fetchJ(UPD.api+'start');if(!st){S_('Não foi possível iniciar o download. Verifique sua conexão.');$('#upB').innerHTML='<button class="btn pri" data-a="updretry">Tentar novamente</button>';return}
  clearInterval(UPD.poll);
  UPD.poll=setInterval(async()=>{const p=await fetchJ(UPD.api+'progress',4000);if(!p)return;
-  if(p.st==='run')S_(p.total?`Baixando ${p.n|0} arquivo(s): ${mb(p.done)} de ${mb(p.total)}`:'Verificando arquivos…',p.total?p.done/p.total:.02);
-  else if(p.st==='done'){clearInterval(UPD.poll);S_('Atualizado! Reiniciando o jogo…',1);sfx('ach');setTimeout(()=>location.reload(),1200)}
-  else if(p.st==='err'){clearInterval(UPD.poll);S_('O download falhou: '+(p.err||'erro desconhecido')+'. Verifique a internet e tente de novo.');$('#upB').innerHTML='<button class="btn pri" data-a="updretry">Tentar de novo</button>'}},400);
+  if(p.st==='run')S_(p.total?`Baixando: ${mb(p.done)} de ${mb(p.total)}`:'Verificando arquivos…',p.total?p.done/p.total:.02);
+  else if(p.st==='done'){clearInterval(UPD.poll);S_('Atualização concluída. Reiniciando…',1);sfx('ach');setTimeout(()=>location.reload(),1200)}
+  else if(p.st==='err'){clearInterval(UPD.poll);S_('Falha no download. Verifique sua conexão.');$('#upB').innerHTML='<button class="btn pri" data-a="updretry">Tentar novamente</button>'}},400);
 }
 async function updShell(){
- const S_=t=>{const s=$('#upS');if(s)s.textContent=t};$('#upB').innerHTML='';S_('Baixando o aplicativo novo…');
- const st=await fetchJ(UPD.api+'shell');if(!st){S_('Não consegui iniciar o download. Verifique a internet.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Tentar de novo</button>';return}
+ const S_=t=>{const s=$('#upS');if(s)s.textContent=t};$('#upB').innerHTML='';S_('Iniciando download…');
+ const st=await fetchJ(UPD.api+'shell');if(!st){S_('Não foi possível iniciar o download. Verifique sua conexão.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Tentar novamente</button>';return}
  clearInterval(UPD.poll);
  UPD.poll=setInterval(async()=>{const p=await fetchJ(UPD.api+'progress',4000);if(!p)return;
-  if(p.st==='run'&&$('#upBar')){$('#upBar').style.width=(p.total?p.done/p.total*100:2).toFixed(1)+'%';S_(p.total?`Baixando o aplicativo: ${mb(p.done)} de ${mb(p.total)}`:'Conectando…')}
-  else if(p.st==='install'){clearInterval(UPD.poll);$('#upBar').style.width='100%';S_(p.msg||'Confirme a instalação na janela que abriu.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Abrir o instalador de novo</button>'}
-  else if(p.st==='restart'){clearInterval(UPD.poll);S_('Pronto! O jogo vai reabrir sozinho na versão nova…')}
-  else if(p.st==='err'){clearInterval(UPD.poll);S_('O download falhou: '+(p.err||'erro')+'.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Tentar de novo</button>'}},500);
+  if(p.st==='run'&&$('#upBar')){$('#upBar').style.width=(p.total?p.done/p.total*100:2).toFixed(1)+'%';S_(p.total?`Baixando: ${mb(p.done)} de ${mb(p.total)}`:'Conectando…')}
+  else if(p.st==='install'){clearInterval(UPD.poll);$('#upBar').style.width='100%';S_('Confirme a instalação na janela do sistema.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Abrir instalador</button>'}
+  else if(p.st==='restart'){clearInterval(UPD.poll);S_('Instalação concluída. Reiniciando…')}
+  else if(p.st==='err'){clearInterval(UPD.poll);S_('Falha no download. Verifique sua conexão.');$('#upB').innerHTML='<button class="btn pri" data-a="updshell">Tentar novamente</button>'}},500);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='updretry'){e.stopImmediatePropagation();updRun({})}

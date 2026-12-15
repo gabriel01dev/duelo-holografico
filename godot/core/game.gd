@@ -21,6 +21,10 @@ func _ready() -> void:
 	if arg("shot") != "":
 		_auto_shot()
 
+## versão para mostrar ao jogador: 100 -> "2.0", 101 -> "2.0.1"
+static func vname(v: int = VERSION) -> String:
+	return "2.0" if v <= 100 else "2.0.%d" % (v - 100)
+
 func L(pt: String, en: String) -> String:
 	return en if lang == "en" else pt
 

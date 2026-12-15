@@ -42,20 +42,20 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.4), UI.INK, 11, 3))
 	bar.add_theme_stylebox_override("fill", UI.box(UI.YEL, Color(0, 0, 0, 0), 9))
 	v.add_child(bar)
-	var tip := UI.label(Game.L("Carregando criaturas…", "Loading creatures…"), 18, Color(1, 1, 1, 0.8))
+	var tip := UI.label(Game.L("Carregando…", "Loading…"), 18, Color(1, 1, 1, 0.8))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(tip)
 	await get_tree().process_frame
 	v.position = (size - v.size) / 2
 	var test := Game.arg("shot") != "" or Game.arg("auto") != "" or Game.arg("offline") != "" or Game.arg("noupd") != ""
 	if not test:
-		tip.text = Game.L("Procurando atualização…", "Checking for updates…")
+		tip.text = Game.L("Verificando atualizações…", "Checking for updates…")
 		var restarting := await Updater.check(self, func(t2: String, p: float):
 			tip.text = t2
 			bar.value = p * 100.0)
 		if restarting:
 			return
-		tip.text = Game.L("Carregando criaturas…", "Loading creatures…")
+		tip.text = Game.L("Carregando…", "Loading…")
 		bar.value = 0
 	_load()
 

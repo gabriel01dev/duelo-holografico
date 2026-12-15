@@ -4,14 +4,15 @@ extends RefCounted
 ## Baixa o pacote novo do jogo (.pck), confere o SHA-256 e guarda em user://upd.
 ## Na próxima abertura o autoload Patch carrega esse pacote antes do resto do jogo.
 ## PC reinicia sozinho; no Android o pacote entra quando o jogo for aberto de novo.
-## Manifesto: {ver, base, notes, pck:{desktop:{url,sha,size}, android:{...}}, full:{desktop:url, android:url}}
+## Manifesto: {ver, base, notes:{pt:[...], en:[...]}, pck:{desktop:{url,sha,size}, android:{...}}, full:{desktop:url, android:url}}
 
 const MANIFEST := "https://raw.githubusercontent.com/gabriel01dev/duelo-holografico/main/release/godot.json"
 const DIR := "user://upd"
 
 static var full_url := ""      # quando é preciso baixar um executável/APK novo
 static var pending := 0        # pacote baixado que entra na próxima abertura (Android)
-static var notes: Array = []
+static var notes: Array = []       # novidades da versão do manifesto, no idioma do jogo
+static var latest := 0             # versão do manifesto
 
 static func desktop() -> bool:
 	return OS.get_name() in ["Windows", "Linux", "macOS"] and not OS.has_feature("editor")
@@ -65,7 +66,11 @@ static func check(host: Node, on_progress: Callable) -> bool:
 	var j := await _get_json(host, mf if mf != "" else MANIFEST)
 	if j.is_empty():
 		return false
-	notes = j.get("notes", []) if j.get("notes") is Array else []
+	var nt = j.get("notes", [])
+	if nt is Dictionary:
+		nt = nt.get(Game.lang, nt.get("pt", []))
+	notes = nt if nt is Array else []
+	latest = int(j.get("ver", 0))
 	var ver := int(j.get("ver", 0))
 	if ver <= Game.VERSION:
 		return false
@@ -96,7 +101,7 @@ static func check(host: Node, on_progress: Callable) -> bool:
 	_wr(DIR + "/ready.json", {"ver": ver, "file": path, "base": int(j.get("base", 0))})
 	_wr(DIR + "/state.json", {"ok": int(_rd(DIR + "/state.json").get("ok", 0))})
 	pending = ver
-	on_progress.call(Game.L("Atualização pronta! Reiniciando…", "Update ready! Restarting…"), 1.0)
+	on_progress.call(Game.L("Atualização instalada. Reiniciando…", "Update installed. Restarting…"), 1.0)
 	await host.get_tree().create_timer(0.6).timeout
 	return _restart(host.get_tree())
 

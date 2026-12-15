@@ -62,6 +62,7 @@ var net := false
 var nrng := RandomNumberGenerator.new()
 var gem_n := 0
 var net_over := ""
+var held_w: Array = []
 
 # HUD
 var hud: Control
@@ -2645,6 +2646,8 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 		v.add_child(bh)
 		return
 	if net:
+		if auto:
+			print("PARTIDA FIM vencedor=", w, " caps=", M.caps.p.size(), "x", M.caps.a.size(), " rodadas=", M.round_n, " online")
 		if net_over != "":
 			var no := UI.label(net_over, 17, UI.GOLD, "title", 4)
 			no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2742,6 +2745,9 @@ func _net_act(want: Array) -> Array:
 				return []
 		if want.has(str(a[0])):
 			return a
+		if str(a[0]) == "w":
+			held_w = a   # resultado do portal chegou antes da hora: guarda
+			continue
 		push_warning("online: jogada inesperada " + str(a))
 	return []
 
@@ -2798,7 +2804,8 @@ func _net_battle_win(B: Dictionary, g: Dictionary, win: String) -> String:
 	if Net.host:
 		Net.send(["w", win, g.p, g.a])
 		return win
-	var a: Array = await Net.expect("w", 30.0)
+	var a: Array = held_w if held_w.size() else await Net.expect("w", 30.0)
+	held_w = []
 	if a.size() < 2 or not (str(a[1]) in ["p", "a"]):
 		return win
 	var hw := P.other(str(a[1]))

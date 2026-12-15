@@ -138,17 +138,27 @@ func leave() -> void:
 
 var dbg := false
 
+## envia uma jogada; as mensagens saem uma de cada vez, na ordem em que foram feitas
+var _out: Array = []        # [[sala, jogada], ...]
+var _sending := false
+
 func send(a: Array) -> void:
 	if room == "":
 		return
-	var r := room
-	for i in 4:
-		var j := await St.api("/net/tx", {"room": r, "a": a})
-		if dbg:
-			print("NET tx ", str(a).substr(0, 80), " -> ", j)
-		if j.get("ok", false) or j.get("e", "") in ["fechada", "sala", "grande"]:
-			return
-		await get_tree().create_timer(0.6 * (i + 1)).timeout
+	_out.append([room, a])
+	if _sending:
+		return
+	_sending = true
+	while _out.size():
+		var it: Array = _out.pop_front()
+		for i in 4:
+			var j := await St.api("/net/tx", {"room": it[0], "a": it[1]})
+			if dbg:
+				print("NET tx ", str(it[1]).substr(0, 80), " -> ", j)
+			if j.get("ok", false) or j.get("e", "") in ["fechada", "sala", "grande"]:
+				break
+			await get_tree().create_timer(0.6 * (i + 1)).timeout
+	_sending = false
 
 func _poll(g: int) -> void:
 	var fails := 0

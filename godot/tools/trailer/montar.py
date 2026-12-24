@@ -21,7 +21,7 @@ CLIPS = [
     ('tower', 0.6, 3.2, 'Torre de Desafios', 'Challenge Tower'),
 ]
 # trechos da partida (início, duração), escolhidos na gravação arena-<lang>.avi
-DEF = {'pt': '12.0,4.0,27.5,3.5,36.5,3.0,49.5,3.0,64.5,5.0', 'en': '5.0,3.5,18.5,3.0,25.0,4.0,55.5,4.0,63.5,2.6'}
+DEF = {'pt': '5.0,4.5,18.5,4.5,28.0,3.5,43.0,4.0,63.5,3.5', 'en': '5.0,3.8,11.5,4.0,18.5,3.5,49.5,3.5,65.5,4.5'}
 # legenda de cada trecho da partida
 ACAP = {'pt': ['Guie a esfera numa arena gigante', 'Turbos, rampas e combos', '', 'Efeitos em cada jogada', 'Capture 3 portais'],
         'en': ['Steer your sphere in a giant arena', 'Turbos, ramps and combos', '', 'Effects on every throw', 'Capture 3 portals']}

@@ -288,3 +288,177 @@ static func burst(parent: Node, pos: Vector3, c: Color, amount: int = 24, speed:
 	p.global_position = pos + Vector3(0, up * 0.3, 0)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+# =========================================================
+#  efeitos especiais (v111)
+# =========================================================
+## onda de choque: anel no chão que cresce e some
+static func shock(parent: Node, pos: Vector3, c: Color, r: float = 2.5, dur: float = 0.45, w: float = 0.12) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var n := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.0 - w
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 6
+	n.mesh = tm
+	n.scale = Vector3(0.15, 0.02, 0.15)
+	var m := unlit(c, true, 0.95)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	n.global_position = pos
+	var tw := n.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(n, "scale", Vector3(r, 0.02, r), dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(n.queue_free)
+
+## raio em zigue-zague entre dois pontos
+static func bolt(parent: Node, a: Vector3, b: Vector3, c: Color, dur: float = 0.22, segs: int = 9, jit: float = 0.35) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var im := ImmediateMesh.new()
+	var d := b - a
+	var side := d.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var up := side.cross(d).normalized()
+	var pts: Array = [a]
+	for i in range(1, segs):
+		var f := float(i) / segs
+		pts.append(a + d * f + side * randf_range(-jit, jit) + up * randf_range(-jit, jit) * 0.6)
+	pts.append(b)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wd := 0.06
+	for i in pts.size() - 1:
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[i + 1]
+		for ax in [side, up]:
+			im.surface_add_vertex(p0 - ax * wd)
+			im.surface_add_vertex(p0 + ax * wd)
+			im.surface_add_vertex(p1 + ax * wd)
+			im.surface_add_vertex(p0 - ax * wd)
+			im.surface_add_vertex(p1 + ax * wd)
+			im.surface_add_vertex(p1 - ax * wd)
+	im.surface_end()
+	var n := MeshInstance3D.new()
+	n.mesh = im
+	var m := unlit(c.lightened(0.35), true, 1.0)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	var tw := n.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, dur)
+	tw.tween_callback(n.queue_free)
+
+## círculo mágico girando no chão
+static func circle(parent: Node, pos: Vector3, c: Color, r: float = 1.3, dur: float = 0.9) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var n := Node3D.new()
+	parent.add_child(n)
+	n.global_position = pos + Vector3(0, 0.04, 0)
+	var m := unlit(c, true, 0.0)
+	for k in [[1.0, 0.06], [0.72, 0.04], [0.45, 0.035]]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r * k[0] - k[1]
+		tm.outer_radius = r * k[0]
+		tm.rings = 56
+		tm.ring_segments = 4
+		ring.mesh = tm
+		ring.scale = Vector3(1, 0.05, 1)
+		ring.material_override = m
+		n.add_child(ring)
+	for i in 6:
+		var rune := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(r * 0.9, 0.01, 0.05)
+		rune.mesh = bm
+		rune.rotation.y = i * PI / 3
+		rune.material_override = m
+		n.add_child(rune)
+	var tw := n.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(m, "albedo_color:a", 0.9, dur * 0.2)
+	tw.tween_property(n, "rotation:y", PI * 1.2, dur)
+	tw.chain().tween_property(m, "albedo_color:a", 0.0, dur * 0.35)
+	tw.chain().tween_callback(n.queue_free)
+
+## coluna de luz que sobe e some
+static func pillar(parent: Node, pos: Vector3, c: Color, r: float = 0.7, h: float = 7.0, dur: float = 0.7) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var n := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = r * 0.5
+	cy.bottom_radius = r
+	cy.height = h
+	cy.cap_top = false
+	cy.cap_bottom = false
+	n.mesh = cy
+	var m := unlit(c, true, 0.75)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	n.global_position = pos + Vector3(0, h * 0.5, 0)
+	n.scale = Vector3(0.2, 1, 0.2)
+	var tw := n.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(n, "scale", Vector3(1.3, 1, 1.3), dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(n.queue_free)
+
+## assinatura de cada elemento no impacto do golpe especial
+static func elem_fx(parent: Node, pos: Vector3, el: String, c: Color) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var g := Vector3(pos.x, 0.05, pos.z)
+	match el:
+		"fogo":
+			# chuva de brasas caindo e anel de fogo
+			for i in 6:
+				burst(parent, pos + Vector3(randf_range(-1.2, 1.2), 2.5 + randf() * 1.5, randf_range(-1.2, 1.2)), Color("#ff7a1c"), 10, 2.0, 0.0, 14.0, 0.6, 1.4, Vector3.DOWN, 25.0)
+			shock(parent, g, Color("#ff5a1a"), 3.2, 0.55, 0.25)
+			pillar(parent, g, Color("#ffb03a"), 0.9, 5.0, 0.5)
+		"agua":
+			shock(parent, g, Color("#3b9dff"), 3.6, 0.6, 0.3)
+			shock(parent, g + Vector3(0, 0.3, 0), Color("#7df0ff"), 2.4, 0.5, 0.15)
+			burst(parent, pos, Color("#7df0ff"), 50, 6.0, 1.0, 9.0, 1.0, 1.3, Vector3.UP, 35.0)
+		"ar":
+			for k in 3:
+				circle(parent, g + Vector3(0, 0.5 + k * 0.8, 0), Color("#d8f6ff"), 0.9 + k * 0.35, 0.7)
+			burst(parent, pos, Color("#e8fbff"), 40, 5.0, 0.6, -2.0, 0.9, 1.0)
+		"terra":
+			for i in 7:
+				var a := TAU * i / 7.0
+				var sp := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.0
+				cm.bottom_radius = 0.28
+				cm.height = 1.3
+				cm.radial_segments = 5
+				sp.mesh = cm
+				sp.material_override = mat(Color("#8a5a2b"), 0.6, 0.1, 0.8, Color("#ffcc44"))
+				parent.add_child(sp)
+				var at := g + Vector3(cos(a), 0, sin(a)) * 1.1
+				sp.global_position = at + Vector3(0, -0.8, 0)
+				sp.rotation = Vector3(sin(a) * 0.35, 0, -cos(a) * 0.35)
+				var tw := sp.create_tween()
+				tw.tween_property(sp, "global_position:y", 0.55, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_interval(0.5)
+				tw.tween_property(sp, "global_position:y", -1.0, 0.3)
+				tw.tween_callback(sp.queue_free)
+			shock(parent, g, Color("#d0954f"), 3.0, 0.5, 0.3)
+			burst(parent, g, Color("#c98f33"), 30, 4.0, 0.2, 10.0, 0.8, 1.6)
+		"luz":
+			pillar(parent, g, Color("#fff1a6"), 1.1, 9.0, 0.8)
+			shock(parent, g, Color("#fff6d6"), 3.4, 0.6, 0.2)
+		"trevas":
+			circle(parent, g, Color("#9b6bff"), 1.8, 0.9)
+			burst(parent, pos, Color("#7a3cff"), 40, 3.0, 0.0, -1.5, 1.1, 1.8)
+		_:
+			shock(parent, g, c, 3.0, 0.5)

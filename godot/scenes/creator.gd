@@ -4,15 +4,19 @@ extends Screen
 const Avatar := preload("res://core/avatar.gd")
 
 const TAB_N := [["Corpo", "Body"], ["Rosto", "Face"], ["Cabelo", "Hair"], ["Roupas", "Outfit"], ["Acessórios", "Extras"]]
-const FACE_N := [["Rosto 1", "Face 1"], ["Rosto 2", "Face 2"], ["Rosto 3", "Face 3"], ["Rosto 4", "Face 4"]]
+const FACE_N := [["Rosto 1", "Face 1"], ["Rosto 2", "Face 2"], ["Rosto 3", "Face 3"], ["Rosto 4", "Face 4"], ["Caveira", "Skull"], ["Robô", "Robot"]]
+const EAR_N := [["Normais", "Normal"], ["Élficas", "Elf"], ["Élficas longas", "Long elf"], ["Redondas", "Round"], ["Raposa", "Fox"], ["Coelho", "Bunny"], ["Morcego", "Bat"], ["Barbatanas", "Fins"], ["Robóticas", "Robotic"], ["Urso", "Bear"]]
+const EYEK_N := [["Normais", "Normal"], ["Brilhantes", "Glowing"], ["Cílios", "Lashes"], ["Olho biônico", "Cyber eye"], ["Estrelas", "Stars"], ["Sonolentos", "Sleepy"]]
+const NECK_N := [["Nada", "None"], ["Cachecol", "Scarf"], ["Gravata-borboleta", "Bow tie"], ["Gravata", "Tie"], ["Colar holo", "Holo necklace"], ["Corrente", "Chain"], ["Gola", "Collar"]]
 const BEARD_N := [["Sem barba", "No beard"], ["Barba", "Beard"]]
 const MARK_N := [["Nenhuma", "None"], ["Sardas", "Freckles"], ["Bochechas", "Blush"], ["Pintura", "War paint"], ["Cicatriz", "Scar"], ["Holográfica", "Holo lines"], ["Máscara", "Eye mask"]]
 const HAIR_N := [["Careca", "Bald"], ["Longo", "Long"], ["Topete", "Quiff"], ["Médio", "Medium"], ["Raspado", "Buzz cut"], ["Moicano", "Mohawk"], ["Black power", "Afro"],
-	["Coque", "Bun"], ["Rabo de cavalo", "Ponytail"], ["Maria-chiquinha", "Pigtails"], ["Espetado", "Spiky"], ["Cacheado", "Curly"]]
-const OUT_N := [["Explorador", "Explorer"], ["Cavaleiro", "Knight"], ["Mago", "Mage"], ["Bárbaro", "Barbarian"]]
-const PAT_N := [["Lisa", "Plain"], ["Listras", "Stripes"], ["Xadrez", "Checks"], ["Camuflada", "Camo"], ["Degradê", "Fade"], ["Losangos", "Diamonds"]]
+	["Coque", "Bun"], ["Rabo de cavalo", "Ponytail"], ["Maria-chiquinha", "Pigtails"], ["Espetado", "Spiky"], ["Cacheado", "Curly"],
+	["Liso longo", "Long"], ["Chanel", "Bob"], ["Trança", "Braid"], ["Coque samurai", "Top knot"], ["Dois coques", "Space buns"], ["Ondulado", "Wavy"], ["Dreads", "Dreads"], ["Franja", "Fringe"]]
+const OUT_N := [["Explorador", "Explorer"], ["Cavaleiro", "Knight"], ["Mago", "Mage"], ["Bárbaro", "Barbarian"], ["Guerreiro ósseo", "Bone warrior"], ["Ladino sombrio", "Shadow rogue"], ["Necromante", "Necromancer"], ["Lacaio", "Minion"]]
+const PAT_N := [["Lisa", "Plain"], ["Listras", "Stripes"], ["Xadrez", "Checks"], ["Camuflada", "Camo"], ["Degradê", "Fade"], ["Losangos", "Diamonds"], ["Bolinhas", "Dots"], ["Zigue-zague", "Zigzag"], ["Colmeia holo", "Holo hex"], ["Chamas", "Flames"], ["Estrelas", "Stars"]]
 const HAT_N := [["Nenhum", "None"], ["Chapéu de mago", "Wizard hat"], ["Elmo", "Helmet"], ["Gorro de pele", "Fur hat"], ["Capuz", "Hood"], ["Boné", "Cap"], ["Gorro", "Beanie"],
-	["Coroa", "Crown"], ["Orelhas de gato", "Cat ears"], ["Chifres", "Horns"], ["Auréola", "Halo"], ["Elmo viking", "Viking helm"], ["Capuz sombrio", "Shadow hood"], ["Chapéu pontudo", "Pointed hat"]]
+	["Coroa", "Crown"], ["Orelhas de gato", "Cat ears"], ["Chifres", "Horns"], ["Auréola", "Halo"], ["Elmo viking", "Viking helm"], ["Capuz sombrio", "Shadow hood"], ["Chapéu pontudo", "Pointed hat"], ["Cartola", "Top hat"], ["Faixa ninja", "Headband"], ["Flor", "Flower"], ["Antenas", "Antennae"]]
 const ACC_N := [["Nenhum", "None"], ["Óculos", "Glasses"], ["Óculos escuros", "Sunglasses"], ["Visor holográfico", "Holo visor"], ["Tapa-olho", "Eye patch"], ["Lenço", "Bandana"], ["Fones", "Headphones"], ["Bigode", "Mustache"]]
 const BACK_N := [["Nada", "None"], ["Mochila", "Backpack"], ["Aljava", "Quiver"], ["Escudo", "Shield"], ["Asas holográficas", "Holo wings"], ["Propulsor", "Jetpack"]]
 const CAPE_N := [["Nenhuma", "None"], ["Explorador", "Explorer"], ["Mago", "Mage"], ["Cavaleiro", "Knight"], ["Bárbaro", "Barbarian"], ["Sombria", "Shadow"]]
@@ -124,8 +128,10 @@ func _build() -> void:
 			hl.custom_minimum_size.x = 560
 			c.add_child(hl)
 		1:
-			_opts(c, Game.L("Rosto", "Face"), "face", FACE_N)
+			_opts(c, Game.L("Cabeça", "Head"), "face", FACE_N)
+			_opts(c, Game.L("Olhos", "Eyes"), "eyek", EYEK_N)
 			_colors(c, Game.L("Cor dos olhos", "Eye color"), "eyec", Avatar.EYE_C)
+			_opts(c, Game.L("Orelhas", "Ears"), "ear", EAR_N)
 			_opts(c, Game.L("Pintura", "Face paint"), "mark", MARK_N)
 			_opts(c, Game.L("Barba", "Beard"), "beard", BEARD_N)
 		2:
@@ -140,6 +146,7 @@ func _build() -> void:
 		4:
 			_opts(c, Game.L("Cabeça", "Headwear"), "hat", HAT_N)
 			_opts(c, Game.L("Rosto", "Face"), "acc", ACC_N)
+			_opts(c, Game.L("Pescoço", "Neck"), "neck", NECK_N)
 			_opts(c, Game.L("Costas", "Back"), "back", BACK_N)
 			_opts(c, Game.L("Capa", "Cape"), "cape", CAPE_N)
 	var bh := UI.hbox(10)

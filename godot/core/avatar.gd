@@ -7,18 +7,22 @@ extends RefCounted
 const Parts := preload("res://core/avatar_parts.gd")
 
 const BASE := "Rogue"                                   # modelo que fornece esqueleto e animações
-const FACES := ["Rogue", "Knight", "Mage", "Barbarian"]  # cabeça (rosto) sem o cabelo
+const FACES := ["Rogue", "Knight", "Mage", "Barbarian", "Skeleton_Minion", "robot"]  # cabeça (rosto) sem o cabelo; 4 = caveira, 5 = robô (em código)
 ## cabelos: os 4 primeiros vêm dos modelos (Rogue_Hooded = só sobrancelhas, careca); os outros são feitos em código
-const HAIRS := ["Rogue_Hooded", "Rogue", "Knight", "Mage", "buzz", "mohawk", "afro", "bun", "pony", "pigtails", "spiky", "curly"]
+const HAIRS := ["Rogue_Hooded", "Rogue", "Knight", "Mage", "buzz", "mohawk", "afro", "bun", "pony", "pigtails", "spiky", "curly",
+	"long", "bob", "braid", "topknot", "twinbuns", "wavy", "dreads", "fringe"]
 const BEARDS := ["", "Barbarian"]
-const TOPS := ["Rogue", "Knight", "Mage", "Barbarian"]   # tronco + braços
-const LEGS := ["Rogue", "Knight", "Mage", "Barbarian"]
-const HATS := ["", "Mage", "Knight", "Barbarian", "Hood", "cap", "beanie", "crown", "cat", "horns", "halo", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage"]
+const TOPS := ["Rogue", "Knight", "Mage", "Barbarian", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage", "Skeleton_Minion"]   # tronco + braços
+const LEGS := ["Rogue", "Knight", "Mage", "Barbarian", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage", "Skeleton_Minion"]
+const HATS := ["", "Mage", "Knight", "Barbarian", "Hood", "cap", "beanie", "crown", "cat", "horns", "halo", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage", "tophat", "headband", "flower", "antenna"]
 const CAPES := ["", "Rogue", "Mage", "Knight", "Barbarian", "Skeleton_Rogue"]
 const ACCS := ["", "glasses", "shades", "visor", "patch", "bandana", "phones", "stache"]   # rosto
 const BACKS := ["", "bag", "quiver", "shield", "wings", "jet"]                         # costas
 const MARKS := ["", "freckles", "blush", "paint", "scar", "holo", "eyemask"]           # pintura no rosto (shader)
-const PATS := ["", "stripes", "check", "camo", "fade", "diamond"]                       # estampa da roupa (shader)
+const PATS := ["", "stripes", "check", "camo", "fade", "diamond", "dots", "zigzag", "hex", "flames", "stars"]  # estampa da roupa (shader)
+const EARS := ["", "elf", "longelf", "round", "fox", "bunny", "bat", "fin", "robot", "bear"]     # orelhas
+const NECKS := ["", "scarf", "bowtie", "tie", "necklace", "chain", "collar"]               # pescoço
+const EYEK := ["", "glow", "lashes", "cyber", "star", "sleepy"]                         # estilo dos olhos
 
 const SKIN_C := [Color("#ffdbc2"), Color("#f2c19c"), Color("#d9a077"), Color("#b97c52"), Color("#8d5a3a"), Color("#5e3a25"), Color("#9fd8a8"), Color("#a9b8ff"),
 	Color("#fbe3d3"), Color("#c8935f"), Color("#3f271a"), Color("#d6b0ff")]
@@ -28,7 +32,8 @@ const HAIR_C := [Color("#1d1a1f"), Color("#4a2f1f"), Color("#8a5a32"), Color("#d
 const CLOTH_C := [Color(0, 0, 0, 0), Color("#2f6cc0"), Color("#c0392b"), Color("#27ae60"), Color("#8e44ad"), Color("#f39c12"), Color("#1abc9c"), Color("#e84393"), Color("#2d3436"), Color("#ecf0f1"),
 	Color("#f1c40f"), Color("#7f5539"), Color("#ff7675"), Color("#1e3a5f")]
 ## cor dos olhos: 0 = original
-const EYE_C := [Color(0, 0, 0, 0), Color("#5a3418"), Color("#2e86de"), Color("#27ae60"), Color("#c08a2e"), Color("#8e44ad"), Color("#e74c3c"), Color("#5ff2ff")]
+const EYE_C := [Color(0, 0, 0, 0), Color("#5a3418"), Color("#2e86de"), Color("#27ae60"), Color("#c08a2e"), Color("#8e44ad"), Color("#e74c3c"), Color("#5ff2ff"),
+	Color("#ffd23f"), Color("#ff5ec8"), Color("#9aa4b5"), Color("#7dffa8")]
 
 const REF_H := 2.19   # altura do modelo base (sem chapéu), para encaixar na altura pedida
 
@@ -39,7 +44,7 @@ static var _flt := {}        # malhas já filtradas
 
 static func defaults() -> Dictionary:
 	return {"skin": 1, "face": 0, "hair": 1, "hairc": 1, "beard": 0, "h": 1.0, "top": 0, "legs": 0, "hat": 0, "cape": 0, "cloth": 0,
-		"eyec": 0, "mark": 0, "acc": 0, "back": 0, "legc": 0, "pat": 0}
+		"eyec": 0, "mark": 0, "acc": 0, "back": 0, "legc": 0, "pat": 0, "ear": 0, "neck": 0, "eyek": 0}
 
 ## garante todas as chaves e limites
 static func fix(c) -> Dictionary:
@@ -49,7 +54,7 @@ static func fix(c) -> Dictionary:
 			if c.has(k):
 				d[k] = c[k]
 	var lim := {"skin": SKIN_C.size(), "face": FACES.size(), "hair": HAIRS.size(), "hairc": HAIR_C.size(), "beard": BEARDS.size(), "top": TOPS.size(), "legs": LEGS.size(), "hat": HATS.size(), "cape": CAPES.size(), "cloth": CLOTH_C.size(),
-		"eyec": EYE_C.size(), "mark": MARKS.size(), "acc": ACCS.size(), "back": BACKS.size(), "legc": CLOTH_C.size(), "pat": PATS.size()}
+		"eyec": EYE_C.size(), "mark": MARKS.size(), "acc": ACCS.size(), "back": BACKS.size(), "legc": CLOTH_C.size(), "pat": PATS.size(), "ear": EARS.size(), "neck": NECKS.size(), "eyek": EYEK.size()}
 	for k in lim:
 		d[k] = clampi(int(d[k]), 0, lim[k] - 1)
 	d.h = clampf(float(d.h), 0.88, 1.12)
@@ -61,11 +66,12 @@ static func random(rng: RandomNumberGenerator = null) -> Dictionary:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 	var natural := [0, 1, 2, 3, 4, 5, 6, 10, 11]
-	return fix({"skin": [0, 1, 2, 3, 4, 5, 8, 9, 10][rng.randi() % 9], "face": rng.randi() % FACES.size(), "hair": 1 + rng.randi() % (HAIRS.size() - 1),
+	return fix({"skin": [0, 1, 2, 3, 4, 5, 8, 9, 10][rng.randi() % 9], "face": rng.randi() % 4 if rng.randf() < 0.93 else 4 + rng.randi() % 2, "hair": 1 + rng.randi() % (HAIRS.size() - 1),
 		"hairc": natural[rng.randi() % natural.size()] if rng.randf() < 0.85 else rng.randi() % HAIR_C.size(), "beard": 1 if rng.randf() < 0.2 else 0, "h": rng.randf_range(0.92, 1.08), "top": rng.randi() % TOPS.size(), "legs": rng.randi() % LEGS.size(),
 		"hat": rng.randi() % HATS.size() if rng.randf() < 0.4 else 0, "cape": rng.randi() % CAPES.size() if rng.randf() < 0.6 else 0, "cloth": rng.randi() % CLOTH_C.size(),
 		"eyec": rng.randi() % 5 if rng.randf() < 0.5 else 0, "mark": rng.randi() % MARKS.size() if rng.randf() < 0.3 else 0, "acc": rng.randi() % ACCS.size() if rng.randf() < 0.3 else 0,
-		"back": rng.randi() % BACKS.size() if rng.randf() < 0.3 else 0, "legc": rng.randi() % CLOTH_C.size() if rng.randf() < 0.4 else 0, "pat": rng.randi() % PATS.size() if rng.randf() < 0.3 else 0})
+		"back": rng.randi() % BACKS.size() if rng.randf() < 0.3 else 0, "legc": rng.randi() % CLOTH_C.size() if rng.randf() < 0.4 else 0, "pat": rng.randi() % PATS.size() if rng.randf() < 0.3 else 0,
+		"ear": rng.randi() % EARS.size() if rng.randf() < 0.25 else 0, "neck": rng.randi() % NECKS.size() if rng.randf() < 0.3 else 0, "eyek": rng.randi() % EYEK.size() if rng.randf() < 0.25 else 0})
 
 static func _model(name: String) -> Node3D:
 	if not _src.has(name):
@@ -137,6 +143,7 @@ static func _mat(src: Mesh, c: Dictionary, role: String) -> ShaderMaterial:
 		sm.set_shader_parameter("eye_c", ec)
 		sm.set_shader_parameter("eye_on", 0.0 if ec.a == 0.0 else 1.0)
 		sm.set_shader_parameter("mark", int(c.mark))
+		sm.set_shader_parameter("eye_glow", 1.0 if EYEK[c.eyek] == "glow" else 0.0)
 	if role == "top":
 		sm.set_shader_parameter("pat", int(c.pat))
 	return sm
@@ -158,23 +165,39 @@ static func build(cfg) -> Node3D:
 		sk.remove_child(ch)
 		ch.free()
 	var acc := _accent(c)
+	var fc: String = FACES[c.face]
+	var special: bool = int(c.face) >= 4
 	# rosto: cabeça sem o cabelo (casa 1)
-	_add_skinned(sk, FACES[c.face], FACES[c.face] + "_Head", func(k, _p): return k != 1 and k != 9, c, "head", "face")
+	if fc == "robot":
+		_add_parts(sk, "head", Parts.robot_head(acc, SKIN_C[c.skin]))
+	elif fc == "Skeleton_Minion":
+		for p in ["_Head", "_Jaw", "_Eyes"]:
+			_add_skinned(sk, fc, fc + p, Callable(), c, "", "")
+	else:
+		_add_skinned(sk, fc, fc + "_Head", func(k, _p): return k != 1 and k != 9, c, "head", "face")
 	# cabelo (com sobrancelhas)
 	var hs: String = HAIRS[c.hair]
-	if c.hair < 4:
+	if special:
+		pass   # caveira e robô não usam cabelo
+	elif c.hair < 4:
 		_add_skinned(sk, hs, "Rogue_Head_Hooded" if hs == "Rogue_Hooded" else hs + "_Head", func(k, _p): return k == 1 or (k == 9 and hs == "Mage"), c, "head", "hair")
 	else:
 		_add_skinned(sk, "Rogue_Hooded", "Rogue_Head_Hooded", func(k, _p): return k == 1, c, "head", "hair")
-	if (c.hair == 0 or hs == "mohawk") and c.face != 3:
+	if not special and (c.hair == 0 or hs == "mohawk") and c.face != 3:
 		# careca: topo e nuca da cabeça do bárbaro (mesmo formato de crânio dos outros rostos)
 		var fz := 0.1 if c.face == 1 else 0.28
 		var fy := 1.98 if c.face == 1 else 1.66
 		_add_skinned(sk, "Barbarian", "Barbarian_Head", func(k, p): return k == 0 and not (p.z > fz and p.y < fy), c, "head", "skull%d" % c.face)
-	if c.hair >= 4:
+	if c.hair >= 4 and not special:
 		_add_parts(sk, "head", [Parts.hair(hs, HAIR_C[c.hairc], SKIN_C[c.skin])])
+	# orelhas e olhos
+	if EARS[c.ear] != "" and fc != "robot":
+		_add_parts(sk, "head", Parts.ears(EARS[c.ear], SKIN_C[c.skin], HAIR_C[c.hairc], acc))
+	if EYEK[c.eyek] in ["lashes", "cyber", "star", "sleepy"] and not special:
+		var ec: Color = EYE_C[c.eyec]
+		_add_parts(sk, "head", Parts.eyes(EYEK[c.eyek], ec if ec.a > 0 else Color("#5ff2ff"), SKIN_C[c.skin], HAIR_C[c.hairc]))
 	# barba
-	if BEARDS[c.beard] != "":
+	if BEARDS[c.beard] != "" and not special:
 		_add_skinned(sk, "Barbarian", "Barbarian_Head", func(k, p): return k == 1 and p.y < 1.6, c, "head", "beard")
 	# roupa
 	var tp: String = TOPS[c.top]
@@ -204,7 +227,9 @@ static func build(cfg) -> Node3D:
 			_add_attached(sk, "head", ht, ht + "_Hat", c)
 		_:
 			_add_parts(sk, "head", Parts.hat(ht, acc, HAIR_C[c.hairc]))
-	# rosto e costas
+	# pescoço, rosto e costas
+	if NECKS[c.neck] != "":
+		_add_parts(sk, "chest", Parts.neck(NECKS[c.neck], CLOTH_C[c.cloth] if CLOTH_C[c.cloth].a > 0 else acc))
 	if ACCS[c.acc] != "":
 		_add_parts(sk, "head", Parts.face_acc(ACCS[c.acc], acc, HAIR_C[c.hairc]))
 	match BACKS[c.back]:
@@ -290,15 +315,15 @@ static func _add_gear(sk: Skeleton3D, part: String, xf: Transform3D, sc: float) 
 ## texto curto para guardar/enviar (online, save)
 static func pack(c: Dictionary) -> String:
 	var d := fix(c)
-	return "%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d" % [d.skin, d.face, d.hair, d.hairc, roundi(d.h * 100), d.top, d.legs, d.hat, d.cape, d.cloth, d.beard,
-		d.eyec, d.mark, d.acc, d.back, d.legc, d.pat]
+	return "%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d.%d" % [d.skin, d.face, d.hair, d.hairc, roundi(d.h * 100), d.top, d.legs, d.hat, d.cape, d.cloth, d.beard,
+		d.eyec, d.mark, d.acc, d.back, d.legc, d.pat, d.ear, d.neck, d.eyek]
 
 static func unpack(s: String) -> Dictionary:
 	var p := s.split(".")
 	if p.size() < 11:
 		return defaults()
 	var d := {"skin": int(p[0]), "face": int(p[1]), "hair": int(p[2]), "hairc": int(p[3]), "h": int(p[4]) / 100.0, "top": int(p[5]), "legs": int(p[6]), "hat": int(p[7]), "cape": int(p[8]), "cloth": int(p[9]), "beard": int(p[10])}
-	var ext := ["eyec", "mark", "acc", "back", "legc", "pat"]
+	var ext := ["eyec", "mark", "acc", "back", "legc", "pat", "ear", "neck", "eyek"]
 	for i in ext.size():
 		if p.size() > 11 + i:
 			d[ext[i]] = int(p[11 + i])
@@ -383,7 +408,7 @@ static func _render(c: Dictionary, sk: String, tex: ImageTexture) -> void:
 		ap.pause()
 	var cam := Camera3D.new()
 	cam.fov = 30
-	var top := 2.25 if c.hat in [1, 2, 3, 7, 9, 11, 12, 13] or c.hair in [5, 6, 10] else 2.05
+	var top := 2.25 if c.hat in [1, 2, 3, 7, 9, 11, 12, 13, 14, 17] or c.hair in [5, 6, 10, 15, 16] or c.ear in [2, 4, 5, 6] else 2.05
 	var cp := Vector3(0, 1.62 + (top - 2.05) * 0.5, 3.7 + (top - 2.05) * 1.6)
 	cam.transform = Transform3D(Basis.looking_at(Vector3(0, 1.5 + (top - 2.05) * 0.5, 0) - cp), cp)
 	vp.add_child(cam)

@@ -13,6 +13,7 @@ var last_result := {}
 var nav := {}               # parâmetros para a próxima tela (ex.: aba da loja)
 
 var portrait := false        # celular: tela em pé (720 de largura lógica); PC: deitada (1280×720)
+var touch := false           # tela de toque (celular): analógico na tela; no PC o mouse fica preso na arena
 
 func _ready() -> void:
 	_orientation()
@@ -28,6 +29,7 @@ func _ready() -> void:
 ## No PC continua deitado em 1280×720. --portrait simula o celular no PC (testes).
 func _orientation() -> void:
 	portrait = OS.has_feature("mobile") or arg("portrait") != ""
+	touch = OS.has_feature("mobile") or arg("touch") != "" or arg("portrait") != ""
 	if portrait:
 		get_window().content_scale_size = Vector2i(720, 1280)
 
@@ -81,18 +83,38 @@ func goto(scene: String) -> void:
 		cl.layer = 100
 		add_child(cl)
 		_fade = ColorRect.new()
-		_fade.color = Color(0.05, 0.04, 0.16, 0)
+		_fade.color = Color(0.05, 0.04, 0.16, 1)
 		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# transição holográfica: faixas diagonais com borda brilhante
+		var sh := Shader.new()
+		sh.code = """
+shader_type canvas_item;
+uniform float p = 0.0;
+void fragment(){
+	vec2 uv = UV;
+	float d = uv.x * 0.7 + uv.y * 0.3 + floor(uv.y * 14.0) * 0.012;
+	float edge = p * 1.4 - 0.2;
+	float a = smoothstep(edge + 0.02, edge - 0.02, d);
+	float glow = smoothstep(0.06, 0.0, abs(d - edge)) * (1.0 - step(0.999, p));
+	vec3 base = vec3(0.05, 0.04, 0.16) + vec3(0.25, 0.1, 0.45) * (0.5 + 0.5 * sin(uv.y * 160.0)) * 0.12;
+	vec3 c = mix(base, vec3(0.37, 0.94, 1.0), glow);
+	COLOR = vec4(c, max(a, glow));
+}
+"""
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		_fade.material = sm
 		cl.add_child(_fade)
+	var m: ShaderMaterial = _fade.material
 	var tw := create_tween()
-	tw.tween_property(_fade, "color:a", 1.0, 0.18)
+	tw.tween_method(func(v): m.set_shader_parameter("p", v), 0.0, 1.0, 0.24)
 	await tw.finished
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var tw2 := create_tween()
-	tw2.tween_property(_fade, "color:a", 0.0, 0.25)
+	tw2.tween_method(func(v): m.set_shader_parameter("p", v), 1.0, 0.0, 0.3)
 
 # argumentos de teste automático (ex.: --auto=arena)
 func arg(name: String, def: String = "") -> String:

@@ -210,7 +210,212 @@ static func hair(style: String, col: Color, skin: Color) -> Array:
 				if p.z > 0.25 and y < 2.05:
 					p.y = 2.08
 				g.ellip(p, Vector3.ONE * 0.16, col if i % 2 else d, 7, 4, -90, 90, Basis(), 0.15, i)
+		"long":
+			_cap(g, col, 0.02)
+			for i in 6:
+				var y := 1.78 - i * 0.13
+				g.ellip(Vector3(0, y, -0.42 - i * 0.012), Vector3(0.5 - i * 0.02, 0.12, 0.18), col if i % 2 == 0 else d, 12, 4)
+			for s2 in [-1, 1]:
+				for i in 4:
+					g.ellip(Vector3(s2 * (0.52 - i * 0.02), 1.6 - i * 0.12, 0.02 + i * 0.04), Vector3(0.1, 0.12, 0.13), col if i % 2 else d, 8, 4)
+		"bob":
+			_cap(g, col, 0.03)
+			g.band(Vector3(0, 0, -0.03), 0.62, 1.36, 1.8, col, 0.95, TAU - 0.95, 22, 0.08, 0.66)
+			g.band(Vector3(0, 0, -0.03), 0.6, 1.8, 1.9, d, 0.95, TAU - 0.95, 22, 0.06)
+		"braid":
+			_cap(g, col)
+			for i in 8:
+				var o := 0.05 if i % 2 == 0 else -0.05
+				g.ellip(Vector3(o, 1.82 - i * 0.12, -0.6 - i * 0.015), Vector3(0.1, 0.09, 0.1) * (1.0 - i * 0.04), col if i % 2 == 0 else d, 8, 4)
+			g.ellip(Vector3(0, 0.86, -0.7), Vector3(0.05, 0.05, 0.05), Color("#e84393"), 6, 3)
+		"topknot":
+			_cap(g, col)
+			g.tube(Vector3(0, 2.1, -0.08), Vector3(0, 2.24, -0.1), 0.08, 0.08, d, 8)
+			g.ellip(Vector3(0, 2.32, -0.1), Vector3(0.17, 0.13, 0.17), col, 10, 6, -90, 90, Basis(), 0.05, 2)
+		"twinbuns":
+			_cap(g, col)
+			for s2 in [-1, 1]:
+				g.ellip(Vector3(s2 * 0.36, 2.1, -0.12), Vector3(0.19, 0.18, 0.19), d, 10, 6, -90, 90, Basis(), 0.05, 5 + s2)
+				g.ring(Vector3(s2 * 0.33, 2.0, -0.1), 0.12, 0.04, Color("#ff7ad9"), Vector3(s2 * 0.6, 1, 0).normalized(), 10)
+		"wavy":
+			_cap(g, col, 0.04)
+			for i in 7:
+				var y := 1.8 - i * 0.12
+				var w := 0.05 * sin(i * 1.7)
+				g.ellip(Vector3(w, y, -0.42 - i * 0.01), Vector3(0.54, 0.12, 0.2), col if i % 2 == 0 else d, 12, 4, -90, 90, Basis(), 0.12, i)
+			for s2 in [-1, 1]:
+				for i in 5:
+					g.ellip(Vector3(s2 * (0.57 + 0.04 * sin(i * 2.0)), 1.66 - i * 0.12, -0.14), Vector3(0.1, 0.12, 0.14), col if i % 2 else d, 8, 4, -90, 90, Basis(), 0.12, i + 3)
+		"dreads":
+			_cap(g, col, 0.03)
+			for i in 14:
+				var a := deg_to_rad(lerpf(70.0, 290.0, i / 13.0))
+				var top := Vector3(sin(a) * 0.52, 1.86, cos(a) * 0.5 - 0.04)
+				var bot := Vector3(sin(a) * 0.6, 1.2 + 0.08 * sin(i * 3.1), cos(a) * 0.58 - 0.08)
+				g.tube(top, bot, 0.06, 0.045, col if i % 2 else d, 5)
+		"fringe":
+			_cap(g, col, 0.02)
+			for i in 7:
+				var x := lerpf(-0.36, 0.36, i / 6.0)
+				g.box(Vector3(x, 1.88 - absf(x) * 0.12, 0.47 - absf(x) * 0.18), Vector3(0.13, 0.22, 0.1), col if i % 2 else d, Basis(Vector3.BACK, deg_to_rad(x * 25)) * Basis(Vector3.RIGHT, deg_to_rad(-18)))
 	return [g.mesh(), vmat()]
+
+# ================= olhos (peças sobre o rosto) =================
+static func eyes(kind: String, ec: Color, skin: Color, hair_c: Color) -> Array:
+	var g := G.new(HEAD)
+	var out := []
+	match kind:
+		"lashes":
+			for s in [-1, 1]:
+				for i in 3:
+					var x: float = s * (0.12 + i * 0.07)
+					g.box(Vector3(x, 1.69 + i * 0.005, 0.53), Vector3(0.025, 0.07, 0.015), Color("#1a1420"), Basis(Vector3.BACK, deg_to_rad(-s * (10 + i * 18))))
+		"cyber":
+			g.ring(Vector3(0.19, 1.6, 0.54), 0.12, 0.04, Color("#4b5563"), Vector3(0, 0, 1), 12)
+			g.tube(Vector3(0.31, 1.62, 0.5), Vector3(0.56, 1.66, 0.12), 0.02, 0.02, Color("#4b5563"), 4)
+			var l := G.new(HEAD)
+			l.ellip(Vector3(0.19, 1.6, 0.55), Vector3(0.09, 0.09, 0.012), Color.WHITE, 10, 2)
+			out.append([l.mesh(), holo(Color("#ff3b5c"))])
+		"star":
+			var l := G.new(HEAD)
+			for s in [-1, 1]:
+				var c := Vector3(s * 0.19, 1.6, 0.545)
+				for i in 5:
+					var a0 := TAU * i / 5.0 + PI / 2
+					var a1 := a0 + TAU / 10.0
+					var a2 := a0 - TAU / 10.0
+					l.tri(c, c + Vector3(cos(a2), sin(a2), 0) * 0.04, c + Vector3(cos(a0), sin(a0), 0) * 0.095, Color.WHITE)
+					l.tri(c, c + Vector3(cos(a0), sin(a0), 0) * 0.095, c + Vector3(cos(a1), sin(a1), 0) * 0.04, Color.WHITE)
+			out.append([l.mesh(), holo(ec)])
+		"sleepy":
+			for s in [-1, 1]:
+				g.ellip(Vector3(s * 0.19, 1.64, 0.5), Vector3(0.13, 0.06, 0.06), _dk(skin, 0.9), 10, 4, 0, 90)
+	if g.n > 0:
+		out.append([g.mesh(), vmat()])
+	return out
+
+# ================= orelhas =================
+static func ears(kind: String, skin: Color, hair_c: Color, acc: Color) -> Array:
+	var g := G.new(HEAD)
+	var out := []
+	var sk := _dk(skin, 0.95)
+	var inner := Color("#ff9fb8")
+	for s in [-1, 1]:
+		match kind:
+			"elf":
+				var a := Vector3(s * 0.55, 1.66, 0.04)
+				var b := Vector3(s * 0.55, 1.5, 0.0)
+				var tip := Vector3(s * 0.82, 1.84, -0.12)
+				g.tri(a, b, tip, sk)
+				g.tri(b, a, tip + Vector3(0, 0, -0.03), _dk(skin, 0.8))
+			"longelf":
+				var a := Vector3(s * 0.55, 1.7, 0.05)
+				var b := Vector3(s * 0.55, 1.48, 0.0)
+				var tip := Vector3(s * 1.05, 1.98, -0.2)
+				g.tri(a, b, tip, sk)
+				g.tri(b, a, tip + Vector3(0, 0, -0.03), _dk(skin, 0.8))
+				g.tri(a.lerp(b, 0.3) + Vector3(s * 0.01, 0, 0.01), a.lerp(b, 0.7) + Vector3(s * 0.01, 0, 0.01), a.lerp(tip, 0.65), _dk(inner, 0.9))
+			"round":
+				g.ellip(Vector3(s * 0.62, 1.58, -0.02), Vector3(0.06, 0.15, 0.13), sk, 10, 5)
+				g.ellip(Vector3(s * 0.66, 1.58, 0.0), Vector3(0.02, 0.1, 0.08), _dk(inner, 0.85), 8, 3)
+			"fox":
+				var bs := Basis(Vector3.BACK, deg_to_rad(-22 * s))
+				var base := Vector3(s * 0.36, 2.0, -0.04)
+				var tip := base + bs * Vector3(0, 0.46, 0)
+				var a := base + bs * Vector3(-0.17, 0, 0)
+				var b := base + bs * Vector3(0.17, 0, 0)
+				var zf := Vector3(0, 0, 0.07)
+				g.tri(a + zf, b + zf, tip, hair_c)
+				g.tri(b - zf, a - zf, tip, _dk(hair_c, 0.75))
+				g.quad(a - zf, b - zf, b + zf, a + zf, hair_c)
+				g.tri(a.lerp(b, 0.2) + zf * 1.2, a.lerp(b, 0.8) + zf * 1.2, base.lerp(tip, 0.72) + zf * 0.6, Color("#fff4e6"))
+				g.tri(base.lerp(tip, 0.78) - zf * 0.5 + bs * Vector3(-0.04, 0, 0), base.lerp(tip, 0.78) - zf * 0.5 + bs * Vector3(0.04, 0, 0), tip + Vector3(0, 0.01, 0), Color("#22202a"))
+			"bunny":
+				var bs := Basis(Vector3.BACK, deg_to_rad(-10 * s)) * Basis(Vector3.RIGHT, deg_to_rad(-12))
+				var base := Vector3(s * 0.2, 2.05, -0.06)
+				g.ellip(base + bs * Vector3(0, 0.34, 0), Vector3(0.1, 0.36, 0.06), Color("#f5f5f5"), 10, 6, -90, 90, bs)
+				g.ellip(base + bs * Vector3(0, 0.34, 0.035), Vector3(0.05, 0.27, 0.03), inner, 8, 4, -90, 90, bs)
+			"bat":
+				var a := Vector3(s * 0.5, 1.95, 0.0)
+				var b := Vector3(s * 0.56, 1.62, -0.05)
+				var tip := Vector3(s * 0.98, 2.2, -0.1)
+				var mid := Vector3(s * 0.86, 1.82, -0.08)
+				g.tri(a, b, mid, Color("#3a2a4a"))
+				g.tri(a, mid, tip, Color("#3a2a4a"))
+				g.tri(b, a, mid + Vector3(0, 0, -0.03), Color("#241a30"))
+				g.tri(mid, a, tip + Vector3(0, 0, -0.03), Color("#241a30"))
+			"fin":
+				var a := Vector3(s * 0.56, 1.72, 0.05)
+				var b := Vector3(s * 0.56, 1.45, -0.05)
+				var f := [a, Vector3(s * 0.82, 1.82, -0.1), Vector3(s * 0.9, 1.62, -0.18), Vector3(s * 0.84, 1.44, -0.22), b]
+				for i in range(1, f.size() - 1):
+					g.tri(a, f[i], f[i + 1], Color("#3fd1c9"))
+					g.tri(f[i + 1], f[i], a + Vector3(0, 0, -0.02), Color("#1e8f8a"))
+			"robot":
+				g.tube(Vector3(s * 0.54, 1.6, -0.02), Vector3(s * 0.66, 1.6, -0.02), 0.16, 0.16, Color("#9aa4b5"), 10)
+				g.tube(Vector3(s * 0.66, 1.6, -0.02), Vector3(s * 0.68, 1.6, -0.02), 0.1, 0.1, acc, 10)
+				g.tube(Vector3(s * 0.62, 1.74, -0.02), Vector3(s * 0.7, 2.06, -0.06), 0.015, 0.015, Color("#6b7280"), 4)
+				var lt := G.new(HEAD)
+				lt.ellip(Vector3(s * 0.7, 2.08, -0.06), Vector3.ONE * 0.045, Color.WHITE, 6, 3)
+				out.append([lt.mesh(), holo(Color("#ff4a6a"))])
+			"bear":
+				g.ellip(Vector3(s * 0.42, 2.0, -0.08), Vector3(0.15, 0.15, 0.07), hair_c, 10, 5)
+				g.ellip(Vector3(s * 0.42, 2.0, -0.03), Vector3(0.08, 0.08, 0.03), _dk(inner, 0.8), 8, 3)
+	if g.n > 0:
+		out.append([g.mesh(), vmat()])
+	return out
+
+# ================= pescoço (no peito) =================
+static func neck(kind: String, cloth: Color) -> Array:
+	var g := G.new(CHEST)
+	var out := []
+	var y := 1.22
+	match kind:
+		"scarf":
+			g.ring(Vector3(0, y, 0.0), 0.3, 0.12, cloth, Vector3.UP, 16, 0.0, TAU, 0.14)
+			g.box(Vector3(0.16, y - 0.24, 0.3), Vector3(0.14, 0.4, 0.05), _dk(cloth, 0.85), Basis(Vector3.BACK, deg_to_rad(-8)))
+			g.box(Vector3(0.16, y - 0.46, 0.31), Vector3(0.15, 0.05, 0.05), Color.WHITE)
+		"bowtie":
+			var c := Color("#e84393") if cloth.a == 0 else cloth
+			g.tri(Vector3(0, y - 0.08, 0.36), Vector3(-0.16, y, 0.34), Vector3(-0.16, y - 0.16, 0.34), c)
+			g.tri(Vector3(0, y - 0.08, 0.36), Vector3(0.16, y - 0.16, 0.34), Vector3(0.16, y, 0.34), c)
+			g.box(Vector3(0, y - 0.08, 0.37), Vector3(0.06, 0.06, 0.04), _dk(c, 0.7))
+		"tie":
+			var c := Color("#c0392b") if cloth.a == 0 else cloth
+			g.box(Vector3(0, y - 0.07, 0.36), Vector3(0.09, 0.07, 0.05), _dk(c, 0.75))
+			g.tri(Vector3(-0.06, y - 0.1, 0.36), Vector3(0.06, y - 0.1, 0.36), Vector3(0.0, y - 0.55, 0.38), c)
+		"necklace":
+			g.ring(Vector3(0, y - 0.05, 0.03), 0.3, 0.02, Color("#f4c542"), Vector3(0, 1, 0.35).normalized(), 18)
+			var gm := G.new(CHEST)
+			gm.ellip(Vector3(0, y - 0.22, 0.36), Vector3(0.06, 0.08, 0.04), Color.WHITE, 6, 3)
+			out.append([gm.mesh(), holo(Color("#5ef0ff"))])
+		"chain":
+			for i in 14:
+				var a := TAU * i / 14.0
+				g.ring(Vector3(sin(a) * 0.3, y - 0.06 - (0.1 if cos(a) > 0.3 else 0.0) * cos(a), cos(a) * 0.3 + 0.02), 0.03, 0.012, Color("#c9cdd6"), Vector3(cos(a), 0, -sin(a)), 8)
+		"collar":
+			g.band(Vector3(0, 0, 0.0), 0.3, y - 0.04, y + 0.12, cloth if cloth.a > 0 else Color("#2d3436"), -PI, PI, 18, 0.04, 0.34)
+	if g.n > 0:
+		out.append([g.mesh(), vmat()])
+	return out
+
+# ================= cabeça de robô (troca o rosto) =================
+static func robot_head(acc: Color, skin: Color) -> Array:
+	var g := G.new(HEAD)
+	var out := []
+	var m := Color("#b8c2d4")
+	var dkm := Color("#6b7280")
+	g.box(Vector3(0, 1.64, -0.02), Vector3(0.88, 0.74, 0.8), m)
+	g.box(Vector3(0, 2.03, -0.02), Vector3(0.7, 0.07, 0.62), dkm)
+	g.box(Vector3(0, 1.3, 0.0), Vector3(0.5, 0.1, 0.5), dkm)
+	g.box(Vector3(0, 1.4, 0.41), Vector3(0.4, 0.07, 0.02), _dk(acc, 0.9))
+	g.tube(Vector3(0, 2.06, -0.02), Vector3(0, 2.3, -0.02), 0.02, 0.02, dkm, 4)
+	var v := G.new(HEAD)
+	v.box(Vector3(0, 1.64, 0.405), Vector3(0.68, 0.2, 0.02), Color.WHITE)
+	v.ellip(Vector3(0, 2.33, -0.02), Vector3.ONE * 0.055, Color.WHITE, 6, 3)
+	out.append([v.mesh(), holo(acc if acc.a > 0 else Color("#5ef0ff"))])
+	out.append([g.mesh(), vmat()])
+	return out
 
 # ================= chapéus feitos em código =================
 static func hat(kind: String, cloth: Color, hair_c: Color) -> Array:
@@ -267,6 +472,32 @@ static func hat(kind: String, cloth: Color, hair_c: Color) -> Array:
 				var r := [0.12, 0.09, 0.06, 0.0]
 				for i in 3:
 					g.tube(p[i], p[i + 1], r[i], r[i + 1], iv if i < 2 else Color("#c9b48f"), 6)
+		"tophat":
+			var k := Color("#1d1d26")
+			g.tube(Vector3(0, 2.0, -0.04), Vector3(0, 2.06, -0.04), 0.78, 0.78, k, 16)
+			g.tube(Vector3(0, 2.06, -0.04), Vector3(0, 2.62, -0.04), 0.46, 0.5, k, 16)
+			g.tube(Vector3(0, 2.1, -0.04), Vector3(0, 2.2, -0.04), 0.475, 0.48, cloth if cloth.a > 0 else Color("#c0392b"), 16, false)
+		"headband":
+			g.band(Vector3(0, 0, -0.03), 0.6, 1.8, 1.92, cloth, -PI, PI, 20, 0.04)
+			g.box(Vector3(0, 1.86, -0.66), Vector3(0.16, 0.12, 0.06), _dk(cloth, 0.8))
+			for s2 in [-1, 1]:
+				g.box(Vector3(s2 * 0.12, 1.72, -0.72), Vector3(0.09, 0.3, 0.03), cloth, Basis(Vector3.BACK, deg_to_rad(18 * s2)))
+		"flower":
+			var fc := Color("#ff7ad9")
+			var cen := Vector3(0.42, 1.98, 0.22)
+			for i in 6:
+				var a := TAU * i / 6.0
+				g.ellip(cen + Vector3(cos(a) * 0.09, sin(a) * 0.09, 0), Vector3(0.07, 0.07, 0.025), fc, 7, 3)
+			g.ellip(cen + Vector3(0, 0, 0.02), Vector3.ONE * 0.05, Color("#ffd23f"), 6, 3)
+		"antenna":
+			for s2 in [-1, 1]:
+				var a := Vector3(s2 * 0.18, 2.12, 0.05)
+				var b := Vector3(s2 * 0.38, 2.55, 0.12)
+				g.tube(a, b, 0.02, 0.015, Color("#2d3142"), 5)
+			var h2 := G.new(HEAD)
+			for s2 in [-1, 1]:
+				h2.ellip(Vector3(s2 * 0.38, 2.57, 0.12), Vector3.ONE * 0.07, Color.WHITE, 8, 4)
+			out.append([h2.mesh(), holo(cloth if cloth.a > 0 else Color("#7dffa8"))])
 		"halo":
 			var h := G.new(HEAD)
 			h.ring(Vector3(0, 2.5, -0.05), 0.32, 0.06, Color.WHITE, Vector3(0, 1, -0.15).normalized(), 18)

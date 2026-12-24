@@ -38,7 +38,7 @@ func build() -> void:
 	sun.light_color = Color("#f2e8ff")
 	sun.light_energy = 1.35
 	sun.shadow_enabled = Game.cfg.gfx >= 1
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 45.0 * P.S
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.rotation_degrees = Vector3(-55, 35, 0)
 	add_child(sun)
@@ -48,7 +48,8 @@ func build() -> void:
 	fill.light_specular = 0.1
 	fill.rotation_degrees = Vector3(-30, -150, 0)
 	add_child(fill)
-	for l in [[Vector3(0, 6, 0), Color("#8e5cff"), 22.0, 1.5], [Vector3(-9, 4, 0), Color("#ff5fe0"), 10.0, 2.0], [Vector3(9, 3, 0), Color("#5ef0ff"), 10.0, 1.6]]:
+	for l in [[Vector3(0, 8, 0), Color("#8e5cff"), 22.0 * P.S, 1.5], [Vector3(-9 * P.S, 4, 0), Color("#ff5fe0"), 10.0 * P.S, 2.0], [Vector3(9 * P.S, 3, 0), Color("#5ef0ff"), 10.0 * P.S, 1.6],
+			[Vector3(0, 4, 9 * P.S), Color("#ffd23f"), 9.0 * P.S, 1.0], [Vector3(0, 4, -9 * P.S), Color("#7dffd6"), 9.0 * P.S, 1.0]]:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.light_color = l[1]
@@ -105,7 +106,7 @@ func _floor() -> void:
 	# chão de fora (abismo com brilho)
 	var out := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(140, 140)
+	pm.size = Vector2(140 * P.S, 140 * P.S)
 	out.mesh = pm
 	out.position.y = -2.0
 	out.material_override = Env3D.mat(Color("#1a0f45"), 0.0, 0.2, 0.8)
@@ -347,11 +348,11 @@ func _deco() -> void:
 		add_child(gl)
 	# poeira brilhante
 	motes = CPUParticles3D.new()
-	motes.amount = 120
+	motes.amount = 120 if Game.cfg.gfx < 1 else 220
 	motes.lifetime = 8.0
 	motes.preprocess = 8.0
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	motes.emission_box_extents = Vector3(16, 3, 16)
+	motes.emission_box_extents = Vector3(16 * P.S, 3, 16 * P.S)
 	motes.position = Vector3(0, 3.5, 0)
 	motes.gravity = Vector3(0, 0.06, 0)
 	motes.initial_velocity_min = 0.05
@@ -575,6 +576,7 @@ func _titan() -> void:
 	add_child(tit_head)
 	tit_head.look_at(hp + htg, Vector3.UP)
 	tit_head.rotate_object_local(Vector3.UP, PI)
+	tit_head.scale = Vector3.ONE * 1.3
 	var skull := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
@@ -646,7 +648,7 @@ func _titan() -> void:
 		add_child(piv)
 		var ws := SurfaceTool.new()
 		ws.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var tip: Vector3 = wsd * sg * 6.5 + Vector3(0, 2.4, 0)
+		var tip: Vector3 = wsd * sg * 6.5 * 1.35 + Vector3(0, 3.0, 0)
 		var pts := [Vector3.ZERO, -wtg * 2.2, tip, wtg * 1.6, tip * 0.75 + wtg * 2.6, tip * 0.55 - wtg * 2.8]
 		for tri in [[0, 1, 2], [0, 2, 3], [3, 2, 4], [1, 5, 2]]:
 			for k in tri:
@@ -686,14 +688,14 @@ func _titan() -> void:
 		ar.pixel_size = 0.008
 		ar.modulate = Color(1, 0.37, 0.88, 0.6)
 		ar.rotation.x = -PI / 2
-		ar.position = Vector3(-(P.WALL - 1.0 - k * 0.9), 0.03, 0)
+		ar.position = Vector3(-(P.WALL - 1.0 - k * 1.2), 0.03, 0)
 		ar.shaded = false
 		ar.double_sided = false
 		add_child(ar)
 	# esferas de Poder nas costas
-	var offs := [0.0, -0.7, 0.7, 0.0, 0.75, -0.75, 0.0, 0.6]
+	var offs := [0.0, -0.7, 0.7, 0.0, 0.75, -0.75, 0.0, 0.6, -0.6, 0.0]
 	for i in offs.size():
-		var u: float = 0.17 + i * 0.096
+		var u: float = 0.15 + i * 0.08
 		var off: float = offs[i] * titF(u)
 		var g := make_gem(0.85)
 		g.position = tit_pos(u, off) - Vector3(0, 0.15, 0)
@@ -754,6 +756,36 @@ func make_gem(s: float = 1.0) -> Node3D:
 	gl.position.y = 0.55
 	g.add_child(gl)
 	g.scale = Vector3.ONE * s
+	return g
+
+## cristal das trilhas: pequeno, azul-turquesa, girando
+func make_shard() -> Node3D:
+	var g := Node3D.new()
+	var core := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.22, 0.34, 0.22)
+	core.mesh = pm
+	core.name = "core"
+	core.position.y = 0.45
+	core.material_override = Env3D.mat(Color("#7dfff0"), 2.2, 0.6, 0.15, Color("#3ae8ff"))
+	g.add_child(core)
+	var bot := MeshInstance3D.new()
+	bot.mesh = pm
+	bot.rotation.x = PI
+	bot.position.y = -0.34
+	bot.material_override = core.material_override
+	core.add_child(bot)
+	var gl := Env3D.glow(Color("#5ef0ff"), 0.9, 0.55)
+	gl.position.y = 0.42
+	g.add_child(gl)
+	var dot := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.16
+	tm.outer_radius = 0.22
+	dot.mesh = tm
+	dot.position.y = 0.02
+	dot.material_override = Env3D.unlit(Color("#5ef0ff"), true, 0.55)
+	g.add_child(dot)
 	return g
 
 func _card_back_mat(owner: String) -> ShaderMaterial:
@@ -835,7 +867,46 @@ func make_card(gid: String, owner: String) -> Dictionary:
 		front.add_child(l)
 	return {"g": g, "inner": inner, "edge": edge, "gid": gid, "owner": owner}
 
-## esfera holográfica: metade de cima na cor do elemento, faixa brilhante e joia
+## esfera holográfica (v111): casca de vidro com linhas de energia, núcleo do elemento brilhando dentro,
+## dois anéis orbitando, faixa e joia. As esferas especiais (Dourada, Arco-íris, Galáxia) mudam o shader.
+const SPHERE_CODE := """
+shader_type spatial;
+render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
+uniform vec3 col : source_color = vec3(0.4, 0.8, 1.0);
+uniform float speed = 0.0;
+uniform float mode = 0.0;
+uniform float white = 0.0;
+uniform float base_a = 0.42;
+varying vec3 lp;
+void vertex(){ lp = VERTEX; }
+vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+void fragment(){
+	vec3 n = normalize(lp);
+	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	vec3 c = col;
+	if (mode > 1.5 && mode < 2.5) { c = hue(fract(n.y * 0.6 + n.x * 0.4 + TIME * 0.2)); }
+	float lat = asin(clamp(n.y, -1.0, 1.0));
+	float lon = atan(n.z, n.x);
+	float grid = max(smoothstep(0.93, 1.0, abs(sin(lat * 5.0))), smoothstep(0.95, 1.0, abs(sin(lon * 4.0))));
+	float flow = 0.5 + 0.5 * sin(lat * 9.0 - TIME * (3.0 + speed * 0.35));
+	vec3 base = mix(c * 0.28, vec3(0.85, 0.9, 1.0) * 0.55, white);
+	ALBEDO = base;
+	METALLIC = (mode > 0.5 && mode < 1.5) ? 0.95 : 0.25;
+	ROUGHNESS = (mode > 0.5 && mode < 1.5) ? 0.15 : 0.08;
+	vec3 e = c * (grid * (0.7 + flow * 0.9) * (1.3 + speed * 0.06) + fr * (1.1 + speed * 0.09));
+	if (mode > 2.5) {
+		float st = step(0.975, hash(floor(n * 34.0)));
+		e += vec3(0.8, 0.95, 1.0) * st * (1.5 + sin(TIME * 6.0 + hash(floor(n * 34.0)) * 20.0));
+		ALBEDO = mix(vec3(0.05, 0.03, 0.18), base, 0.4);
+	}
+	if (mode > 0.5 && mode < 1.5) { ALBEDO = c * 0.9; }
+	EMISSION = e;
+	ALPHA = clamp(base_a + fr * 0.45 + grid * 0.25 + white * 0.35, 0.0, 1.0);
+}
+"""
+static var _sphere_sh: Shader
+
 func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 	var col: Color = Data.el_color(cid)
 	var B: Dictionary = {}
@@ -843,50 +914,92 @@ func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 		if x.id == bid and x.has("c"):
 			B = x
 			col = Color(x.c)
+	if _sphere_sh == null:
+		_sphere_sh = Shader.new()
+		_sphere_sh.code = SPHERE_CODE
+	var mode := 1.0 if B.get("metal", 0) else (2.0 if B.get("rainbow", 0) else (3.0 if B.get("stars", 0) else 0.0))
 	var root := Node3D.new()
 	var spin := Node3D.new()
 	root.add_child(spin)
-	var top := MeshInstance3D.new()
+	# núcleo do elemento (opaco, brilhando)
+	var core := MeshInstance3D.new()
+	var cs := SphereMesh.new()
+	cs.radius = P.BR * 0.46
+	cs.height = P.BR * 0.92
+	cs.radial_segments = 16
+	cs.rings = 8
+	core.mesh = cs
+	var cmat := Env3D.mat(col.lightened(0.15), 3.2, 0.0, 0.3)
+	core.material_override = cmat
+	spin.add_child(core)
+	# anéis orbitando o núcleo
+	var orb := Node3D.new()
+	spin.add_child(orb)
+	for k in 2:
+		var r := MeshInstance3D.new()
+		var tr := TorusMesh.new()
+		tr.inner_radius = P.BR * (0.62 + k * 0.08)
+		tr.outer_radius = P.BR * (0.66 + k * 0.08)
+		tr.rings = 32
+		tr.ring_segments = 4
+		r.mesh = tr
+		r.rotation = Vector3(0.9 if k == 0 else -0.6, 0, 0.5 if k == 0 else -0.9)
+		r.material_override = Env3D.mat(col.lightened(0.45), 2.6)
+		orb.add_child(r)
+	# casca de vidro holográfico (metade de cima colorida, metade de baixo clara)
 	var ts := SphereMesh.new()
 	ts.radius = P.BR
 	ts.height = P.BR * 2
 	ts.is_hemisphere = true
+	ts.radial_segments = 32
+	ts.rings = 12
+	var tmat := ShaderMaterial.new()
+	tmat.shader = _sphere_sh
+	tmat.set_shader_parameter("col", col)
+	tmat.set_shader_parameter("mode", mode)
+	var top := MeshInstance3D.new()
 	top.mesh = ts
-	top.material_override = Env3D.mat(col, 0.45, 0.9 if B.get("metal", 0) else 0.35, 0.15 if B.get("metal", 0) else 0.2)
-	if B.get("stars", 0) or B.get("rainbow", 0):
-		var tm2: StandardMaterial3D = top.material_override
-		tm2.emission_enabled = true
-		tm2.emission = Color("#4fd8ff") if B.get("stars", 0) else Color("#ffd166")
-		tm2.emission_energy_multiplier = 0.8
-		tm2.rim_enabled = true
-		tm2.rim = 1.0
+	top.material_override = tmat
 	spin.add_child(top)
+	var bmat2 := tmat.duplicate() as ShaderMaterial
+	bmat2.set_shader_parameter("white", 0.55)
 	var bot := MeshInstance3D.new()
 	bot.mesh = ts
 	bot.rotation.x = PI
-	bot.material_override = Env3D.mat(Color("#eef0ff"), 0.0, 0.3, 0.25)
+	bot.material_override = bmat2
 	spin.add_child(bot)
 	var band := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = P.BR * 0.97
-	tm.outer_radius = P.BR * 1.08
+	tm.outer_radius = P.BR * 1.07
+	tm.rings = 40
 	band.mesh = tm
-	var bmat := Env3D.mat(col.lightened(0.3), 2.2)
+	var bmat := Env3D.mat(col.lightened(0.3), 2.4)
 	band.material_override = bmat
 	spin.add_child(band)
 	var gem := MeshInstance3D.new()
-	var gs := SphereMesh.new()
-	gs.radius = 0.08
-	gs.height = 0.16
-	gs.radial_segments = 6
-	gs.rings = 3
+	var gs := PrismMesh.new()
+	gs.size = Vector3(0.12, 0.13, 0.12)
 	gem.mesh = gs
 	gem.position.y = P.BR * 0.98
-	gem.material_override = Env3D.mat(Color.WHITE, 3.0)
+	gem.material_override = Env3D.mat(Color.WHITE, 3.5)
 	spin.add_child(gem)
 	var gl := Env3D.glow(col, 1.6, 0.55)
 	root.add_child(gl)
-	return {"g": root, "spin": spin, "top": top, "bot": bot, "band": band, "bmat": bmat, "gem": gem, "glow": gl, "col": col}
+	return {"g": root, "spin": spin, "top": top, "bot": bot, "band": band, "bmat": bmat, "gem": gem, "glow": gl, "col": col,
+		"core": core, "cmat": cmat, "orb": orb, "shell": [tmat, bmat2]}
+
+## velocidade da esfera nos efeitos (brilho, linhas de energia, núcleo)
+static func sphere_speed(bd: Dictionary, sp: float, dt: float) -> void:
+	if not bd.has("shell"):
+		return
+	for m in bd.shell:
+		(m as ShaderMaterial).set_shader_parameter("speed", sp)
+	(bd.cmat as StandardMaterial3D).emission_energy_multiplier = 3.2 + sp * 0.12
+	(bd.orb as Node3D).rotate_y(dt * (2.0 + sp * 0.5))
+	var g: Sprite3D = bd.glow
+	g.pixel_size = (1.6 + minf(sp, 20.0) * 0.07) / 128.0
+	Env3D.set_glow_alpha(g, 0.55 + minf(sp, 20.0) * 0.015)
 
 # =========================================================
 func _process(dt: float) -> void:

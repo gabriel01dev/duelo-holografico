@@ -4,50 +4,74 @@ extends RefCounted
 ## Portado fielmente da versão web: mesmas constantes, mesma física e mesma IA.
 
 # ---------- geometria da arena ----------
-const RA := 12.5
+## v111: arena 1,6× maior (as criaturas e os portais continuam do mesmo tamanho)
+const S := 1.6
+const PV := 2                                # versão da física/arena: o online só junta jogadores com a mesma
+const RA := 12.5 * S
 const WALL := RA * 0.9238795325 - 0.55      # RA*cos(pi/8) - 0.55
 const BR := 0.34
 const CW := 2.7
 const CD := 3.4
 const BASE_DEC := 5.0
-const DMAX := 24.0
+const DMAX := 24.0 * S
+# atrito em duas fases: forte em alta velocidade, bem suave no fim (a esfera desliza antes de parar)
+const DEC_LO := 0.5
+const DEC_HI := 1.2
+const DEC_VK := 12.0
 const CURV := 3.0
 const MAG_V := 2.1
 const MAG_W := 7.0
-const STEER := 2.1
-const SPIN := 0.8
+const STEER := 2.3
+const SPIN := 2.0                            # energia de controle (segundos de WASD / analógico)
+const BOOST_A := 7.0                         # W: acelera
+const BRAKE_A := 10.0                        # S: freia
 const CLOCK := 15.0
 const GEM_V := 10
 const GEM_MAX := 6
+const SHARD_V := 3                           # cristal das trilhas
+const TRAIL_V := 10                          # trilha completa
 const RAMP_H := 0.38
 const JUMP_MIN := 3.0
 const JUMP_V := 15
-const TURBO_DV := 4.2
+const TURBO_DV := 5.5
 const TURBO_V := 5
 const BUMP_V := 5
 const HIT_MAX := 120
 
 static var SLOTS: Array[Vector2] = []
-const DUEL := {"p": Vector2(-0.9, 12.6), "a": Vector2(0.9, -12.6)}
-const START := {"p": Vector2(-0.6, 10.5), "a": Vector2(0.6, -10.5)}
-const RAMPS := [Vector2(-1.45, 7.0), Vector2(1.05, 7.0), Vector2(1.45, -7.0), Vector2(-1.05, -7.0)]
+const DUEL := {"p": Vector2(-0.9, 12.6 * S), "a": Vector2(0.9, -12.6 * S)}
+const START := {"p": Vector2(-0.6, 10.5 * S), "a": Vector2(0.6, -10.5 * S)}
+const RAMPS := [Vector2(-1.45 * S, 7.0 * S), Vector2(1.05 * S, 7.0 * S), Vector2(1.45 * S, -7.0 * S), Vector2(-1.05 * S, -7.0 * S),
+	Vector2(-8.3 * S, 3.2 * S), Vector2(8.3 * S, -3.2 * S)]
 const RAMP_W := 0.5
 const RAMP_L := 0.7
-const TURBOS := [Vector2(7.9, 0.6), Vector2(-7.9, -0.6)]
+const TURBOS := [Vector2(7.9 * S, 0.6 * S), Vector2(-7.9 * S, -0.6 * S), Vector2(4.1 * S, 6.3 * S), Vector2(-4.1 * S, -6.3 * S)]
 const TURBO_W := 1.15
 const TURBO_L := 0.6
-const BUMPS := [Vector2(6.6, 5.6), Vector2(-6.6, -5.6), Vector2(-6.6, 5.6), Vector2(6.6, -5.6)]
+const BUMPS := [Vector2(6.6 * S, 5.6 * S), Vector2(-6.6 * S, -5.6 * S), Vector2(-6.6 * S, 5.6 * S), Vector2(6.6 * S, -5.6 * S)]
 const BUMP_R := 0.55
 const GEM_SPOTS := [[-2.05, -2.1], [2.05, -2.1], [-2.05, 2.1], [2.05, 2.1], [-2.05, 0], [2.05, 0], [0, -2.1], [0, 2.1], [-6.4, 0], [6.4, 0],
 	[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2], [-4.6, 7.4], [4.9, -7.4], [0, 6.5], [0, -6.5], [-2.05, 4.6], [2.05, -4.6]]
+# trilhas de cristais: arcos curtos entre os portais; pegar todos numa jogada dá bônus
+const TRAILS := [
+	[Vector2(-2.05, 3.0), Vector2(-2.05, 1.0), Vector2(-2.05, -1.0), Vector2(-2.05, -3.0)],
+	[Vector2(2.05, 3.0), Vector2(2.05, 1.0), Vector2(2.05, -1.0), Vector2(2.05, -3.0)],
+	[Vector2(-5.2, 6.4), Vector2(-3.4, 6.9), Vector2(-1.6, 7.6), Vector2(0.2, 8.1)],
+	[Vector2(5.2, -6.4), Vector2(3.4, -6.9), Vector2(1.6, -7.6), Vector2(-0.2, -8.1)],
+	[Vector2(-6.2, -1.4), Vector2(-4.8, -2.1), Vector2(-3.4, -2.1), Vector2(-1.4, -2.1)],
+	[Vector2(6.2, 1.4), Vector2(4.8, 2.1), Vector2(3.4, 2.1), Vector2(1.4, 2.1)],
+	[Vector2(-7.4, 5.6), Vector2(-7.9, 3.6), Vector2(-8.0, 1.6), Vector2(-7.8, -0.4)],
+	[Vector2(7.4, -5.6), Vector2(7.9, -3.6), Vector2(8.0, -1.6), Vector2(7.8, 0.4)],
+]
+const TRAIL_MAX := 2
 # Dragão Titã: arco na lateral esquerda; a esfera sobe nas costas e sai pela cabeça
 const TIT_GZ := 0.0
-const TIT_GW := 1.3
-const TIT_L := Vector2(-6.4, -6.6)
-const TIT_RT := 1.3
-const TIT_DUR := 3.3
+const TIT_GW := 1.6
+const TIT_L := Vector2(-6.4 * S, -6.6 * S)
+const TIT_RT := 1.45
+const TIT_DUR := 4.0
 const TIT_JUMP := GEM_V * 2
-const TIT_PTS := [Vector3(-WALL - 0.25, -0.45, 0), Vector3(-14.4, 0.15, 0.7), Vector3(-18.4, 1.8, -0.9), Vector3(-20.3, 3.7, -6.2), Vector3(-18.7, 5.2, -11.9), Vector3(-14.4, 5.9, -15.4), Vector3(-11.0, 5.7, -16.0)]
+const TIT_PTS := [Vector3(-WALL - 0.25, -0.45, 0), Vector3(-14.4 * S, 0.15, 0.7 * S), Vector3(-18.4 * S, 2.2, -0.9 * S), Vector3(-20.3 * S, 4.6, -6.2 * S), Vector3(-18.7 * S, 6.4, -11.9 * S), Vector3(-14.4 * S, 7.2, -15.4 * S), Vector3(-11.0 * S, 7.0, -16.0 * S)]
 static var TIT_AIM := Vector2(-(WALL - 0.55), 0)
 static var TSG := 1.0      # -1: online como convidado (o Titã fica do outro lado, igual ao do anfitrião)
 
@@ -59,6 +83,47 @@ static func set_flip(f: bool) -> void:
 static func tl() -> Vector2:
 	return TIT_L * TSG
 
+## posições das gemas e das trilhas já na escala da arena
+static func gem_spots() -> Array:
+	return GEM_SPOTS.map(func(q): return [float(q[0]) * S, float(q[1]) * S])
+
+static func trail_pts(i: int) -> Array:
+	return (TRAILS[i] as Array).map(func(v): return v * S)
+
+# ---------- atrito em duas fases ----------
+static func decel(dec: float, v: float) -> float:
+	return dec * (DEC_LO + (DEC_HI - DEC_LO) * minf(1.0, v / DEC_VK))
+
+## distância que a esfera percorre até parar, saindo com velocidade v (sem obstáculos)
+static func stop_dist(dec: float, v: float) -> float:
+	var K := (DEC_HI - DEC_LO) / DEC_VK
+	var x := minf(v, DEC_VK)
+	var d := (x / K - DEC_LO / (K * K) * log(1.0 + K * x / DEC_LO)) / dec
+	if v > DEC_VK:
+		d += (v * v - DEC_VK * DEC_VK) / (2.0 * dec * DEC_HI)
+	return d
+
+## tempo até parar
+static func stop_time(dec: float, v: float) -> float:
+	var K := (DEC_HI - DEC_LO) / DEC_VK
+	var x := minf(v, DEC_VK)
+	var tt := log(1.0 + K * x / DEC_LO) / (dec * K)
+	if v > DEC_VK:
+		tt += (v - DEC_VK) / (dec * DEC_HI)
+	return tt
+
+## velocidade de saída para parar a uma distância d
+static func v_for(dec: float, d: float) -> float:
+	var lo := 0.0
+	var hi := 60.0
+	for i in 40:
+		var m := (lo + hi) * 0.5
+		if stop_dist(dec, m) < d:
+			lo = m
+		else:
+			hi = m
+	return lo
+
 const SHOTS := [
 	{"id": "normal", "n": ["Normal", "Normal"], "d": ["Equilibrado e fácil de acertar", "Balanced and easy to land"], "per": 1.75, "zw": 0.065, "vm": 1.0, "dk": 1.0, "curve": 0, "impact": false},
 	{"id": "forte", "n": ["Forte", "Power"], "d": ["Medidor rápido; ao abrir ganha Poder extra", "Fast meter; bonus Power when it opens"], "per": 1.05, "zw": 0.05, "vm": 1.14, "dk": 1.3, "curve": 0, "impact": true},
@@ -69,7 +134,7 @@ const SHOTS := [
 static func _static_init() -> void:
 	for r in 3:
 		for c in 3:
-			SLOTS.append(Vector2((c - 1) * 4.1, (r - 1) * 4.2))
+			SLOTS.append(Vector2((c - 1) * 4.1 * S, (r - 1) * 4.2 * S))
 
 # ---------- estado da partida ----------
 var units := {"p": [], "a": []}      # Array de Dictionary
@@ -182,6 +247,7 @@ class Ball:
 	var air_h := 0.0
 	var side := ""
 	var steer := 0.0
+	var thr := 0.0                 # -1 freia, +1 acelera (WASD / analógico)
 	var ev: Array = []
 	var jumps := 0
 	var jb := 0
@@ -200,7 +266,7 @@ class Ball:
 static func kin(cid: String, shot: Dictionary) -> Dictionary:
 	var st: Dictionary = Data.bstats(cid)
 	var dec: float = BASE_DEC * (1.12 - 0.04 * st.res) * shot.dk
-	return {"dec": dec, "vmax": sqrt(2 * dec * DMAX) * shot.vm, "curve": float(shot.curve), "bounce": 0.78 - 0.07 * st.def, "st": st}
+	return {"dec": dec, "vmax": v_for(dec, DMAX) * shot.vm, "curve": float(shot.curve), "bounce": 0.78 - 0.07 * st.def, "st": st}
 
 static func mk_ball(k: Dictionary, start: Vector2, th: float, v: float, side: String = "") -> Ball:
 	var b := Ball.new()
@@ -258,7 +324,7 @@ func titan_exit(b: Ball) -> void:
 	var T: Vector2 = SLOTS[best] if best >= 0 else Vector2.ZERO
 	var d2: float = max(0.5, T.distance_to(tl()))
 	b.curve = 0
-	var v := sqrt(2 * b.dec * d2)
+	var v := v_for(b.dec, d2)
 	b.x = tl().x
 	b.z = tl().y
 	b.vx = (T.x - tl().x) / d2 * v
@@ -303,7 +369,12 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 				var na: float = cur + clampf(wrap_a(want - cur), -1.0, 1.0) * MAG_W * (1 - sp / MAG_V) * dt
 				b.vx = sin(na) * sp
 				b.vz = cos(na) * sp
-	var ns: float = max(0.0, sp - b.dec * (0.15 if in_air else 1.0) * dt)
+	var acc := decel(b.dec, sp) * (0.15 if in_air else 1.0)
+	if b.thr > 0 and not in_air:
+		acc -= b.thr * BOOST_A * clampf(1.0 - sp / (b.vmax * 0.95), 0.0, 1.0) + decel(b.dec, sp) * b.thr * 0.8
+	elif b.thr < 0 and not in_air:
+		acc += -b.thr * BRAKE_A
+	var ns: float = max(0.0, sp - acc * dt)
 	b.vx *= ns / sp
 	b.vz *= ns / sp
 	b.x += b.vx * dt
@@ -325,9 +396,9 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			var u0 := u1 - vu * dt
 			if (u0 < 0) == (u1 < 0) or ns < JUMP_MIN or abs(vu) < 0.5 * ns:
 				continue
-			b.air = clamp(0.2 + ns * 0.055, 0.4, 0.9)
+			b.air = clamp(0.2 + ns * 0.045, 0.4, 0.85)
 			b.air_t = b.air
-			b.air_h = 0.35 + ns * 0.1
+			b.air_h = minf(1.9, 0.35 + ns * 0.08)
 			b.jumps += 1
 			var first := not (b.jb & (1 << i))
 			b.jb |= (1 << i)
@@ -345,7 +416,7 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			var u0 := u1 - b.vz * dt
 			if (u0 < 0) == (u1 < 0):
 				continue
-			var s3: float = min(ns + TURBO_DV, b.vmax * 1.1)
+			var s3: float = min(ns + TURBO_DV, b.vmax * 1.15)
 			b.vx *= s3 / ns
 			b.vz *= s3 / ns
 			b.tb |= (1 << i)
@@ -387,8 +458,8 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 		if dd > 0:
 			b.vx -= 2 * dd * nx2
 			b.vz -= 2 * dd * nz2
-			b.vx *= 0.55
-			b.vz *= 0.55
+			b.vx *= 0.68
+			b.vz *= 0.68
 			b.hit += 1
 		b.x = nx2 * WALL
 		b.z = nz2 * WALL
@@ -419,7 +490,7 @@ func simulate(k: Dictionary, start: Vector2, th: float, v: float, obs: Array, pt
 	var b := mk_ball(k, start, th, v, side)
 	b.no_ride = no_ride
 	var i := 0
-	while i < 1400 and not b.stop:
+	while i < 1800 and not b.stop:
 		step_ball(b, 1.0 / 90.0, obs)
 		b.ev.clear()
 		if pts != null and (i % 4 == 0 or b.air > 0) and not b.rode:
@@ -435,8 +506,8 @@ func solve(cid: String, shot: Dictionary, start: Vector2, target: Vector2, ride:
 	var ta := atan2(target.x - start.x, target.y - start.y)
 	var dist := start.distance_to(target)
 	var th: float = ta - (k.curve * 0.35 if k.curve != 0 else 0.0)
-	var v := sqrt(2 * k.dec * dist)
-	var n := 12 if k.curve != 0 else 4
+	var v := v_for(k.dec, dist)
+	var n := 12 if k.curve != 0 else 5
 	for i in n:
 		var e := simulate(k, start, th, v, [], null, true)
 		var ea := atan2(e.x - start.x, e.z - start.y)
@@ -678,7 +749,9 @@ func ai_jump_plan(u: Dictionary, slot: int, side: String) -> Dictionary:
 	var st: Vector2 = START[side]
 	var obs := obstacles()
 	var best := {}
-	for R in RAMPS:
+	var rs: Array = RAMPS.duplicate()
+	rs.sort_custom(func(p, q): return p.distance_to(st) < q.distance_to(st))
+	for R in rs.slice(0, 3):
 		for off in [-0.45, 0.0, 0.45]:
 			var ax: float = R.x + off
 			var az: float = R.y
@@ -687,7 +760,7 @@ func ai_jump_plan(u: Dictionary, slot: int, side: String) -> Dictionary:
 			var f := 0.34
 			while f <= 1.0001:
 				var e := simulate(k, st, th, f * k.vmax, obs, null, true, side)
-				f += 0.03
+				f += 0.04
 				if e.jumps == 0:
 					ok.append(null)
 					continue
@@ -695,7 +768,7 @@ func ai_jump_plan(u: Dictionary, slot: int, side: String) -> Dictionary:
 				if sl < 0:
 					ok.append(null)
 					continue
-				ok.append({"f": f - 0.03, "sl": sl, "j": e.jumps})
+				ok.append({"f": f - 0.04, "sl": sl, "j": e.jumps})
 			for i in range(1, ok.size() - 1):
 				var a = ok[i - 1]
 				var c = ok[i]

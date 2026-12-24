@@ -46,7 +46,18 @@ var cards := {}               # slot -> card dict
 var ball = null               # dict da esfera
 var roll = null               # estado do rolamento
 var gems: Array = []
+var shards: Array = []         # cristais das trilhas: {n, x, z, tr, id, dead, gone, born, ph}
+var shard_n := 0
 var drag_steer := 0.0
+var joy := Vector2.ZERO        # analógico na tela (celular): x vira, y acelera/freia
+var mouse_free := false        # PC: o jogador soltou o mouse com Esc
+var fov_k := 0.0
+var trail_mesh: MeshInstance3D
+var trail_mat: StandardMaterial3D
+var trail_pts: Array = []
+var h_speed: ColorRect
+var shot_dirty := false
+var shot_t := 0.0
 var btn_steer := 0.0
 var drag_from = null
 var told_jump := false
@@ -86,6 +97,10 @@ var h_bpow := {}
 var h_blog: VBoxContainer
 var h_modal: Control
 var h_aimbar: Control
+var h_keys: Label
+var h_joy: Control
+var h_combo: Label
+var h_steer_btns: Array = []
 
 func _ready() -> void:
 	auto = Game.arg("auto") != ""
@@ -126,6 +141,17 @@ func _ready() -> void:
 	cam.position = cam_p
 	cam.look_at(cam_l)
 	_ring_build()
+	trail_mesh = MeshInstance3D.new()
+	trail_mat = StandardMaterial3D.new()
+	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.vertex_color_use_as_albedo = true
+	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	trail_mesh.material_override = trail_mat
+	trail_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail_mesh.mesh = ImmediateMesh.new()
+	add_child(trail_mesh)
 	for s in ["p", "a"]:
 		var h := Beast.hero(M.heroes[s], 1.55)
 		var D: Vector2 = P.DUEL[s]
@@ -142,7 +168,7 @@ func _ready() -> void:
 func _start() -> void:
 	phase = "wait"
 	cam_mode = "over"
-	cam_p = Vector3(0, 22, 26)
+	cam_p = Vector3(0, 22 * P.S, 26 * P.S)
 	_hud_all()
 	await wait(0.4)
 	banner(str(Game.match_cfg.get("title", Game.L("DUELO DE PORTAIS!", "PORTAL DUEL!"))), UI.YEL)
@@ -214,6 +240,7 @@ func start_turn(side: String) -> void:
 	_hud_all()
 	if side == "p" or net:
 		gems_fill(2)
+		trails_fill()
 	if side == "p" and not auto:
 		if M.units.p[sel].state != "tray":
 			for i in M.units.p.size():
@@ -240,7 +267,10 @@ func start_turn(side: String) -> void:
 			Game.L("Bata direto numa criatura rival para tirar Poder dela, mas a esfera perde o bônus de abertura.", "Hit a rival creature directly to drain its Power, but the sphere loses its opening bonus."),
 			Game.L("Os ANÉIS TURBO nas laterais aceleram a esfera (+%d de Poder)." % P.TURBO_V, "The side TURBO RINGS speed up the sphere (+%d Power)." % P.TURBO_V),
 			Game.L("Os PILARES DE RICOCHETE rosa rebatem a esfera com força (+%d de Poder)." % P.BUMP_V, "The pink BOUNCE PILLARS kick the sphere back hard (+%d Power)." % P.BUMP_V),
+			Game.L("Pegue os 4 cristais azuis de uma TRILHA na mesma jogada: +%d de bônus!" % P.TRAIL_V, "Grab all 4 blue crystals of a TRAIL in one throw: +%d bonus!" % P.TRAIL_V),
+			(Game.L("Com a esfera rolando, use o ANALÓGICO: para os lados vira, para cima acelera e para baixo freia.", "While the sphere rolls, use the STICK: sideways steers, up speeds up, down brakes.") if Game.touch else Game.L("Com a esfera rolando: A/D viram, W acelera e S freia. A barra azul é a sua energia de controle.", "While the sphere rolls: A/D steer, W speeds up, S brakes. The blue bar is your control energy.")),
 		]
+		tips.push_front(tips.pop_back())
 		if M.field_slots().size():
 			msg(tips[int((M.round_n - 1) / 2) % tips.size()] if M.round_n <= 10 else Game.L("Mire num portal, escolha a esfera e arremesse.", "Aim at a portal, pick a sphere and throw."))
 		else:
@@ -428,7 +458,7 @@ func update_lock() -> void:
 			Sfx.play("hover")
 		_hud_target()
 	gate_slot = best if gate else -1
-	recalc_shot()
+	shot_dirty = true
 
 func aim_point() -> Vector2:
 	if lock >= 0:
@@ -565,6 +595,7 @@ func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary, r
 	Sfx.play("launch")
 	var p0: Vector3 = ball.g.position
 	Env3D.burst(self, p0, ball.col, 18, 3.4)
+	Env3D.shock(self, Vector3(p0.x, 0.35, p0.z), ball.col, 1.6, 0.35)
 	shake(0.04, 0.18)
 	fdir = Vector2(sin(th), cos(th))
 	await tw(0.3, func(q):
@@ -609,7 +640,15 @@ func _process(dt: float) -> void:
 		var mv := Vector2(float(Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D)) - float(Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A)),
 			float(Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S)) - float(Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_W)))
 		if mv != Vector2.ZERO:
-			move_aim(mv.x * dt * 7.0, mv.y * dt * 7.0)
+			if Game.touch or phase == "gate":
+				move_aim(mv.x * dt * 7.0 * P.S, mv.y * dt * 7.0 * P.S)
+			else:
+				rot_aim(mv.x * dt * 1.6, mv.y * dt * 9.0)
+	_mouse_frame()
+	if shot_dirty and t - shot_t > 0.05:
+		shot_dirty = false
+		shot_t = t
+		recalc_shot()
 	if roll != null:
 		if roll.has("rep"):
 			_rep_frame(roll, dt)
@@ -619,6 +658,8 @@ func _process(dt: float) -> void:
 			if R0.has("rec"):
 				_rec_frame(R0, dt)
 	_gems_frame(dt)
+	_shards_frame(dt)
+	_trail_frame(dt)
 	_clock_frame(dt)
 	_cam_frame(dt)
 	# marcador de mira
@@ -643,12 +684,21 @@ func _roll_frame(dt: float) -> void:
 	var b: PMatch.Ball = R.b
 	var obs := M.obstacles()
 	b.steer = 0
+	b.thr = 0
 	if R.side == "p" and R.spin > 0 and not b.stop:
-		var inp: float = clampf(float(Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D)) - float(Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A)) + drag_steer + btn_steer, -1, 1)
-		if abs(inp) > 0.08:
-			b.steer = inp * P.STEER
-			R.spin = max(0.0, R.spin - dt * abs(inp))
+		var c := ctl_input()
+		var use: float = maxf(abs(c.x), abs(c.y))
+		if use > 0.08:
+			b.steer = c.x * P.STEER
+			b.thr = c.y
+			R.spin = max(0.0, R.spin - dt * use)
 			h_spin.value = R.spin / P.SPIN * 100
+			if R.spin <= 0:
+				msg(Game.L("Energia de controle acabou: agora a esfera segue sozinha.", "Control energy is out: the sphere rolls on its own now."))
+			if c.y > 0.3 and randf() < dt * 14:
+				Env3D.burst(self, Vector3(b.x, 0.25, b.z), Color("#7dffd6"), 2, 1.2, 0.2, 0.0, 0.5)
+			elif c.y < -0.3 and randf() < dt * 14:
+				Env3D.burst(self, Vector3(b.x, 0.05, b.z), Color("#ffb547"), 2, 1.0, 0.4, 2.0, 0.4)
 	drag_steer *= pow(0.004, dt)
 	var n: int = max(1, ceili(dt / (1.0 / 120.0)))
 	var h0 := b.hit
@@ -672,6 +722,8 @@ func _roll_frame(dt: float) -> void:
 		Sfx.play("hit")
 		var at := Vector3(b.x, 0.3, b.z)
 		Env3D.burst(self, at, Color("#ffd27a"), 14, 3 + sp * 0.35)
+		if sp > 2.0:
+			Env3D.shock(self, Vector3(b.x, 0.06, b.z), Color("#ffd27a"), 0.8 + sp * 0.09, 0.32)
 		R.vy = max(R.vy, 1.3 + min(sp, 7) * 0.3)
 		if sp > 2.5:
 			shake(min(0.16, sp * 0.02), 0.25)
@@ -689,11 +741,14 @@ func _roll_frame(dt: float) -> void:
 					Sfx.play("move")
 				R.bn += 1
 				Env3D.burst(self, Vector3(b.x, 0.08, b.z), Color("#e8e2ff"), 6, 1 - R.vy * 0.25)
+				if R.vy < -3.0:
+					Env3D.shock(self, Vector3(b.x, 0.05, b.z), ball.col, 0.9 - R.vy * 0.12, 0.3, 0.2)
 				R.vy = -R.vy * 0.42
 			else:
 				R.vy = 0
 	ball.g.position = Vector3(b.x, R.y, b.z)
 	_gem_check(R)
+	_shard_check(R)
 	if sp > 0.01:
 		var ax := Vector3(b.vz / sp, 0, -b.vx / sp)
 		ball.spin.global_transform.basis = Basis(ax, sp * dt / P.BR) * ball.spin.global_transform.basis
@@ -703,7 +758,7 @@ func _roll_frame(dt: float) -> void:
 			R.tr = 0
 			Env3D.burst(self, Vector3(b.x, 0.12, b.z), ball.col, 1, 0.25, 0.6, -0.4, 1.2)
 	# anel de tempo: aparece perto de parar
-	var t_left := sp / b.dec
+	var t_left := P.stop_time(b.dec, sp)
 	if not R.ring_on and not R.no_open and not (b.air > 0) and t_left < 1.05 and M.slot_at(b.x, b.z, 1.2) >= 0:
 		R.ring_on = true
 		_hud_roll()
@@ -735,10 +790,12 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 			Sfx.play("launch")
 			Env3D.burst(self, at, Color("#ffd23f"), 18, 3.2)
 			Env3D.burst(self, at, ball.col, 12, 2.4)
+			Env3D.shock(self, Vector3(b.x, 0.08, b.z), Color("#ffd23f"), 2.0, 0.35)
 			shake(0.05, 0.2)
 			W.ramp_fx[e.i].flash = 1.0
 			if e.first:
 				R.gem += P.JUMP_V
+				_combo(R, at)
 				_bonus_hud(R)
 				pop3d(Game.L("SALTO +", "JUMP +") + str(P.JUMP_V), at + Vector3(0, 1.5, 0), UI.GOLD)
 				if R.side == "p" and not told_jump:
@@ -747,6 +804,7 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 		"land":
 			Sfx.play("hit")
 			Env3D.burst(self, Vector3(b.x, 0.08, b.z), Color("#e8e2ff"), 16, 2.6)
+			Env3D.shock(self, Vector3(b.x, 0.05, b.z), ball.col, 1.6 + float(e.h) * 0.9, 0.4, 0.2)
 			shake(0.06 + float(e.h) * 0.04, 0.25)
 			R.y = P.BR
 			R.vy = 1.4 + float(e.h) * 1.2
@@ -755,7 +813,10 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 			W.turbo_fx[e.i].flash = 1.0
 			var d: float = max(0.001, b.speed())
 			Env3D.burst(self, Vector3(b.x, 0.4, b.z), Color("#7dffd6"), 24, 6.0, 0.0, 0.0, 0.9, 1.0, Vector3(-b.vx / d, 0.15, -b.vz / d), 20.0)
+			Env3D.shock(self, Vector3(b.x, 0.06, b.z), Color("#7dffd6"), 2.4, 0.35)
+			fov_k = minf(1.6, fov_k + 0.6)
 			R.gem += P.TURBO_V
+			_combo(R, Vector3(b.x, 0.6, b.z))
 			_bonus_hud(R)
 			pop3d("TURBO +%d" % P.TURBO_V, Vector3(b.x, 1.4, b.z), Color("#7dffd6"))
 			shake(0.05, 0.2)
@@ -765,9 +826,11 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 			var B: Vector2 = P.BUMPS[e.i]
 			var bp := Vector3(B.x, 0.9, B.y)
 			Env3D.burst(self, bp, Color("#ff9bf0"), 22, 4.5)
+			Env3D.shock(self, Vector3(B.x, 0.06, B.y), Color("#ff9bf0"), 2.2, 0.35)
 			shake(0.07, 0.22)
 			if e.first:
 				R.gem += P.BUMP_V
+				_combo(R, bp)
 				_bonus_hud(R)
 				pop3d(Game.L("RICOCHETE +", "BOUNCE +") + str(P.BUMP_V), bp + Vector3(0, 1.1, 0), Color("#ff9bf0"))
 		"hit":
@@ -793,6 +856,9 @@ func _on_direct_hit(R: Dictionary, e: Dictionary) -> void:
 	Sfx.play("hit")
 	Env3D.burst(self, at, Color("#ff3d5a"), 34, 5.5)
 	Env3D.burst(self, at, Color.WHITE, 16, 4.0)
+	Env3D.shock(self, Vector3(at.x, 0.06, at.z), Color("#ff4a6a"), 2.8, 0.4, 0.25)
+	for k in 3:
+		Env3D.bolt(self, at + Vector3(0, 0.6, 0), at + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 1.4), randf_range(-1.6, 1.6)), Color("#ff7a8a"), 0.25)
 	pop3d("−%d" % dmg, at + Vector3(0, 1.2, 0), Color("#ff4a6a"))
 	banner(Game.L("BATIDA DIRETA! −", "DIRECT HIT! −") + str(dmg), Color("#ff4a6a"))
 	var nm := Data.cname(u.cid)
@@ -909,7 +975,7 @@ func _ride_frame(R: Dictionary, dt: float) -> void:
 # ---------- gemas no campo ----------
 func gems_fill(n: int) -> void:
 	gems = gems.filter(func(G): return not G.gone and not (net and G.dead > 0))
-	var spots: Array = P.GEM_SPOTS.duplicate()
+	var spots: Array = P.gem_spots()
 	if net:
 		for i in range(spots.size() - 1, 0, -1):
 			var j := nrng.randi_range(0, i)
@@ -980,7 +1046,123 @@ func _gem_take(R: Dictionary, G: Dictionary) -> void:
 		Env3D.burst(self, at, Color("#ffd23f"), 16, 3.0)
 		pop3d("+%d" % P.GEM_V, at + Vector3(0, 0.6, 0), UI.GOLD)
 		Sfx.play("holo")
+		_combo(R, at)
 		_bonus_hud(R)
+
+# ---------- trilhas de cristais ----------
+func trails_fill() -> void:
+	shards = shards.filter(func(H): return not H.gone)
+	var live := {}
+	for H in shards:
+		if H.dead <= 0:
+			live[int(H.tr)] = true
+	var want: int = P.TRAIL_MAX - live.size()
+	if want <= 0:
+		return
+	var ids: Array = range(P.TRAILS.size())
+	if net:
+		for i in range(ids.size() - 1, 0, -1):
+			var j := nrng.randi_range(0, i)
+			var tmp = ids[i]
+			ids[i] = ids[j]
+			ids[j] = tmp
+	else:
+		ids.shuffle()
+	for tid in ids:
+		if want <= 0:
+			break
+		if live.has(tid):
+			continue
+		var pts: Array = P.trail_pts(tid)
+		if net and not Net.host:
+			pts = pts.map(func(v): return -v)
+		var busy := false
+		for q in pts:
+			for sd in ["p", "a"]:
+				for u in M.units[sd]:
+					if u.state == "field" and u.pos != null and u.pos.distance_to(q) < 1.0:
+						busy = true
+		if busy:
+			continue
+		want -= 1
+		var k := 0
+		for q in pts:
+			var g := W.make_shard()
+			g.position = Vector3(q.x, 0, q.y)
+			g.scale = Vector3.ONE * 0.01
+			add_child(g)
+			shards.append({"n": g, "x": q.x, "z": q.y, "tr": tid, "id": shard_n, "dead": 0.0, "gone": false, "born": -0.12 * k, "ph": k * 0.7})
+			shard_n += 1
+			k += 1
+
+func _shards_frame(dt: float) -> void:
+	for H in shards:
+		if H.gone:
+			continue
+		var n: Node3D = H.n
+		if H.dead > 0:
+			H.dead += dt
+			var q: float = min(1.0, H.dead / 0.35)
+			n.position.y = q * 1.6
+			n.scale = Vector3.ONE * max(0.01, 1.5 * (1 - q))
+			if q >= 1:
+				H.gone = true
+				n.queue_free()
+			continue
+		H.born = min(1.0, H.born + dt * 2.5)
+		var bb: float = clampf(H.born, 0.0, 1.0)
+		n.scale = Vector3.ONE * max(0.01, 1 + 2.7 * pow(bb - 1, 3) + 1.7 * pow(bb - 1, 2))
+		var core: Node3D = n.get_node("core")
+		core.rotation.y += dt * 3.4
+		core.position.y = 0.45 + sin(t * 4 + H.ph) * 0.07
+
+func _shard_check(R: Dictionary) -> void:
+	var b: PMatch.Ball = R.b
+	for H in shards:
+		if H.dead > 0 or H.gone or R.y > 1.4 or Vector2(H.x, H.z).distance_to(Vector2(b.x, b.z)) > 0.62:
+			continue
+		if R.has("rec"):
+			R.rec.ev.append([snappedf(R.rt, 0.01), "s", int(H.id)])
+		_shard_take(R, H)
+
+func _shard_take(R: Dictionary, H: Dictionary) -> void:
+	H.dead = 0.0001
+	R.gem += P.SHARD_V
+	var at := Vector3(H.x, 0.5, H.z)
+	Env3D.burst(self, at, Color("#5ef0ff"), 12, 2.6)
+	var tr: Dictionary = R.get("trails", {})
+	R.trails = tr
+	var tid := int(H.tr)
+	tr[tid] = int(tr.get(tid, 0)) + 1
+	Sfx.play("hover")
+	if tr[tid] >= (P.TRAILS[tid] as Array).size():
+		R.gem += P.TRAIL_V
+		pop3d(Game.L("TRILHA COMPLETA +", "TRAIL COMPLETE +") + str(P.TRAIL_V + P.SHARD_V), at + Vector3(0, 1.0, 0), Color("#5ef0ff"))
+		banner(Game.L("TRILHA COMPLETA!", "TRAIL COMPLETE!"), Color("#5ef0ff"))
+		Env3D.burst(self, at, Color.WHITE, 26, 4.5)
+		Sfx.play("ach")
+		shake(0.05, 0.2)
+	else:
+		pop3d("+%d" % P.SHARD_V, at + Vector3(0, 0.6, 0), Color("#7dfff0"))
+	_combo(R, at)
+	_bonus_hud(R)
+
+## combo: cada coisa pega na mesma jogada soma; com 4, 7 e 10 ganha bônus
+func _combo(R: Dictionary, at: Vector3) -> void:
+	R.combo = int(R.get("combo", 0)) + 1
+	var c: int = R.combo
+	if h_combo and R.side == "p" and not auto:
+		h_combo.text = "COMBO ×%d" % c
+		h_combo.visible = c >= 2
+		h_combo.pivot_offset = h_combo.size / 2
+		h_combo.scale = Vector2(1.5, 1.5)
+		h_combo.create_tween().tween_property(h_combo, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
+	var bonus := {4: 5, 7: 10, 10: 15}
+	if bonus.has(c):
+		R.gem += bonus[c]
+		pop3d("COMBO ×%d +%d" % [c, bonus[c]], at + Vector3(0, 1.6, 0), Color("#ff9bf0"))
+		Env3D.burst(self, at, Color("#ff9bf0"), 20, 4.0)
+		Sfx.play("ach")
 
 # =========================================================
 #  DEPOIS DO ROLAMENTO
@@ -1071,6 +1253,8 @@ func open_sphere(u: Dictionary) -> void:
 	add_child(flash)
 	Env3D.burst(self, pos + Vector3(0, 0.3, 0), col, 60, 4.5)
 	Env3D.burst(self, pos + Vector3(0, 0.3, 0), Color.WHITE, 25, 3.0)
+	Env3D.shock(self, Vector3(pos.x, 0.05, pos.z), col, 3.0, 0.5, 0.2)
+	Env3D.shock(self, Vector3(pos.x, 0.05, pos.z), Color.WHITE, 1.8, 0.35, 0.1)
 	var pil := MeshInstance3D.new()
 	var cy := CylinderMesh.new()
 	cy.top_radius = 0.6
@@ -1268,6 +1452,17 @@ func battle(slot: int, attacker: String) -> void:
 	Sfx.play("clash")
 	shake(0.25, 0.4)
 	_flash(Color("#fff3c0"), 0.26)
+	var bc := Vector3(battle_c.x, 0.06, battle_c.y)
+	Env3D.shock(self, bc, UI.GOLD, 4.0, 0.55, 0.15)
+	Env3D.shock(self, bc, Color.WHITE, 2.4, 0.4, 0.1)
+	var pu: Array = B.u.p.filter(func(x): return x.node != null)
+	var au: Array = B.u.a.filter(func(x): return x.node != null)
+	if pu.size() and au.size():
+		var pa: Vector3 = pu[0].node.global_position + Vector3(0, 0.8, 0)
+		var aa: Vector3 = au[0].node.global_position + Vector3(0, 0.8, 0)
+		for k in 3:
+			Env3D.bolt(self, pa, aa, Color("#fff3a0") if k % 2 == 0 else Color("#9bdcff"), 0.3 + k * 0.08)
+		Env3D.burst(self, (pa + aa) * 0.5, Color.WHITE, 30, 4.0)
 	await wait(0.55)
 	await _open_card(slot)
 	Sfx.play("holo")
@@ -1362,6 +1557,15 @@ func battle(slot: int, attacker: String) -> void:
 	_hud_tray()
 	await wait(0.15)
 
+## câmera lenta curta no impacto (não vale no modo automático de teste)
+func _slowmo(scale: float, real_s: float) -> void:
+	if auto or net:
+		return
+	Engine.time_scale = scale
+	await get_tree().create_timer(real_s, true, false, true).timeout
+	if is_inside_tree():
+		Engine.time_scale = 1.0
+
 func _use_hab(B: Dictionary, s: String, id: String) -> void:
 	var a := M.apply_hab(B, s, id)
 	if s == "p":
@@ -1373,6 +1577,8 @@ func _use_hab(B: Dictionary, s: String, id: String) -> void:
 		if u.node:
 			u.node.once("cast")
 			Env3D.burst(self, u.node.position + Vector3(0, 1.2, 0), col, 50, 3.2)
+			Env3D.circle(self, u.node.global_position, col, 1.2, 0.9)
+			Env3D.pillar(self, u.node.global_position, col, 0.55, 4.0, 0.55)
 	var txt := "%s · %s" % [Data.hab_name(id), Data.hab_text(id)]
 	if a.has("hit"):
 		txt += " — " + Game.L("anulou ", "cancelled ") + Data.hab_name(a.hit)
@@ -1447,8 +1653,15 @@ func _super_move(B: Dictionary, win: String, lose: String) -> void:
 			beam.rotate_object_local(Vector3.RIGHT, PI / 2))
 	Env3D.burst(self, b0, col, 60, 6.0)
 	Env3D.burst(self, b0, Color.WHITE, 24, 4.0)
+	var els := Data.els(att[0].cid)
+	Env3D.elem_fx(self, T.global_position, str(els[0]) if els.size() else "", col)
+	if els.size() > 1:
+		Env3D.elem_fx(self, T.global_position, str(els[1]), Data.ELC.get(els[1], col))
+	for k in 4:
+		Env3D.bolt(self, b0, b0 + Vector3(randf_range(-2.2, 2.2), randf_range(-0.8, 2.2), randf_range(-2.2, 2.2)), col, 0.3)
 	_flash(col.lightened(0.4), 0.2)
 	shake(0.3, 0.45)
+	_slowmo(0.3, 0.45)
 	Sfx.play("boom")
 	T.once("hit")
 	await tw(0.3, func(p):
@@ -1617,6 +1830,11 @@ func _victory_cut(w: String) -> void:
 		if not G.gone:
 			G.n.queue_free()
 			G.gone = true
+	for H in shards:
+		if not H.gone:
+			H.n.queue_free()
+			H.gone = true
+	trail_pts.clear()
 	W.set_path([])
 	ring_node.visible = false
 	h_battle.visible = false
@@ -1645,9 +1863,14 @@ func _victory_cut(w: String) -> void:
 	Sfx.stop_music()
 	Sfx.music("victory" if w == "p" else "menu")
 	var col := UI.CYAN if w == "p" else UI.ROSE
+	Env3D.shock(self, Vector3(0, 0.06, 0), col, 7.0, 0.8, 0.12)
+	Env3D.pillar(self, Vector3.ZERO, col, 1.6, 12.0, 1.0)
 	for i in 6:
 		var a2 := i * TAU / 6
 		Env3D.burst(self, Vector3(cos(a2) * 4, 0.2, sin(a2) * 4), [UI.CYAN, UI.ROSE, UI.GOLD][i % 3], 40, 6.0, 1.0, 3.0, 1.6, 1.4, Vector3.UP, 25.0)
+		Env3D.pillar(self, Vector3(cos(a2) * 4, 0, sin(a2) * 4), [UI.CYAN, UI.ROSE, UI.GOLD][i % 3], 0.4, 6.0, 0.9)
+	if w == "p":
+		_fireworks(8)
 	for i in mons.size():
 		var md: Beast = mons[i]
 		await tw(0.3, func(p):
@@ -1660,6 +1883,27 @@ func _victory_cut(w: String) -> void:
 		Env3D.burst(self, Vector3(randf_range(-3, 3), 4, randf_range(-3, 3)), [UI.YEL, col, Color("#ff7ad9")][k], 60, 5.0, 0.0, 6.0, 2.0, 1.2)
 		await wait(0.5)
 	await wait(1.6)
+
+## fogos: sobem, estouram em anel colorido
+func _fireworks(n: int) -> void:
+	for i in n:
+		if not is_inside_tree():
+			return
+		var c: Color = [UI.CYAN, UI.GOLD, Color("#ff7ad9"), Color("#7dffa8"), Color("#b98cff")][i % 5]
+		var from := Vector3(randf_range(-6, 6), 0.2, randf_range(-5, 3))
+		var to := from + Vector3(randf_range(-1, 1), randf_range(6, 9), randf_range(-1, 1))
+		var rk := Env3D.glow(c, 0.9, 1.0)
+		add_child(rk)
+		rk.position = from
+		Sfx.play("launch")
+		var tt := create_tween()
+		tt.tween_property(rk, "position", to, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tt.tween_callback(func():
+			Env3D.burst(self, to, c, 70, 7.0, 0.0, 2.5, 1.6, 1.5)
+			Env3D.burst(self, to, Color.WHITE, 24, 4.0, 0.0, 2.0, 1.0, 1.0)
+			Sfx.play("hit")
+			rk.queue_free())
+		await wait(0.28)
 
 # =========================================================
 #  CÂMERA
@@ -1680,7 +1924,7 @@ func _cam_goal() -> Array:
 		var sw := 0.75 if portrait else 1.9
 		var bk := 3.6 if portrait else 3.1
 		Pp = Vector3(D.x - dv.x * bk + r.x * sw, 3.25, D.y - dv.y * bk + r.y * sw)
-		var f: float = min(dl, 10.0) * 0.8
+		var f: float = min(dl, 10.0 * P.S) * 0.8
 		Lk = Vector3(D.x + dv.x * f + r.x * 0.9, 0.15, D.y + dv.y * f + r.y * 0.9)
 	elif m == "ride" and ball != null and roll != null and roll.ride != null:
 		var Q: Dictionary = roll.ride
@@ -1700,17 +1944,18 @@ func _cam_goal() -> Array:
 			Pp = Vector3(b.x - fx * 2.2 + fz * 2.5, max(b.y, 1.0) + 4.6, b.z - fz * 2.2 - fx * 2.5)
 			Lk = Vector3(b.x + fx * 2.5, max(0.3, b.y - 1.5), b.z + fz * 2.5)
 	elif m == "follow" and ball != null:
+		# câmera de perseguição travada atrás da esfera (a direção vira suave para não dar enjoo nas batidas)
 		var b2: Vector3 = ball.g.position
 		var v := fdir
+		var vl := 0.0
 		if roll != null:
 			var bb: PMatch.Ball = roll.b
-			var vl := bb.speed()
-			if vl > 0.3:
-				v = Vector2(bb.vx / vl, bb.vz / vl)
-				fdir = v
+			vl = bb.speed()
 		var ly: float = max(0.0, b2.y - P.BR)
-		Pp = Vector3(b2.x - v.x * 4.4 + v.y * 0.8, 2.9 + ly * 0.7, b2.z - v.y * 4.4 - v.x * 0.8)
-		Lk = Vector3(b2.x + v.x * 1.6, 0.3 + ly * 0.55, b2.z + v.y * 1.6)
+		var sk: float = clampf(vl / 18.0, 0.0, 1.0)
+		var bk: float = (5.6 if portrait else 4.8) + sk * 1.4
+		Pp = Vector3(b2.x - v.x * bk, 2.6 + sk * 0.9 + ly * 0.7, b2.z - v.y * bk)
+		Lk = Vector3(b2.x + v.x * (2.2 + sk * 2.0), 0.35 + ly * 0.55, b2.z + v.y * (2.2 + sk * 2.0))
 	elif m == "battle":
 		var a := battle_a + (t - battle_t) * 0.035
 		var R := 5.6 * battle_big
@@ -1721,22 +1966,35 @@ func _cam_goal() -> Array:
 		Pp = Vector3(land_c.x + 2.6 * sg, 2.3, land_c.y + 4.3 * sg)
 		Lk = Vector3(land_c.x, 0.9, land_c.y)
 	elif m == "gate":
-		Pp = Vector3(0, 15, 14.5)
-		Lk = Vector3(0, 0, -0.6)
+		Pp = Vector3(0, 15 * P.S * (1.35 if portrait else 1.0), 14.5 * P.S)
+		Lk = Vector3(0, 0, -0.6 * P.S)
 	elif m == "vcut":
 		var e: float = clampf((t - battle_t) / 3.6, 0, 1)
 		var k := e * e * (3 - 2 * e)
 		var sg2 := 1.0 if land_s == "p" else -1.0
 		var a2 := -0.75 + 1.05 * k + (t - battle_t) * 0.04
-		var R2 := (9.5 - 4.3 * k) * (1.45 if portrait else 1.0)
+		var R2 := (9.5 * P.S - 4.3 * k) * (1.45 if portrait else 1.0)
 		Pp = Vector3(sin(a2) * R2, 4.4 - 2.3 * k, sg2 * cos(a2) * R2)
 		Lk = Vector3(0, 0.2 if portrait else 1.3, -sg2 * 1.0)
 	else:
-		Pp = Vector3(0, 16, 17)
+		Pp = Vector3(0, 16 * P.S, 17 * P.S)
 		Lk = Vector3.ZERO
 	return [Pp, Lk]
 
 func _cam_frame(dt: float) -> void:
+	# direção da perseguição: segue a velocidade da esfera com atraso curto
+	if cam_mode == "follow" and roll != null and roll.get("ride") == null:
+		var bb: PMatch.Ball = roll.b
+		var vl := bb.speed()
+		if vl > 0.4:
+			var want := Vector2(bb.vx / vl, bb.vz / vl)
+			fdir = fdir.lerp(want, 1.0 - exp(-dt * 4.5)).normalized()
+	# chute de FOV com a velocidade (sensação de rapidez)
+	var fk := 0.0
+	if roll != null and cam_mode == "follow":
+		fk = clampf((roll.b as PMatch.Ball).speed() / 20.0, 0.0, 1.0)
+	fov_k = lerpf(fov_k, fk, 1.0 - exp(-dt * 3.0))
+	cam.fov = 55.0 + fov_k * 10.0
 	var g := _cam_goal()
 	var k := 1.0 - exp(-dt * (8.0 if cam_mode == "follow" else (7.0 if cam_mode == "ride" else 5.0)))
 	cam_p = cam_p.lerp(g[0], k)
@@ -1809,6 +2067,45 @@ func _floor_hit(pos: Vector2):
 func _unhandled_input(e: InputEvent) -> void:
 	if M.turn != "p" or auto:
 		return
+	# PC com o mouse preso: mover mira o arremesso; clique arremessa / abre
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if e is InputEventMouseMotion:
+			if phase == "aim":
+				rot_aim(e.relative.x * 0.0032, e.relative.y * 0.045)
+			return
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP and phase == "aim":
+			_set_shot((shot + 3) % 4)
+			return
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN and phase == "aim":
+			_set_shot((shot + 1) % 4)
+			return
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+			if phase == "power":
+				cancel_power()
+			return
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				if phase == "aim":
+					start_power()
+					hold_t = t
+				elif phase == "power":
+					release()
+				elif phase == "roll":
+					open_press()
+			else:
+				if hold_t >= 0 and t - hold_t > 0.26 and phase == "power":
+					release()
+				hold_t = -1
+			return
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE and phase != "power":
+			mouse_free = true
+			_mouse_frame()
+			return
+	elif not Game.touch and mouse_free and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and (phase == "aim" or phase == "roll" or phase == "power"):
+		# clicar na arena prende o mouse de novo
+		mouse_free = false
+		_mouse_frame()
+		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			drag_from = {"p": e.position, "l": e.position, "moved": 0.0}
@@ -1870,6 +2167,45 @@ func _unhandled_input(e: InputEvent) -> void:
 			release()
 		hold_t = -1
 
+## PC: gira a mira em volta do duelista (dx, em radianos) e afasta/aproxima (dz, em metros)
+func rot_aim(da: float, dz: float) -> void:
+	var D: Vector2 = P.DUEL.p
+	var v := aim - D
+	var dl: float = max(1.5, v.length())
+	var a := atan2(v.x, v.y) - da
+	dl = clampf(dl - dz, 2.0, P.WALL * 1.9)
+	set_aim(D + Vector2(sin(a), cos(a)) * dl)
+
+## controle da esfera rolando: x = virar (−1..1), y = acelerar (+) / frear (−)
+func ctl_input() -> Vector2:
+	var kx := float(Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D)) - float(Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A))
+	var ky := float(Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_W)) - float(Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S))
+	var c := Vector2(kx + drag_steer + btn_steer + joy.x, ky - joy.y)
+	return Vector2(clampf(c.x, -1, 1), clampf(c.y, -1, 1))
+
+## PC: o mouse fica preso (escondido) enquanto você mira, carrega a força e controla a esfera
+func _mouse_frame() -> void:
+	if Game.touch or auto or not is_inside_tree():
+		return
+	var want: bool = M.turn == "p" and not mouse_free and (phase == "aim" or phase == "power" or (phase == "roll" and roll != null and roll.side == "p")) \
+		and h_modal.get_child_count() == 0 and get_window().has_focus()
+	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
+		_hud_keys()
+
+func _hud_keys() -> void:
+	if h_keys == null:
+		return
+	var cap := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	h_keys.visible = not Game.touch and not auto and M.turn == "p" and (phase == "aim" or phase == "power" or phase == "roll")
+	if phase == "roll":
+		h_keys.text = Game.L("A/D virar · W acelerar · S frear · ESPAÇO/clique abrir", "A/D steer · W boost · S brake · SPACE/click open")
+	elif cap:
+		h_keys.text = Game.L("Mouse mira · clique/ESPAÇO arremessa · roda/Q/E tipo · 1-3 esfera · G portal · Esc solta o mouse", "Mouse aims · click/SPACE throws · wheel/Q/E type · 1-3 sphere · G portal · Esc frees mouse")
+	else:
+		h_keys.text = Game.L("Clique na arena para prender o mouse e mirar", "Click the arena to lock the mouse and aim")
+
 func _sel_ball(i: int) -> void:
 	if i < M.units.p.size() and M.units.p[i].state == "tray":
 		sel = i
@@ -1896,6 +2232,17 @@ func _build_hud() -> void:
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(hud)
+	h_speed = ColorRect.new()
+	h_speed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h_speed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ssm := ShaderMaterial.new()
+	var ssh := Shader.new()
+	ssh.code = SPEED_CODE
+	ssm.shader = ssh
+	ssm.set_shader_parameter("amt", 0.0)
+	h_speed.material = ssm
+	h_speed.visible = false
+	hud.add_child(h_speed)
 	# placar no topo
 	var top := UI.hbox(14)
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -2005,22 +2352,35 @@ func _build_hud() -> void:
 	h_spin.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 5))
 	h_spin.add_theme_stylebox_override("fill", UI.box(UI.CYAN, Color(0, 0, 0, 0), 5))
 	h_roll.add_child(h_spin)
-	var rr := UI.hbox(14)
+	h_combo = UI.title("", 26)
+	h_combo.add_theme_color_override("font_color", Color("#ff9bf0"))
+	h_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h_combo.visible = false
+	h_roll.add_child(h_combo)
+	var rr := UI.hbox(18)
 	rr.alignment = BoxContainer.ALIGNMENT_CENTER
 	h_roll.add_child(rr)
-	for d in [[-1.0, "◀"], [0.0, ""], [1.0, "▶"]]:
-		if d[0] == 0.0:
-			h_open = UI.button(Game.L("ABRIR!", "OPEN!"), "green", 26)
-			h_open.custom_minimum_size = Vector2(190, 74)
-			h_open.button_down.connect(open_press)
-			rr.add_child(h_open)
-			continue
-		var sb := UI.button(d[1], "blue", 30)
-		sb.custom_minimum_size = Vector2(84, 74)
-		var dv: float = d[0]
-		sb.button_down.connect(func(): btn_steer = dv)
-		sb.button_up.connect(func(): btn_steer = 0.0)
-		rr.add_child(sb)
+	if Game.touch:
+		# celular: analógico (vira, acelera e freia) + botão ABRIR
+		h_joy = Joy.new()
+		h_joy.custom_minimum_size = Vector2(190, 190)
+		h_joy.moved.connect(func(v: Vector2): joy = v)
+		rr.add_child(h_joy)
+	h_open = UI.button(Game.L("ABRIR!", "OPEN!"), "green", 26)
+	h_open.custom_minimum_size = Vector2(190, 74)
+	h_open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h_open.button_down.connect(open_press)
+	rr.add_child(h_open)
+	# PC: dicas de teclas embaixo
+	h_keys = UI.label("", 14, Color(1, 1, 1, 0.8), "body", 4)
+	h_keys.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	h_keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	h_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	h_keys.offset_bottom = -2
+	h_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_keys.visible = false
+	hud.add_child(h_keys)
 	# alvo (direita)
 	h_target = UI.panel(Color(0.08, 0.07, 0.28, 0.9), Color(1, 1, 1, 0.25), 16)
 	h_target.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -2097,6 +2457,7 @@ func _hud_all() -> void:
 	_hud_shots()
 	_hud_roll()
 	_hud_target()
+	_hud_keys()
 
 func _hud_top() -> void:
 	if h_turn == null:
@@ -2207,6 +2568,10 @@ func _hud_roll() -> void:
 	h_spin.value = R.spin / P.SPIN * 100
 	h_open.disabled = R.pressed or R.no_open or R.ride != null
 	h_open.text = Game.L("ABRIR!", "OPEN!") if not R.pressed else "✓"
+	if h_joy:
+		h_joy.visible = R.spin > 0 and R.ride == null
+	if not R.has("combo") and h_combo:
+		h_combo.visible = false
 
 func _hud_target() -> void:
 	if h_target == null:
@@ -2830,6 +3195,72 @@ func _net_hab():
 		M.habs.a.append({"id": id, "used": false})
 	return id
 
+# ---------- rastro e linhas de velocidade ----------
+func _trail_frame(dt: float) -> void:
+	var sp := 0.0
+	if roll != null and ball != null:
+		var b: PMatch.Ball = roll.b
+		sp = b.speed() if roll.get("ride") == null else 9.0
+		var p: Vector3 = ball.g.position
+		if trail_pts.is_empty() or (trail_pts[trail_pts.size() - 1] as Vector3).distance_to(p) > 0.14:
+			trail_pts.append(p)
+			if trail_pts.size() > 34:
+				trail_pts.pop_front()
+		ArenaWorld.sphere_speed(ball, sp, dt)
+	elif trail_pts.size():
+		trail_pts.pop_front()
+		if trail_pts.size():
+			trail_pts.pop_front()
+	if h_speed:
+		var a: float = clampf((sp - 9.0) / 10.0, 0.0, 1.0) if cam_mode == "follow" else 0.0
+		var cur: float = h_speed.material.get_shader_parameter("amt")
+		h_speed.material.set_shader_parameter("amt", lerpf(cur, a, 1.0 - exp(-dt * 6.0)))
+		h_speed.visible = cur > 0.01 or a > 0.0
+	var im: ImmediateMesh = trail_mesh.mesh
+	im.clear_surfaces()
+	var n := trail_pts.size()
+	if n < 3 or ball == null:
+		return
+	var col: Color = ball.col
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in n:
+		var pp: Vector3 = trail_pts[i]
+		var nx: Vector3 = trail_pts[mini(i + 1, n - 1)]
+		var pv: Vector3 = trail_pts[maxi(i - 1, 0)]
+		var tg := (nx - pv)
+		if tg.length() < 0.001:
+			tg = Vector3.FORWARD
+		var sd := tg.cross(Vector3.UP).normalized()
+		var f := float(i) / (n - 1)
+		var w := P.BR * 1.05 * (0.25 + 0.75 * f)
+		pp.y = maxf(0.05, pp.y - P.BR + 0.05)
+		var c := Color(col.r, col.g, col.b, 0.75 * f * f)
+		im.surface_set_color(c)
+		im.surface_add_vertex(pp - sd * w)
+		im.surface_set_color(Color(1, 1, 1, 0.55 * f * f * f))
+		im.surface_add_vertex(pp + sd * w)
+	im.surface_end()
+
+const SPEED_CODE := """
+shader_type canvas_item;
+uniform float amt = 0.0;
+uniform vec4 col : source_color = vec4(0.85, 0.95, 1.0, 1.0);
+float h(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+void fragment(){
+	vec2 uv = UV - 0.5;
+	uv.x *= SCREEN_PIXEL_SIZE.y > 0.0 ? (SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x) : 1.0;
+	float a = atan(uv.y, uv.x) / 6.2831 + 0.5;
+	float r = length(uv);
+	float k = floor(a * 90.0);
+	float on = step(0.55, h(k));
+	float run = fract(h(k + 3.1) * 5.0 + TIME * (1.6 + h(k + 7.7) * 2.0));
+	float streak = smoothstep(run - 0.25, run, r * 1.4) * (1.0 - smoothstep(run, run + 0.03, r * 1.4));
+	float thin = 1.0 - smoothstep(0.0, 0.25, abs(fract(a * 90.0) - 0.5));
+	float edge = smoothstep(0.22, 0.6, r);
+	COLOR = vec4(col.rgb, on * streak * thin * edge * amt * 0.7);
+}
+"""
+
 func _rec_frame(R: Dictionary, dt: float) -> void:
 	R.rt += dt
 	while R.rt >= R.rec.n * RDT:
@@ -2977,11 +3408,12 @@ func _rep_event(R: Dictionary, ev: Array) -> void:
 	var at := func(j: int): return ev[j] if ev.size() > j else 0
 	match k:
 		"jump":
-			_roll_event(R, {"t": "jump", "i": (int(at.call(2)) + 2) % 4, "first": int(at.call(3)) == 1})
+			var ji := int(at.call(2))
+			_roll_event(R, {"t": "jump", "i": ((ji + 2) % 4) if ji < 4 else (9 - ji), "first": int(at.call(3)) == 1})
 		"land":
 			_roll_event(R, {"t": "land", "h": float(at.call(2))})
 		"turbo":
-			_roll_event(R, {"t": "turbo", "i": 1 - int(at.call(2))})
+			_roll_event(R, {"t": "turbo", "i": int(at.call(2)) ^ 1})
 		"bump":
 			_roll_event(R, {"t": "bump", "i": int(at.call(2)) ^ 1, "first": int(at.call(3)) == 1})
 		"x":
@@ -2989,6 +3421,11 @@ func _rep_event(R: Dictionary, ev: Array) -> void:
 			var ix := int(at.call(3))
 			if ix >= 0 and ix < M.units[us].size():
 				_on_direct_hit(R, {"t": "hit", "u": M.units[us][ix], "v": 0.0, "fix": maxi(0, int(at.call(4)))})
+		"s":
+			for H in shards:
+				if int(H.id) == int(at.call(2)) and H.dead <= 0 and not H.gone:
+					_shard_take(R, H)
+					break
 		"g":
 			for G in gems:
 				if int(G.get("id", -1)) == int(at.call(2)) and G.dead <= 0 and not G.gone:
@@ -3060,3 +3497,4 @@ func _ring_build() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

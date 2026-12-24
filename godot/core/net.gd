@@ -90,7 +90,7 @@ func remove_friend(code: String) -> void:
 func find_step() -> Dictionary:
 	if not await St.reg():
 		return {"ok": false, "e": "rede"}
-	return await St.api("/net/find", {"tr": int(St.prof.tr)})
+	return await St.api("/net/find", {"tr": int(St.prof.tr), "pv": PMatch.PV})
 
 func cancel_find() -> void:
 	St.api("/net/cancel", {})
@@ -226,13 +226,18 @@ func start_match(r: String, is_host: bool, f: Dictionary) -> bool:
 	join(r, is_host, f)
 	var tm := St.team()
 	var seed := randi() & 0x3fffffff
-	me_hi = {"team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": St.hero_net(), "ball": str(St.ball().c), "seed": seed, "nick": str(St.prof.nick), "tr": int(St.prof.tr), "v": Game.VERSION}
+	me_hi = {"team": tm.team, "gates": tm.gates, "habs": tm.habs, "hero": St.hero_net(), "ball": str(St.ball().c), "seed": seed, "nick": str(St.prof.nick), "tr": int(St.prof.tr), "v": Game.VERSION, "pv": PMatch.PV}
 	send(["hi", me_hi])
 	var a := await expect("hi", 40.0)
 	if a.size() < 2 or not (a[1] is Dictionary):
 		leave()
 		return false
 	foe_hi = a[1]
+	# física diferente (arena/esfera de outra versão): a partida sairia dessincronizada
+	if int(foe_hi.get("pv", 1)) != PMatch.PV:
+		leave()
+		Game.toast(Game.L("O outro jogador está com outra versão do jogo. Atualizem os dois para jogar juntos.", "The other player has a different game version. Both need to update to play together."))
+		return false
 	var ft: Array = (foe_hi.get("team", []) as Array).filter(func(c): return Data.CARD.has(str(c)))
 	if ft.size() != 3:
 		leave()

@@ -39,19 +39,21 @@ func _run() -> void:
 		"creator":
 			Game.goto("creator")
 			await _wait(1.2)
-			var looks := [HERO, {"skin": 4, "face": 1, "hair": 3, "hairc": 3, "beard": 1, "h": 1.08, "top": 3, "legs": 3, "hat": 0, "cape": 4, "cloth": 0},
-				{"skin": 0, "face": 2, "hair": 1, "hairc": 8, "h": 0.94, "top": 2, "legs": 2, "hat": 1, "cape": 2, "cloth": 4},
-				{"skin": 5, "face": 0, "hair": 2, "hairc": 6, "h": 1.0, "top": 0, "legs": 0, "hat": 4, "cape": 1, "cloth": 3},
-				{"skin": 1, "face": 1, "hair": 3, "hairc": 5, "beard": 1, "h": 1.1, "top": 1, "legs": 1, "hat": 2, "cape": 3, "cloth": 2},
-				{"skin": 3, "face": 2, "hair": 1, "hairc": 7, "h": 0.9, "top": 2, "legs": 0, "hat": 0, "cape": 0, "cloth": 6}]
+			var looks := [HERO,
+				{"skin": 0, "face": 2, "hair": 12, "hairc": 8, "h": 0.94, "top": 2, "legs": 2, "ear": 2, "eyek": 2, "neck": 4, "cloth": 4, "pat": 10},
+				{"skin": 6, "face": 5, "h": 1.04, "top": 4, "legs": 4, "neck": 1, "cloth": 6, "pat": 8, "back": 5},
+				{"skin": 4, "face": 0, "hair": 18, "hairc": 0, "h": 1.06, "top": 3, "legs": 3, "ear": 7, "hat": 15, "cloth": 2, "pat": 9},
+				{"skin": 1, "face": 1, "hair": 16, "hairc": 9, "h": 0.92, "top": 0, "legs": 0, "ear": 4, "eyek": 4, "eyec": 9, "cloth": 7, "pat": 6, "back": 4},
+				{"skin": 7, "face": 4, "h": 1.0, "top": 6, "legs": 6, "hat": 17, "eyek": 1, "eyec": 7, "neck": 5, "cape": 5},
+				{"skin": 3, "face": 2, "hair": 14, "hairc": 11, "h": 0.98, "top": 1, "legs": 1, "ear": 5, "eyek": 3, "hat": 14, "neck": 2, "cloth": 9, "pat": 1}]
 			for i in looks.size():
 				var s = scn
-				s.tab = [0, 2, 3, 1, 3, 2][i]
+				s.tab = [0, 1, 1, 2, 1, 4, 3][i]
 				s.cfg = Avatar.fix(looks[i])
 				s.rot = -0.35
 				s._preview()
 				s.refresh()
-				await _wait(1.1)
+				await _wait(1.0)
 		"arena":
 			Game.goto("arena")
 			await _wait(float(Game.arg("dur", "40")))

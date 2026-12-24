@@ -68,7 +68,7 @@ async function ensure(db) {
   if (READY) return;
   await db.batch(SCHEMA.map((q) => db.prepare(q)));
   // colunas novas em tabelas que já existiam (dá erro se já existem: tudo bem)
-  for (const q of ['ALTER TABLE pays ADD COLUMN cred INTEGER DEFAULT 0', 'ALTER TABLE pays ADD COLUMN rv INTEGER DEFAULT 0']) {
+  for (const q of ['ALTER TABLE pays ADD COLUMN cred INTEGER DEFAULT 0', 'ALTER TABLE pays ADD COLUMN rv INTEGER DEFAULT 0', 'ALTER TABLE nq ADD COLUMN pv INTEGER DEFAULT 1']) {
     try {
       await db.prepare(q).run();
     } catch (e) {}
@@ -516,7 +516,9 @@ async function netRoute(path, req, db, p) {
     }
     if (!(await limit(db, 'nf:' + p.code, 60, 60000))) return J({ ok: false, e: 'limite' });
     const tr = Math.max(0, b.tr | 0);
-    const o = await db.prepare('SELECT code FROM nq WHERE code<>? AND room IS NULL AND ts>? ORDER BY ABS(tr-?) ASC, ts ASC LIMIT 1').bind(p.code, t - NQ_TTL, tr).first();
+    // versão da física da partida: só junta jogadores com a mesma (clientes antigos não mandam = 1)
+    const pv = Math.max(1, Math.min(99, b.pv | 0));
+    const o = await db.prepare('SELECT code FROM nq WHERE code<>? AND room IS NULL AND ts>? AND COALESCE(pv,1)=? ORDER BY ABS(tr-?) ASC, ts ASC LIMIT 1').bind(p.code, t - NQ_TTL, pv, tr).first();
     if (o) {
       const id = rid(10);
       const r = await db.prepare('UPDATE nq SET room=?, host=? WHERE code=? AND room IS NULL').bind(id, p.code, o.code).run();
@@ -525,8 +527,8 @@ async function netRoute(path, req, db, p) {
         return J({ ok: true, room: id, host: true, foe: await pubInfo(db, o.code) });
       }
     }
-    await db.prepare('INSERT INTO nq(code,ts,tr,room,host) VALUES(?,?,?,NULL,NULL) ON CONFLICT(code) DO UPDATE SET ts=excluded.ts, tr=excluded.tr').bind(p.code, t, tr).run();
-    const n = await db.prepare('SELECT COUNT(*) c FROM nq WHERE ts>? AND room IS NULL').bind(t - NQ_TTL).first();
+    await db.prepare('INSERT INTO nq(code,ts,tr,room,host,pv) VALUES(?,?,?,NULL,NULL,?) ON CONFLICT(code) DO UPDATE SET ts=excluded.ts, tr=excluded.tr, pv=excluded.pv').bind(p.code, t, tr, pv).run();
+    const n = await db.prepare('SELECT COUNT(*) c FROM nq WHERE ts>? AND room IS NULL AND COALESCE(pv,1)=?').bind(t - NQ_TTL, pv).first();
     return J({ ok: true, wait: true, n: n.c | 0 });
   }
   if (path === 'net/cancel') {

@@ -1,6 +1,6 @@
-class_name Joy
 extends Control
 ## Analógico virtual (celular): arraste o botão de dentro; solta e ele volta ao centro.
+## Sem class_name: use  const Joy := preload("res://core/joy.gd")  (pacotes de atualização não registram classes novas).
 ## moved(v): x de −1 (esquerda) a 1 (direita), y de −1 (cima) a 1 (baixo).
 
 signal moved(v: Vector2)

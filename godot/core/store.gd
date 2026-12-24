@@ -764,12 +764,17 @@ func match_end(g: Dictionary, win: bool) -> Dictionary:
 	pass_ev("sup9", int(g.get("sup9", 0)))
 	pass_ev("mg", int(g.get("mg", 0)))
 	var pxp := (120 if win else 50) + int(g.get("won", 0)) * 10
+	# sequência de vitórias: bônus crescente no Passe
+	var sb := 0
+	if win and int(prof.streak) >= 2:
+		sb = 15 * mini(int(prof.streak), 6)
+		pxp += sb
 	pass_add(pxp)
 	save()
 	changed.emit("prof")
 	if not offline:
 		reg.call_deferred(true)
-	return {"xp": xp, "up": after.lv > before, "lv": after.lv, "L": after, "nb": nb, "pass": pxp, "trd": trd, "train": not g.get("net", false) and not g.get("bot", false)}
+	return {"xp": xp, "up": after.lv > before, "lv": after.lv, "L": after, "nb": nb, "pass": pxp, "trd": trd, "train": not g.get("net", false) and not g.get("bot", false), "streak": int(prof.streak) if win else 0, "sbonus": sb}
 
 func tr_delta(win: bool, quit: bool, rt: int) -> int:
 	var d := int(round((rt - int(prof.tr)) / 25.0))

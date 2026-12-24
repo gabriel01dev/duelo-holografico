@@ -13,18 +13,20 @@ W, H, FPS, XF = 1280, 720, 30, 0.35
 
 # (take, início, duração, legenda pt, legenda en)
 CLIPS = [
-    ('menu', 0.8, 3.4, '', ''),
-    ('creator', 0.9, 6.4, 'Crie seu personagem', 'Create your character'),
-    ('arena', None, None, 'Duelos no Campo de Portais', 'Duels on the Portal Field'),
+    ('arena', None, None, '', ''),
+    ('creator', 0.9, 7.2, 'Robôs, caveiras, elfos: crie o seu', 'Robots, skulls, elves: make yours'),
     ('collection', 0.8, 5.6, '16 criaturas blindadas', '16 armored creatures'),
     ('story', 3.7, 5.3, 'Modo História', 'Story Mode'),
     ('boxes', 1.8, 5.0, 'Caixas, Passe e skins', 'Boxes, Pass and skins'),
     ('tower', 0.6, 3.2, 'Torre de Desafios', 'Challenge Tower'),
 ]
 # trechos da partida (início, duração), escolhidos na gravação arena-<lang>.avi
-DEF = {'pt': '5.0,3.4,10.6,3.0,15.5,2.2,37.2,3.8', 'en': '5.0,3.2,12.4,3.4,21.8,2.4,24.6,2.0'}
+DEF = {'pt': '12.0,4.0,27.5,3.5,36.5,3.0,49.5,3.0,64.5,5.0', 'en': '5.0,3.5,18.5,3.0,25.0,4.0,55.5,4.0,63.5,2.6'}
+# legenda de cada trecho da partida
+ACAP = {'pt': ['Guie a esfera numa arena gigante', 'Turbos, rampas e combos', '', 'Efeitos em cada jogada', 'Capture 3 portais'],
+        'en': ['Steer your sphere in a giant arena', 'Turbos, ramps and combos', '', 'Effects on every throw', 'Capture 3 portals']}
 ARENA = {l: [float(x) for x in os.environ.get('ARENA_' + l.upper(), DEF[l]).split(',')] for l in ('pt', 'en')}
-END = {'pt': ('Grátis para Android e Windows', 'holobeasts.pages.dev'), 'en': ('Free on Android and Windows', 'holobeasts.pages.dev')}
+END = {'pt': ('Versão 2.2 · Grátis para Android e Windows', 'holobeasts.pages.dev'), 'en': ('Version 2.2 · Free on Android and Windows', 'holobeasts.pages.dev')}
 
 
 def esc(t):
@@ -89,7 +91,8 @@ def build(lang, out):
             A = ARENA[lang]
             for i in range(0, len(A), 2):
                 p = os.path.join(tmp, f'arena{i}.mp4')
-                clip(src, A[i], A[i + 1], (tpt if lang == 'pt' else ten) if i == 0 else '', p)
+                cap = ACAP[lang][i // 2] if i // 2 < len(ACAP[lang]) else ''
+                clip(src, A[i], A[i + 1], cap, p)
                 parts.append(p)
             continue
         p = os.path.join(tmp, take + '.mp4')

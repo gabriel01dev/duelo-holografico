@@ -2,6 +2,7 @@ extends Node3D
 ## Campo de Portais: partida completa contra a IA (arremesso, abertura, batalha e vitória).
 
 const P = preload("res://core/pmatch.gd")
+const Joy = preload("res://core/joy.gd")
 const HELD_S := 0.6
 const CARD_H := 1.4
 
@@ -66,7 +67,15 @@ var ring_target: MeshInstance3D
 var ring_move: MeshInstance3D
 var ring_mat: StandardMaterial3D
 var heroes := {}
-var mstat := {"mg": 0, "sup": 0, "sup9": 0}   # para as missões do passe
+var mstat := {"mg": 0, "sup": 0, "sup9": 0, "combo": 0, "perf": 0}   # para as missões do passe e o resumo
+# treinador das primeiras partidas: 1 mirar · 2 força · 4 guiar · 8 abrir
+var coach_on := false
+var coach_done := 0
+var coach_acc := 0.0
+var coach_end := -1.0
+var coach_aim := Vector2.ZERO
+var h_coach: PanelContainer
+var h_coach_l: Label
 # online
 const RDT := 0.1
 var net := false
@@ -111,6 +120,8 @@ func _ready() -> void:
 	P.set_flip(net and not Net.host)
 	if net:
 		nrng.seed = int(Game.match_cfg.get("seed", 1))
+	var played := int(St.prof.w) + int(St.prof.l) + int(St.prof.ow) + int(St.prof.ol)
+	coach_on = not auto and not net and ((int(St.col.get("coach", 0)) == 0 and played < 4) or Game.arg("coach") != "")
 	if Game.arg("tower") != "":
 		Game.match_cfg = St.tower_cfg(int(Game.arg("tower")))
 	var C: Dictionary = Game.match_cfg
@@ -554,6 +565,8 @@ func judge_ring(R: Dictionary) -> void:
 		R.rec.ev.append([snappedf(R.rt, 0.01), "q", q])
 	var pos: Vector3 = ball.g.position + Vector3(0, 1.0, 0) if ball else Vector3.ZERO
 	if q == 2:
+		if R.side == "p":
+			mstat.perf = int(mstat.perf) + 1
 		banner(Game.L("ABERTURA PERFEITA!", "PERFECT OPEN!"), Color("#7dffa8"))
 		pop3d("+50", pos, Color("#7dffa8"))
 		Sfx.play("ach")
@@ -645,6 +658,7 @@ func _process(dt: float) -> void:
 			else:
 				rot_aim(mv.x * dt * 1.6, mv.y * dt * 9.0)
 	_mouse_frame()
+	_coach_frame(dt)
 	if shot_dirty and t - shot_t > 0.05:
 		shot_dirty = false
 		shot_t = t
@@ -1151,6 +1165,8 @@ func _shard_take(R: Dictionary, H: Dictionary) -> void:
 func _combo(R: Dictionary, at: Vector3) -> void:
 	R.combo = int(R.get("combo", 0)) + 1
 	var c: int = R.combo
+	if R.side == "p":
+		mstat.combo = maxi(int(mstat.combo), c)
 	if h_combo and R.side == "p" and not auto:
 		h_combo.text = "COMBO ×%d" % c
 		h_combo.visible = c >= 2
@@ -2194,6 +2210,68 @@ func _mouse_frame() -> void:
 		Input.mouse_mode = mode
 		_hud_keys()
 
+## treinador: mostra só o próximo passo que falta, conforme o momento da jogada
+func _coach_frame(dt: float) -> void:
+	if not coach_on or h_coach == null:
+		return
+	var txt := ""
+	if coach_end >= 0:
+		txt = Game.L("Mandou bem! Pegue gemas, cristais, rampas e turbos para encher o Poder.", "Nice! Grab gems, crystals, ramps and turbos to fill up Power.")
+		if t > coach_end:
+			coach_on = false
+			St.col.coach = 1
+			St.save()
+	elif M.turn == "p" and phase == "gate" and M.field_slots().is_empty():
+		txt = Game.L("PORTAL: escolha uma casa livre e toque numa carta", "PORTAL: pick a free spot and tap a card")
+	elif M.turn == "p" and phase == "aim" and h_modal.get_child_count() == 0 and M.field_slots().size():
+		if not (coach_done & 1):
+			coach_acc += (aim - coach_aim).length()
+			if coach_acc > 2.5:
+				_coach_ok(1)
+			txt = Game.L("MIRAR: arraste o dedo pela tela", "AIM: drag your finger on the screen") if Game.touch else Game.L("MIRAR: mova o MOUSE (ou A/D, W/S)", "AIM: move the MOUSE (or A/D, W/S)")
+		elif not (coach_done & 2):
+			txt = Game.L("FORÇA: segure ARREMESSAR e solte na zona verde", "POWER: hold THROW and let go in the green zone") if Game.touch else Game.L("FORÇA: segure o CLIQUE e solte na zona verde", "POWER: hold CLICK and let go in the green zone")
+	elif M.turn == "p" and phase == "power":
+		txt = Game.L("Solte quando a barra estiver na zona VERDE!", "Let go when the bar is in the GREEN zone!")
+	elif phase == "roll" and roll != null and roll.side == "p" and roll.ride == null:
+		_coach_ok(2)
+		var R: Dictionary = roll
+		if R.ring_on and not R.pressed and not R.no_open and not (coach_done & 8):
+			txt = Game.L("ABRIR: toque ABRIR quando o anel encostar na esfera!", "OPEN: tap OPEN when the ring touches the sphere!") if Game.touch else Game.L("ABRIR: CLIQUE quando o anel encostar na esfera!", "OPEN: CLICK when the ring touches the sphere!")
+		elif not (coach_done & 4):
+			if ctl_input().length() > 0.3:
+				coach_acc += dt
+				if coach_acc > 0.7:
+					_coach_ok(4)
+			txt = Game.L("GUIAR: use o ANALÓGICO (cima acelera, baixo freia)", "STEER: use the STICK (up = faster, down = brake)") if Game.touch else Game.L("GUIAR: A/D viram · W acelera · S freia", "STEER: A/D turn · W speeds up · S brakes")
+		if R.pressed:
+			_coach_ok(8)
+	coach_aim = aim
+	if coach_done == 15 and coach_end < 0:
+		coach_end = t + 3.5
+	h_coach.visible = txt != ""
+	if txt != "" and h_coach_l.text != txt:
+		h_coach_l.text = txt
+		h_coach.pivot_offset = h_coach.size / 2
+		h_coach.scale = Vector2(1.12, 1.12)
+		h_coach.create_tween().tween_property(h_coach, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	if h_coach.visible:
+		h_coach.modulate.a = 0.85 + 0.15 * sin(t * 6.0)
+
+func _coach_ok(bit: int) -> void:
+	if coach_done & bit:
+		return
+	coach_done |= bit
+	coach_acc = 0.0
+	Sfx.play("holo")
+	if h_coach:
+		var sb: StyleBoxFlat = h_coach.get_theme_stylebox("panel").duplicate()
+		sb.border_color = Color("#7dffa8")
+		h_coach.add_theme_stylebox_override("panel", sb)
+		create_tween().tween_callback(func():
+			if is_instance_valid(h_coach):
+				h_coach.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.05, 0.2, 0.88), UI.CYAN, 18, 3))).set_delay(0.5)
+
 func _hud_keys() -> void:
 	if h_keys == null:
 		return
@@ -2352,6 +2430,23 @@ func _build_hud() -> void:
 	h_spin.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 5))
 	h_spin.add_theme_stylebox_override("fill", UI.box(UI.CYAN, Color(0, 0, 0, 0), 5))
 	h_roll.add_child(h_spin)
+	# painel do treinador (primeiras partidas)
+	h_coach = PanelContainer.new()
+	h_coach.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.05, 0.2, 0.88), UI.CYAN, 18, 3))
+	h_coach.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	h_coach.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	h_coach.offset_top = 118
+	h_coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cv := UI.vbox(2)
+	var ct := UI.label(Game.L("TUTORIAL", "TUTORIAL"), 13, UI.CYAN, "title", 3)
+	ct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(ct)
+	h_coach_l = UI.label("", 22, Color.WHITE, "title", 4)
+	h_coach_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(h_coach_l)
+	h_coach.add_child(cv)
+	h_coach.visible = false
+	hud.add_child(h_coach)
 	h_combo = UI.title("", 26)
 	h_combo.add_theme_color_override("font_color", Color("#ff9bf0"))
 	h_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2971,6 +3066,17 @@ func _result_modal(w: String, rw: Dictionary) -> void:
 		c.add_child(hh)
 		rh.add_child(c)
 	v.add_child(rh)
+	var stt := []
+	if int(mstat.combo) >= 2:
+		stt.append(Game.L("Maior combo ×%d", "Best combo ×%d") % int(mstat.combo))
+	if int(mstat.perf) > 0:
+		stt.append(Game.L("Aberturas perfeitas: %d", "Perfect opens: %d") % int(mstat.perf))
+	if int(rw.get("streak", 0)) >= 2:
+		stt.append(Game.L("SEQUÊNCIA ×%d (+%d no Passe)", "STREAK ×%d (+%d Pass)") % [int(rw.streak), int(rw.get("sbonus", 0))])
+	if stt.size():
+		var sl := UI.label("  ·  ".join(stt), 17, Color("#ff9bf0"), "title", 4)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sl)
 	if rw.get("up", false):
 		var up := UI.label(Game.L("Subiu para o nível %d! Ganhou caixa + 25 cristais.", "Reached level %d! Got a box + 25 crystals.") % int(rw.lv), 18, UI.GOLD, "title", 4)
 		up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

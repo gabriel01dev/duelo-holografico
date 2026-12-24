@@ -1260,7 +1260,8 @@ func open_sphere(u: Dictionary) -> void:
 	await tw(0.18, func(p):
 		bd.top.position.y = p * 0.5
 		bd.top.rotation.x = -p * 1.2
-		bd.gem.position.y = P.BR * 0.98 + p * 0.5
+		bd.gem.scale = Vector3.ONE * (1 + p * 0.6)
+		bd.cmat.emission_energy_multiplier = 1.2 + p * 6
 		bd.bot.position.y = -p * 0.15
 		bd.band.scale = Vector3.ONE * (1 + p * 1.6)
 		bd.bmat.emission_energy_multiplier = 2.2 + p * 4)

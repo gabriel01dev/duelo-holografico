@@ -871,38 +871,37 @@ func make_card(gid: String, owner: String) -> Dictionary:
 ## dois anéis orbitando, faixa e joia. As esferas especiais (Dourada, Arco-íris, Galáxia) mudam o shader.
 const SPHERE_CODE := """
 shader_type spatial;
-render_mode blend_mix, cull_back, depth_draw_opaque, specular_schlick_ggx;
+render_mode cull_back, specular_schlick_ggx;
 uniform vec3 col : source_color = vec3(0.4, 0.8, 1.0);
 uniform float speed = 0.0;
 uniform float mode = 0.0;
 uniform float white = 0.0;
-uniform float base_a = 0.42;
 varying vec3 lp;
 void vertex(){ lp = VERTEX; }
 vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
 float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void fragment(){
 	vec3 n = normalize(lp);
-	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 c = col;
-	if (mode > 1.5 && mode < 2.5) { c = hue(fract(n.y * 0.6 + n.x * 0.4 + TIME * 0.2)); }
+	if (mode > 1.5 && mode < 2.5) { c = hue(fract(n.y * 0.5 + n.x * 0.35 + TIME * 0.15)); }
+	vec3 base = mix(c, vec3(0.95, 0.96, 1.0), white);
+	float metal = (mode > 0.5 && mode < 1.5) ? 1.0 : 0.0;
+	// faixa de brilho que corre pela casca (mais rápida com a velocidade)
 	float lat = asin(clamp(n.y, -1.0, 1.0));
-	float lon = atan(n.z, n.x);
-	float grid = max(smoothstep(0.93, 1.0, abs(sin(lat * 5.0))), smoothstep(0.95, 1.0, abs(sin(lon * 4.0))));
-	float flow = 0.5 + 0.5 * sin(lat * 9.0 - TIME * (3.0 + speed * 0.35));
-	vec3 base = mix(c * 0.28, vec3(0.85, 0.9, 1.0) * 0.55, white);
-	ALBEDO = base;
-	METALLIC = (mode > 0.5 && mode < 1.5) ? 0.95 : 0.25;
-	ROUGHNESS = (mode > 0.5 && mode < 1.5) ? 0.15 : 0.08;
-	vec3 e = c * (grid * (0.7 + flow * 0.9) * (1.3 + speed * 0.06) + fr * (1.1 + speed * 0.09));
-	if (mode > 2.5) {
-		float st = step(0.975, hash(floor(n * 34.0)));
-		e += vec3(0.8, 0.95, 1.0) * st * (1.5 + sin(TIME * 6.0 + hash(floor(n * 34.0)) * 20.0));
-		ALBEDO = mix(vec3(0.05, 0.03, 0.18), base, 0.4);
+	float sheen = smoothstep(0.97, 1.0, sin(lat * 2.0 + n.x * 1.5 - TIME * (1.2 + speed * 0.25)));
+	vec3 e = c * (fr * (0.45 + speed * 0.03)) * (1.0 - white * 0.6) + vec3(1.0) * sheen * 0.18;
+	if (mode > 2.5 && white < 0.5) {
+		float st = step(0.97, hash(floor(n * 30.0)));
+		base = mix(vec3(0.05, 0.03, 0.18), c, 0.25);
+		e += vec3(0.85, 0.95, 1.0) * st * (1.2 + sin(TIME * 5.0 + hash(floor(n * 30.0)) * 20.0));
 	}
-	if (mode > 0.5 && mode < 1.5) { ALBEDO = c * 0.9; }
+	ALBEDO = base;
+	METALLIC = metal * 0.9;
+	ROUGHNESS = mix(0.22, 0.12, metal);
+	CLEARCOAT = 1.0;
+	CLEARCOAT_ROUGHNESS = 0.08;
 	EMISSION = e;
-	ALPHA = clamp(base_a + fr * 0.45 + grid * 0.25 + white * 0.35, 0.0, 1.0);
 }
 """
 static var _sphere_sh: Shader
@@ -918,73 +917,70 @@ func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 		_sphere_sh = Shader.new()
 		_sphere_sh.code = SPHERE_CODE
 	var mode := 1.0 if B.get("metal", 0) else (2.0 if B.get("rainbow", 0) else (3.0 if B.get("stars", 0) else 0.0))
+	# esfera de captura lisa: metade de cima colorida, metade de baixo clara, faixa escura e botão no meio
 	var root := Node3D.new()
 	var spin := Node3D.new()
 	root.add_child(spin)
-	# núcleo do elemento (opaco, brilhando)
-	var core := MeshInstance3D.new()
-	var cs := SphereMesh.new()
-	cs.radius = P.BR * 0.46
-	cs.height = P.BR * 0.92
-	cs.radial_segments = 16
-	cs.rings = 8
-	core.mesh = cs
-	var cmat := Env3D.mat(col.lightened(0.15), 3.2, 0.0, 0.3)
-	core.material_override = cmat
-	spin.add_child(core)
-	# anéis orbitando o núcleo
-	var orb := Node3D.new()
-	spin.add_child(orb)
-	for k in 2:
-		var r := MeshInstance3D.new()
-		var tr := TorusMesh.new()
-		tr.inner_radius = P.BR * (0.62 + k * 0.08)
-		tr.outer_radius = P.BR * (0.66 + k * 0.08)
-		tr.rings = 32
-		tr.ring_segments = 4
-		r.mesh = tr
-		r.rotation = Vector3(0.9 if k == 0 else -0.6, 0, 0.5 if k == 0 else -0.9)
-		r.material_override = Env3D.mat(col.lightened(0.45), 2.6)
-		orb.add_child(r)
-	# casca de vidro holográfico (metade de cima colorida, metade de baixo clara)
-	var ts := SphereMesh.new()
-	ts.radius = P.BR
-	ts.height = P.BR * 2
-	ts.is_hemisphere = true
-	ts.radial_segments = 32
-	ts.rings = 12
+	var hs := SphereMesh.new()
+	hs.radius = P.BR
+	hs.height = P.BR   # meia esfera: altura = raio (senão fica esticada)
+	hs.is_hemisphere = true
+	hs.radial_segments = 48
+	hs.rings = 16
 	var tmat := ShaderMaterial.new()
 	tmat.shader = _sphere_sh
 	tmat.set_shader_parameter("col", col)
 	tmat.set_shader_parameter("mode", mode)
 	var top := MeshInstance3D.new()
-	top.mesh = ts
+	top.mesh = hs
 	top.material_override = tmat
 	spin.add_child(top)
 	var bmat2 := tmat.duplicate() as ShaderMaterial
-	bmat2.set_shader_parameter("white", 0.55)
+	bmat2.set_shader_parameter("white", 1.0)
 	var bot := MeshInstance3D.new()
-	bot.mesh = ts
+	bot.mesh = hs
 	bot.rotation.x = PI
 	bot.material_override = bmat2
 	spin.add_child(bot)
+	# faixa escura no meio (brilha na cor do elemento ao abrir)
 	var band := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = P.BR * 0.97
-	tm.outer_radius = P.BR * 1.07
-	tm.rings = 40
+	tm.inner_radius = P.BR * 0.95
+	tm.outer_radius = P.BR * 1.035
+	tm.rings = 48
+	tm.ring_segments = 8
 	band.mesh = tm
-	var bmat := Env3D.mat(col.lightened(0.3), 2.4)
+	var bmat := Env3D.mat(Color("#1b1a2a"), 0.6, 0.3, 0.35, col)
 	band.material_override = bmat
 	spin.add_child(band)
-	var gem := MeshInstance3D.new()
-	var gs := PrismMesh.new()
-	gs.size = Vector3(0.12, 0.13, 0.12)
-	gem.mesh = gs
-	gem.position.y = P.BR * 0.98
-	gem.material_override = Env3D.mat(Color.WHITE, 3.5)
+	# botão central (na frente): aro escuro + botão claro com luz do elemento
+	var gem := Node3D.new()
+	gem.position = Vector3(0, 0, P.BR * 0.97)
+	gem.rotation.x = PI / 2
 	spin.add_child(gem)
-	var gl := Env3D.glow(col, 1.6, 0.55)
+	var rim := MeshInstance3D.new()
+	var rc := CylinderMesh.new()
+	rc.top_radius = P.BR * 0.34
+	rc.bottom_radius = P.BR * 0.34
+	rc.height = P.BR * 0.12
+	rc.radial_segments = 32
+	rim.mesh = rc
+	rim.material_override = Env3D.mat(Color("#1b1a2a"), 0.0, 0.3, 0.35)
+	gem.add_child(rim)
+	var core := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = P.BR * 0.21
+	bc.bottom_radius = P.BR * 0.23
+	bc.height = P.BR * 0.16
+	bc.radial_segments = 32
+	core.mesh = bc
+	core.position.y = P.BR * 0.03
+	var cmat := Env3D.mat(Color(0.96, 0.97, 1.0), 1.2, 0.1, 0.2, col.lightened(0.3))
+	core.material_override = cmat
+	gem.add_child(core)
+	var orb := Node3D.new()   # (compatibilidade com quem gira "orb")
+	spin.add_child(orb)
+	var gl := Env3D.glow(col, 1.3, 0.35)
 	root.add_child(gl)
 	return {"g": root, "spin": spin, "top": top, "bot": bot, "band": band, "bmat": bmat, "gem": gem, "glow": gl, "col": col,
 		"core": core, "cmat": cmat, "orb": orb, "shell": [tmat, bmat2]}
@@ -995,11 +991,11 @@ static func sphere_speed(bd: Dictionary, sp: float, dt: float) -> void:
 		return
 	for m in bd.shell:
 		(m as ShaderMaterial).set_shader_parameter("speed", sp)
-	(bd.cmat as StandardMaterial3D).emission_energy_multiplier = 3.2 + sp * 0.12
+	(bd.cmat as StandardMaterial3D).emission_energy_multiplier = 1.2 + sp * 0.12
 	(bd.orb as Node3D).rotate_y(dt * (2.0 + sp * 0.5))
 	var g: Sprite3D = bd.glow
-	g.pixel_size = (1.6 + minf(sp, 20.0) * 0.07) / 128.0
-	Env3D.set_glow_alpha(g, 0.55 + minf(sp, 20.0) * 0.015)
+	g.pixel_size = (1.3 + minf(sp, 20.0) * 0.06) / 128.0
+	Env3D.set_glow_alpha(g, 0.35 + minf(sp, 20.0) * 0.015)
 
 # =========================================================
 func _process(dt: float) -> void:

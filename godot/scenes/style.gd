@@ -87,15 +87,26 @@ func _balls(c: VBoxContainer) -> void:
 	stage.visible = true
 	var cur := str(St.ball().c)
 	_show_ball(cur)
-	c.add_child(UI.label(Game.L("A cor da sua esfera no Campo de Portais. \"Elemento\" usa a cor da criatura arremessada.", "Your sphere color on the Portal Field. \"Element\" uses the thrown creature's color."), 15, Color(1, 1, 1, 0.75)))
-	var g := grid(c, 3 if Game.portrait else 4, 10)
+	var il := UI.label(Game.L("A sua esfera no Campo de Portais. \"Elemento\" usa a cor da criatura arremessada. As \"com efeito\" mudam a física (liberam por nível ou na Loja).", "Your sphere on the Portal Field. \"Element\" uses the thrown creature's color. The ones \"with effects\" change the physics (unlock by level or in the Shop)."), 15, Color(1, 1, 1, 0.75))
+	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(il)
 	var bw := floorf((pw(760) - 50) / 3.0) if Game.portrait else 170.0
+	var g: GridContainer = null
+	var sec := -1
 	for B in Data.BALLS:
 		var id: String = B.id
+		var fxs := 1 if B.has("fx") else 0
+		if fxs != sec:
+			# seções: acabamentos (só cor) e esferas com efeito próprio
+			sec = fxs
+			if fxs == 1:
+				var hl := UI.label(Game.L("Esferas com efeito", "Spheres with effects"), 20, UI.YEL, "title", 3)
+				c.add_child(hl)
+			g = grid(c, 3 if Game.portrait else 4, 10)
 		var req := St.ball_req(id)
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(bw, 120)
+		b.custom_minimum_size = Vector2(bw, 165 if B.has("fx") else 120)
 		for k in ["normal", "hover", "pressed"]:
 			var sb := UI.box(Color("#1a2266"), UI.YEL if id == cur else Color(1, 1, 1, 0.2), 14, 4 if id == cur else 2, 4)
 			b.add_theme_stylebox_override(k, sb)
@@ -119,6 +130,14 @@ func _balls(c: VBoxContainer) -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(l)
+		if B.has("d"):
+			# esfera com mecânica própria: mostra o efeito
+			var dl := UI.label("⚡ " + St.L(B.d) if B.get("fx", "") == "eletrica" else St.L(B.d), 12, Color("#9ff7e4"))
+			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dl.custom_minimum_size.x = bw - 14
+			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(dl)
 		if req != "":
 			var rl := UI.label(req, 12, Color(1, 1, 1, 0.6))
 			rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

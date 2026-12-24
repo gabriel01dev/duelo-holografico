@@ -589,11 +589,13 @@ func hand_pos(side: String) -> Vector3:
 func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary, rp = null) -> void:
 	var st: Vector2 = P.START[side]
 	var k := P.kin(u.cid, S)
+	var bid := ball_id(side)
+	k.fx = Data.ball_fx(bid)
 	var h: Beast = heroes[side]
 	h.rotation.y = th
 	if ball:
 		ball.g.queue_free()
-	ball = W.make_sphere(u.cid, str(St.ball().c) if side == "p" else (str(Game.match_cfg.get("foe_ball", "el")) if net else "el"))
+	ball = W.make_sphere(u.cid, bid)
 	add_child(ball.g)
 	ball.g.scale = Vector3.ONE * HELD_S
 	ball.g.position = hand_pos(side)
@@ -622,7 +624,7 @@ func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary, r
 	var b := P.mk_ball(k, st, th, p * k.vmax, side)
 	roll = {"b": b, "k": k, "side": side, "u": u, "pressed": false, "q": 0, "ring_on": false, "ring_s": 2.4,
 		"impact": S.impact, "y": P.BR + 0.45, "vy": -3.2, "bn": 0, "spin": P.SPIN if side == "p" and not auto else 0.0,
-		"tr": 0.0, "gem": 0, "v0": max(0.1, p * k.vmax), "no_open": false, "dmg": 0, "ride": null, "ai_at": -1.0, "rt": 0.0}
+		"tr": 0.0, "gem": 0, "v0": max(0.1, p * k.vmax), "no_open": false, "dmg": 0, "ride": null, "ai_at": -1.0, "rt": 0.0, "fx": str(k.fx), "fx_t": 0.0}
 	if net and side == "p":
 		roll.rec = {"p": [], "n": 0, "ev": [], "u": M.units.p.find(u), "sh": maxi(0, P.SHOTS.find(S)), "th": th, "pw": p, "tg": lock, "ax": aim.x, "az": aim.y}
 	if rp != null:
@@ -636,6 +638,14 @@ func do_throw(side: String, u: Dictionary, th: float, p: float, S: Dictionary, r
 	if R.has("rec"):
 		_net_send_throw(R)
 	await after_roll(R)
+
+## esfera usada por cada lado (St.ball() do jogador; a do rival vem do online, da partida ou de --fball)
+func ball_id(side: String) -> String:
+	if side == "p":
+		return Game.arg("ball", str(St.ball().c))
+	if net:
+		return str(Game.match_cfg.get("foe_ball", "el"))
+	return Game.arg("fball", str(Game.match_cfg.get("foe_ball", "el")))
 
 func _process(dt: float) -> void:
 	t += dt
@@ -714,6 +724,7 @@ func _roll_frame(dt: float) -> void:
 			elif c.y < -0.3 and randf() < dt * 14:
 				Env3D.burst(self, Vector3(b.x, 0.05, b.z), Color("#ffb547"), 2, 1.0, 0.4, 2.0, 0.4)
 	drag_steer *= pow(0.004, dt)
+	_ball_fx_frame(R, dt)
 	var n: int = max(1, ceili(dt / (1.0 / 120.0)))
 	var h0 := b.hit
 	for i in n:
@@ -798,6 +809,9 @@ func _roll_frame(dt: float) -> void:
 
 func _roll_event(R: Dictionary, e: Dictionary) -> void:
 	var b: PMatch.Ball = R.b
+	if auto and e.t in ["wall", "ghost", "zap"] or (auto and e.t == "hit" and e.has("push")):
+		print("FX %s %s %s" % [R.side, R.fx, e.t])
+		_test_shot("fxshot", 0.12)
 	var at := Vector3(b.x, P.RAMP_H + 0.1, b.z)
 	match e.t:
 		"jump":
@@ -849,15 +863,87 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 				pop3d(Game.L("RICOCHETE +", "BOUNCE +") + str(P.BUMP_V), bp + Vector3(0, 1.1, 0), Color("#ff9bf0"))
 		"hit":
 			_on_direct_hit(R, e)
+		"wall":
+			# Quicante: ricochete forte na parede
+			Sfx.play("move")
+			Env3D.burst(self, Vector3(b.x, 0.4, b.z), Color("#2fe3c0"), 16, 3.5)
+			Env3D.shock(self, Vector3(b.x, 0.06, b.z), Color("#2fe3c0"), 1.4, 0.3)
+			R.vy = max(R.vy, 2.6)
+			pop3d(Game.L("BOING!", "BOING!"), Vector3(b.x, 1.3, b.z), Color("#2fe3c0"))
+		"ghost":
+			# Fantasma: atravessa o primeiro obstáculo
+			Sfx.play("launch")
+			Env3D.burst(self, Vector3(b.x, 0.5, b.z), Color("#b7a6ff"), 22, 2.6, 0.8, -1.0, 0.9)
+			Env3D.shock(self, Vector3(b.x, 0.06, b.z), Color("#b7a6ff"), 1.6, 0.4)
+			pop3d(Game.L("ATRAVESSOU!", "PHASED!"), Vector3(b.x, 1.4, b.z), Color("#d6ccff"))
+			R.fx_t = 0.6
+		"zap":
+			# Elétrica: criatura aliada carrega a esfera (+Poder)
+			var zu: Dictionary = e.u
+			Sfx.play("ach")
+			R.gem += P.ZAP_V
+			_combo(R, Vector3(b.x, 0.6, b.z))
+			_bonus_hud(R)
+			if zu.get("pos") != null:
+				var zp := Vector3(zu.pos.x, 1.0, zu.pos.y)
+				for k in 3:
+					Env3D.bolt(self, zp, Vector3(b.x, 0.35, b.z), Color("#ffe45a"), 0.3)
+				Env3D.burst(self, zp, Color("#ffe45a"), 14, 2.4)
+			Env3D.burst(self, Vector3(b.x, 0.4, b.z), Color("#fff3a0"), 18, 3.0)
+			pop3d("⚡ +%d" % P.ZAP_V, Vector3(b.x, 1.5, b.z), Color("#ffe45a"))
+			if R.side == "p":
+				msg(Game.L("%s carregou a esfera elétrica: +%d de Poder!" % [Data.cname(zu.cid), P.ZAP_V], "%s charged the electric sphere: +%d Power!" % [Data.cname(zu.cid), P.ZAP_V]))
+
+## teste: --fxshot=arquivo.png / --rollshot=arquivo.png salvam a tela no 1º efeito / no meio do 1º arremesso
+var _shots_done := {}
+func _test_shot(key: String, delay: float) -> void:
+	var f := Game.arg(key)
+	if f == "" or _shots_done.has(key):
+		return
+	_shots_done[key] = true
+	await get_tree().create_timer(delay).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(f)
+	print("SHOT ", f)
+
+## efeitos contínuos das esferas especiais enquanto rolam
+func _ball_fx_frame(R: Dictionary, dt: float) -> void:
+	if ball == null or R.fx == "":
+		return
+	R.rt2 = float(R.get("rt2", 0.0)) + dt
+	if R.side == "p" and R.rt2 > 0.7:
+		_test_shot("rollshot", 0.0)
+	var b: PMatch.Ball = R.b
+	var sp := b.speed()
+	var at: Vector3 = ball.g.position
+	match R.fx:
+		"eletrica":
+			if randf() < dt * (4.0 + sp * 0.6):
+				Env3D.bolt(self, at, at + Vector3(randf_range(-0.9, 0.9), randf_range(-0.2, 0.7), randf_range(-0.9, 0.9)), Color("#ffe45a"), 0.12, 5, 0.18)
+		"fantasma":
+			R.fx_t = maxf(0.0, R.fx_t - dt)
+			ball.g.scale = Vector3.ONE * (1.0 + R.fx_t * 0.3)
+			if randf() < dt * 6.0 and sp > 0.5:
+				Env3D.burst(self, at, Color("#b7a6ff"), 2, 0.4, 0.3, -0.6, 0.7)
+		"pesada":
+			if sp > 3.0 and randf() < dt * 10.0:
+				Env3D.burst(self, Vector3(at.x, 0.05, at.z), Color("#c8cfdf"), 2, 1.0, 0.2, 3.0, 0.4)
+		"quica":
+			if randf() < dt * 5.0 and sp > 1.0:
+				Env3D.burst(self, at, Color("#2fe3c0"), 1, 0.6, 0.4, 1.0, 0.5)
 
 func _on_direct_hit(R: Dictionary, e: Dictionary) -> void:
 	var u: Dictionary = e.u
 	if u.state != "field" or u.pos == null:
 		return
-	var dmg := P.hit_damage(u, e.v, int(R.k.st.vel)) if not e.has("fix") else int(e.fix)
+	var heavy: bool = R.get("fx", "") == "pesada"
+	var dmg := P.hit_damage(u, e.v * (P.PESADA_DMG if heavy else 1.0), int(R.k.st.vel)) if not e.has("fix") else int(e.fix)
+	var push: Vector2 = e.get("push", Vector2.ZERO)
 	if R.has("rec"):
 		var us: String = "p" if M.units.p.has(u) else "a"
-		R.rec.ev.append([snappedf(R.rt, 0.01), "x", us, M.units[us].find(u), dmg])
+		R.rec.ev.append([snappedf(R.rt, 0.01), "x", us, M.units[us].find(u), dmg, snappedf(push.x, 0.01), snappedf(push.y, 0.01)])
+	if push != Vector2.ZERO:
+		_push_unit(u, push)
 	M.dmg_d[R.side] += dmg
 	u.dmg += dmg
 	R.no_open = true
@@ -878,7 +964,9 @@ func _on_direct_hit(R: Dictionary, e: Dictionary) -> void:
 	var nm := Data.cname(u.cid)
 	msg(Game.L("%s perdeu %d de Poder! Mas esta esfera ficou sem bônus de abertura." % [nm, dmg], "%s lost %d Power! But this sphere has no opening bonus." % [nm, dmg]) if R.side == "p" else Game.L("O rival acertou %s em cheio: −%d de Poder!" % [nm, dmg], "The rival hit %s directly: −%d Power!" % [nm, dmg]))
 	var md: Beast = u.node
-	if md:
+	if md and push != Vector2.ZERO:
+		md.once("hit")
+	elif md:
 		md.once("hit")
 		var p0 := md.position
 		var b: PMatch.Ball = R.b
@@ -892,6 +980,24 @@ func _on_direct_hit(R: Dictionary, e: Dictionary) -> void:
 			md.position = Vector3(p0.x - kx * kk + sin(p * 40) * 0.05 * (1 - p), p0.y, p0.z - kz * kk))
 	set_label(u)
 	_hud_tray()
+
+## Esfera Pesada: empurra a criatura rival (sem sair da carta portal dela)
+func _push_unit(u: Dictionary, push: Vector2) -> void:
+	var to := P.push_to(u, push)
+	var from: Vector2 = u.pos
+	u.pos = to
+	var md: Beast = u.node
+	Env3D.shock(self, Vector3(from.x, 0.06, from.y), Color("#c8cfdf"), 2.2, 0.4)
+	Env3D.burst(self, Vector3(from.x, 0.2, from.y), Color("#c8cfdf"), 20, 3.0, 0.2, 3.0, 0.6)
+	pop3d(Game.L("EMPURRÃO!", "SHOVE!"), Vector3(to.x, 2.0, to.y), Color("#dfe6f5"))
+	if md:
+		var y0 := md.position.y
+		tw(0.45, func(p):
+			if not is_instance_valid(md):
+				return
+			var q: float = 1.0 - pow(1.0 - p, 3.0)
+			var f2 := from.lerp(to, q)
+			md.position = Vector3(f2.x, y0, f2.y))
 
 func _bonus_hud(R: Dictionary) -> void:
 	h_bonus.text = "+%d" % R.gem
@@ -3391,6 +3497,11 @@ func _rec_ev(R: Dictionary, e: Dictionary) -> void:
 			R.rec.ev.append([t2, "turbo", int(e.i)])
 		"bump":
 			R.rec.ev.append([t2, "bump", int(e.i), 1 if e.first else 0])
+		"wall", "ghost":
+			R.rec.ev.append([t2, e.t])
+		"zap":
+			var zs: String = str(e.u.side)
+			R.rec.ev.append([t2, "zap", zs, M.units[zs].find(e.u)])
 
 func _net_send_throw(R: Dictionary) -> void:
 	_rec_push(R)
@@ -3527,7 +3638,17 @@ func _rep_event(R: Dictionary, ev: Array) -> void:
 			var us := "a" if str(at.call(2)) == "p" else "p"
 			var ix := int(at.call(3))
 			if ix >= 0 and ix < M.units[us].size():
-				_on_direct_hit(R, {"t": "hit", "u": M.units[us][ix], "v": 0.0, "fix": maxi(0, int(at.call(4)))})
+				var xe := {"t": "hit", "u": M.units[us][ix], "v": 0.0, "fix": maxi(0, int(at.call(4)))}
+				if float(at.call(5)) != 0.0 or float(at.call(6)) != 0.0:
+					xe.push = Vector2(-float(at.call(5)), -float(at.call(6)))
+				_on_direct_hit(R, xe)
+		"wall", "ghost":
+			_roll_event(R, {"t": str(at.call(1))})
+		"zap":
+			var zs := "a" if str(at.call(2)) == "p" else "p"
+			var zi := int(at.call(3))
+			if zi >= 0 and zi < M.units[zs].size():
+				_roll_event(R, {"t": "zap", "u": M.units[zs][zi]})
 		"s":
 			for H in shards:
 				if int(H.id) == int(at.call(2)) and H.dead <= 0 and not H.gone:

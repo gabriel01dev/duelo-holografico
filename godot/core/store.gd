@@ -394,6 +394,10 @@ func ball_req(id: String) -> String:
 			return cos_req({"wins": 20})
 		"galaxia":
 			return cos_req({"pass": 15})
+	var B := Data.ball_def(id)
+	if B.has("lv"):
+		var r := cos_req({"lv": int(B.lv)})
+		return r + (Game.L(" ou Loja", " or Shop") if r != "" else "")
 	return ""
 
 func set_ball(id: String) -> void:

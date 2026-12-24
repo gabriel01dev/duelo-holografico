@@ -891,20 +891,38 @@ void fragment(){
 	float lat = asin(clamp(n.y, -1.0, 1.0));
 	float sheen = smoothstep(0.97, 1.0, sin(lat * 2.0 + n.x * 1.5 - TIME * (1.2 + speed * 0.25)));
 	vec3 e = c * (fr * (0.45 + speed * 0.03)) * (1.0 - white * 0.6) + vec3(1.0) * sheen * 0.18;
-	if (mode > 2.5 && white < 0.5) {
+	if (mode > 2.5 && mode < 3.5 && white < 0.5) {
 		float st = step(0.97, hash(floor(n * 30.0)));
 		base = mix(vec3(0.05, 0.03, 0.18), c, 0.25);
 		e += vec3(0.85, 0.95, 1.0) * st * (1.2 + sin(TIME * 5.0 + hash(floor(n * 30.0)) * 20.0));
 	}
+	float rough = mix(0.22, 0.12, metal);
+	if (mode > 3.5 && mode < 4.5 && white < 0.5) {
+		// Elétrica: raio em zigue-zague escuro ao redor da metade de cima
+		float a = atan(n.z, n.x) / 6.2831853;
+		float zz = abs(fract(a * 7.0) - 0.5) * 2.0;
+		float ln = 0.42 + zz * 0.28;
+		float k = 1.0 - smoothstep(0.045, 0.07, abs(n.y - ln));
+		base = mix(base, vec3(0.08, 0.06, 0.12), k);
+		e += c * (1.0 - k) * (0.25 + 0.2 * sin(TIME * 9.0 + a * 40.0));
+	}
+	if (mode > 4.5) {
+		// Quicante: borracha com listras
+		rough = 0.55;
+		float k2 = step(0.5, fract(n.y * 3.2 + 0.25));
+		base = mix(base, base * 0.72, k2 * (1.0 - white * 0.5));
+	}
 	ALBEDO = base;
-	METALLIC = metal * 0.9;
-	ROUGHNESS = mix(0.22, 0.12, metal);
-	CLEARCOAT = 1.0;
+	METALLIC = metal * 0.9 * (1.0 - white * 0.5);
+	ROUGHNESS = rough;
+	CLEARCOAT = (mode > 4.5) ? 0.2 : 1.0;
 	CLEARCOAT_ROUGHNESS = 0.08;
 	EMISSION = e;
+	GHOST_ALPHA
 }
 """
 static var _sphere_sh: Shader
+static var _ghost_sh: Shader
 
 func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 	var col: Color = Data.el_color(cid)
@@ -915,8 +933,18 @@ func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 			col = Color(x.c)
 	if _sphere_sh == null:
 		_sphere_sh = Shader.new()
-		_sphere_sh.code = SPHERE_CODE
+		_sphere_sh.code = SPHERE_CODE.replace("GHOST_ALPHA", "")
+		_ghost_sh = Shader.new()
+		_ghost_sh.code = SPHERE_CODE.replace("render_mode cull_back,", "render_mode blend_mix, depth_draw_always, cull_back,").replace("GHOST_ALPHA", "ALPHA = 0.32 + fr * 0.6;")
 	var mode := 1.0 if B.get("metal", 0) else (2.0 if B.get("rainbow", 0) else (3.0 if B.get("stars", 0) else 0.0))
+	var fx := str(B.get("fx", ""))
+	match fx:
+		"pesada":
+			mode = 1.0
+		"eletrica":
+			mode = 4.0
+		"quica":
+			mode = 5.0
 	# esfera de captura lisa: metade de cima colorida, metade de baixo clara, faixa escura e botão no meio
 	var root := Node3D.new()
 	var spin := Node3D.new()
@@ -928,7 +956,7 @@ func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 	hs.radial_segments = 48
 	hs.rings = 16
 	var tmat := ShaderMaterial.new()
-	tmat.shader = _sphere_sh
+	tmat.shader = _ghost_sh if fx == "fantasma" else _sphere_sh
 	tmat.set_shader_parameter("col", col)
 	tmat.set_shader_parameter("mode", mode)
 	var top := MeshInstance3D.new()
@@ -980,10 +1008,71 @@ func make_sphere(cid: String, bid: String = "el") -> Dictionary:
 	gem.add_child(core)
 	var orb := Node3D.new()   # (compatibilidade com quem gira "orb")
 	spin.add_child(orb)
+	_sphere_extra(fx, spin, col, band, bmat)
 	var gl := Env3D.glow(col, 1.3, 0.35)
 	root.add_child(gl)
 	return {"g": root, "spin": spin, "top": top, "bot": bot, "band": band, "bmat": bmat, "gem": gem, "glow": gl, "col": col,
 		"core": core, "cmat": cmat, "orb": orb, "shell": [tmat, bmat2]}
+
+## peças extras das esferas com mecânica própria (Data.FX_BALLS)
+func _sphere_extra(fx: String, spin: Node3D, col: Color, band: MeshInstance3D, bmat: StandardMaterial3D) -> void:
+	match fx:
+		"quica":
+			# dois anéis de borracha (parecem molas) acima e abaixo da faixa
+			for y in [0.52, -0.52]:
+				var r := MeshInstance3D.new()
+				var tm := TorusMesh.new()
+				var rr: float = P.BR * sqrt(1.0 - y * y)
+				tm.inner_radius = rr * 0.97
+				tm.outer_radius = rr * 1.05
+				tm.rings = 40
+				tm.ring_segments = 6
+				r.mesh = tm
+				r.position.y = P.BR * y
+				r.material_override = Env3D.mat(Color.WHITE, 0.8, 0.0, 0.6, col)
+				spin.add_child(r)
+		"pesada":
+			# faixa grossa de aço com rebites
+			band.scale = Vector3(1.04, 2.2, 1.04)
+			bmat.albedo_color = Color("#3a3f4d")
+			bmat.metallic = 0.9
+			for i in range(1, 10):   # i = 0 é o lugar do botão
+				var a := TAU * i / 10.0
+				var rv := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = P.BR * 0.07
+				sm.height = P.BR * 0.14
+				sm.radial_segments = 10
+				sm.rings = 5
+				rv.mesh = sm
+				rv.position = Vector3(sin(a), 0, cos(a)) * P.BR * 1.06
+				rv.material_override = Env3D.mat(Color("#c9cfdc"), 0.0, 0.95, 0.25)
+				spin.add_child(rv)
+		"fantasma":
+			# núcleo de luz que aparece através da casca transparente
+			var c := MeshInstance3D.new()
+			var sm2 := SphereMesh.new()
+			sm2.radius = P.BR * 0.45
+			sm2.height = P.BR * 0.9
+			c.mesh = sm2
+			c.material_override = Env3D.mat(Color("#efeaff"), 3.0, 0.0, 0.5, col)
+			spin.add_child(c)
+			bmat.albedo_color = Color(0.3, 0.25, 0.5, 0.5)
+			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		"eletrica":
+			# duas antenas no topo
+			for sx in [-1.0, 1.0]:
+				var an := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.0
+				cm.bottom_radius = P.BR * 0.09
+				cm.height = P.BR * 0.5
+				cm.radial_segments = 8
+				an.mesh = cm
+				an.position = Vector3(sx * P.BR * 0.42, P.BR * 0.98, 0)
+				an.rotation.z = -sx * 0.45
+				an.material_override = Env3D.mat(Color("#fff3a0"), 2.0, 0.2, 0.3, col)
+				spin.add_child(an)
 
 ## velocidade da esfera nos efeitos (brilho, linhas de energia, núcleo)
 static func sphere_speed(bd: Dictionary, sp: float, dt: float) -> void:

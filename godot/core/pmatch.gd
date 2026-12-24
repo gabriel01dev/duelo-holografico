@@ -37,6 +37,13 @@ const TURBO_DV := 5.5
 const TURBO_V := 5
 const BUMP_V := 5
 const HIT_MAX := 120
+# esferas com mecânica própria (Data.FX_BALLS)
+const QUICA_WALL := 0.97                     # Quicante: guarda quase toda a velocidade na parede (normal 0.68)
+const QUICA_BUMP := 1.18                     # Quicante: ricochete mais forte nos pinos
+const PESADA_PUSH := 1.1                     # Pesada: empurrão máximo na criatura rival (m)
+const PESADA_DMG := 1.25                     # Pesada: batida direta mais forte
+const ZAP_R := 1.6                           # Elétrica: distância extra até a criatura aliada
+const ZAP_V := 10                            # Elétrica: Poder ganho por criatura aliada
 
 static var SLOTS: Array[Vector2] = []
 const DUEL := {"p": Vector2(-0.9, 12.6 * S), "a": Vector2(0.9, -12.6 * S)}
@@ -259,6 +266,11 @@ class Ball:
 	var ride_hit := false
 	var hit := 0
 	var hit_u: Array = []
+	var fx := ""                   # mecânica da esfera: quica, pesada, fantasma, eletrica
+	var ghost := 1                 # Fantasma: atravessa 1 obstáculo
+	var ghost_o := ""              # obstáculo que está sendo atravessado
+	var ghost_in := false
+	var zap: Array = []            # Elétrica: criaturas aliadas que já deram Poder
 
 	func speed() -> float:
 		return sqrt(vx * vx + vz * vz)
@@ -280,6 +292,7 @@ static func mk_ball(k: Dictionary, start: Vector2, th: float, v: float, side: St
 	b.bounce = k.bounce
 	b.st = k.st
 	b.side = side
+	b.fx = str(k.get("fx", ""))
 	return b
 
 static func wrap_a(a: float) -> float:
@@ -310,7 +323,7 @@ func obstacles() -> Array:
 	for s in ["p", "a"]:
 		for u in units[s]:
 			if u.state == "field" and u.pos != null:
-				o.append({"x": u.pos.x, "z": u.pos.y, "r": 0.55 * float(u.scale), "u": u})
+				o.append({"x": u.pos.x, "z": u.pos.y, "r": 0.55 * float(u.scale), "u": u, "k": "%s%d" % [s, units[s].find(u)]})
 	return o
 
 func titan_exit(b: Ball) -> void:
@@ -332,7 +345,28 @@ func titan_exit(b: Ball) -> void:
 	b.rode = true
 	b.ride_hit = true
 
+## Fantasma: true = esta colisão é ignorada (atravessa o primeiro obstáculo)
+static func _ghost_pass(b: Ball, key: String) -> bool:
+	if b.fx != "fantasma":
+		return false
+	if b.ghost_o == key:
+		b.ghost_in = true
+		return true
+	if b.ghost > 0:
+		b.ghost = 0
+		b.ghost_o = key
+		b.ghost_in = true
+		b.ev.append({"t": "ghost", "k": key})
+		return true
+	return false
+
 func step_ball(b: Ball, dt: float, obs: Array) -> void:
+	b.ghost_in = false
+	_step(b, dt, obs)
+	if not b.ghost_in:
+		b.ghost_o = ""
+
+func _step(b: Ball, dt: float, obs: Array) -> void:
 	var sp := b.speed()
 	if sp < 0.04:
 		b.vx = 0
@@ -431,6 +465,8 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			var rr := BUMP_R + BR
 			if d >= rr or d < 1e-4:
 				continue
+			if _ghost_pass(b, "b%d" % i):
+				continue
 			var nx := dx / d
 			var nz := dz / d
 			var vn := b.vx * nx + b.vz * nz
@@ -442,6 +478,8 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			b.vz -= 2 * vn * nz
 			var s0: float = max(0.0001, b.speed())
 			var s4: float = min(max(s0 * 1.08, s0 + 1.6), b.vmax)
+			if b.fx == "quica":
+				s4 = min(s4 * QUICA_BUMP, b.vmax * 1.1)
 			b.vx *= s4 / s0
 			b.vz *= s4 / s0
 			var first2 := not (b.bb & (1 << i))
@@ -458,9 +496,12 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 		if dd > 0:
 			b.vx -= 2 * dd * nx2
 			b.vz -= 2 * dd * nz2
-			b.vx *= 0.68
-			b.vz *= 0.68
+			var keep := QUICA_WALL if b.fx == "quica" else 0.68
+			b.vx *= keep
+			b.vz *= keep
 			b.hit += 1
+			if b.fx == "quica":
+				b.ev.append({"t": "wall", "v": b.speed()})
 		b.x = nx2 * WALL
 		b.z = nz2 * WALL
 	if not in_air:
@@ -469,6 +510,14 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 			var dz3: float = b.z - o.z
 			var d3 := sqrt(dx3 * dx3 + dz3 * dz3)
 			var mn: float = o.r + BR
+			# Elétrica: passar perto de uma criatura aliada dá Poder (uma vez por criatura)
+			if b.fx == "eletrica" and b.side != "" and o.u.side == b.side and d3 < mn + ZAP_R:
+				var zk: String = str(o.get("k", ""))
+				if not b.zap.has(zk):
+					b.zap.append(zk)
+					b.ev.append({"t": "zap", "u": o.u})
+			if d3 < mn and d3 > 1e-4 and _ghost_pass(b, str(o.get("k", "o"))):
+				continue
 			if d3 < mn and d3 > 1e-4:
 				var nx3 := dx3 / d3
 				var nz3 := dz3 / d3
@@ -477,13 +526,21 @@ func step_ball(b: Ball, dt: float, obs: Array) -> void:
 				var vn3 := b.vx * nx3 + b.vz * nz3
 				if vn3 < 0:
 					var ou: Dictionary = o.u
+					var heavy := b.fx == "pesada"
 					if b.side != "" and ou.side != b.side and -vn3 > 1.0 and not b.hit_u.any(func(h): return h.u == ou):
 						b.hit_u.append({"u": ou, "v": -vn3})
-						b.ev.append({"t": "hit", "u": ou, "v": -vn3})
-					b.vx -= (1 + b.bounce) * vn3 * nx3
-					b.vz -= (1 + b.bounce) * vn3 * nz3
-					b.vx *= 0.85
-					b.vz *= 0.85
+						var he := {"t": "hit", "u": ou, "v": -vn3}
+						if heavy:
+							# Pesada: empurra a criatura rival na direção do choque
+							var pm: float = clampf(-vn3 * 0.14, 0.3, PESADA_PUSH)
+							he.push = Vector2(-nx3, -nz3) * pm
+						b.ev.append(he)
+					var bnc: float = b.bounce * (0.35 if heavy else (1.15 if b.fx == "quica" else 1.0))
+					b.vx -= (1 + bnc) * vn3 * nx3
+					b.vz -= (1 + bnc) * vn3 * nz3
+					var kp := 0.93 if heavy else 0.85
+					b.vx *= kp
+					b.vz *= kp
 					b.hit += 1
 
 func simulate(k: Dictionary, start: Vector2, th: float, v: float, obs: Array, pts = null, no_ride: bool = false, side: String = "") -> Ball:
@@ -525,6 +582,16 @@ static func assist_pow(cid: String, shot: Dictionary, sol_p: float, p: float) ->
 
 static func ring_win(st: Dictionary) -> float:
 	return 0.16 + 0.025 * float(st.pre)
+
+## empurrão da Esfera Pesada: a criatura anda até PESADA_PUSH, sem sair da própria carta portal
+static func push_to(u: Dictionary, push: Vector2) -> Vector2:
+	var p: Vector2 = u.pos + push
+	var si := int(u.get("slot", -1))
+	if si >= 0 and si < SLOTS.size():
+		var S2: Vector2 = SLOTS[si]
+		p.x = clampf(p.x, S2.x - CW * 0.5, S2.x + CW * 0.5)
+		p.y = clampf(p.y, S2.y - CD * 0.5, S2.y + CD * 0.5)
+	return p
 
 static func hit_damage(u: Dictionary, v: float, vel: int) -> int:
 	var floor_v := roundi(Data.gpow(u.cid) * 0.3)

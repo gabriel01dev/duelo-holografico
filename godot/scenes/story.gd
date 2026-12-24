@@ -1696,14 +1696,17 @@ func _open_shop(msg: String = "") -> void:
 				row.call(Data.cname(id), "%d %s · %s" % [Data.gpow(id), Game.L("Poder", "Power"), "/".join(Data.els(id).map(func(e): return Data.eln(e)))], mon_price(id), false, func(): _buy_mon(cid), Game.L("Já tem", "Owned") if have else "")
 		"balls":
 			v.add_child(UI.label(Game.L("Acabamentos especiais para a sua esfera. Também valem no Campo de Portais.", "Special finishes for your sphere. They also work on the Portal Field."), 14, Color(1, 1, 1, 0.75)))
-			for bs in BALL_SHOP:
+			var shop_list: Array = BALL_SHOP.duplicate()
+			for X in Data.FX_BALLS:
+				shop_list.append([X.id, int(X.price)])
+			for bs in shop_list:
 				var id: String = bs[0]
 				var B: Dictionary = {}
 				for x in Data.BALLS:
 					if x.id == id:
 						B = x
 				var own: bool = St.ball().own.has(id)
-				row.call(St.L(B.get("n", [id, id])), Game.L("Em uso", "In use") if St.ball().c == id else "", int(bs[1]), false, func(): _buy_ball(id, int(bs[1])), Game.L("Sua", "Yours") if own else "")
+				row.call(St.L(B.get("n", [id, id])), Game.L("Em uso", "In use") if St.ball().c == id else (St.L(B.d) if B.has("d") else ""), int(bs[1]), false, func(): _buy_ball(id, int(bs[1])), Game.L("Sua", "Yours") if own else "")
 
 func _buy(k: String, ng: String, nh: String) -> void:
 	var it: Dictionary = ITEMS[k]

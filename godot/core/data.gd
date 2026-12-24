@@ -71,6 +71,29 @@ const SHOTS := [
 ]
 var BALLS: Array = []
 var SUPER: Dictionary = {}
+# Esferas com mecânica própria (entram na mesma lista de BALLS / St.ball()).
+# fx: efeito na física (PMatch.step_ball); lv: libera no nível de jogador; price: preço na Loja.
+const FX_BALLS := [
+	{"id": "quica", "fx": "quica", "c": "#2fe3c0", "lv": 4, "price": 350, "n": ["Quicante", "Bouncy"],
+		"d": ["Ricocheteia muito mais nas paredes", "Bounces much more off the walls"]},
+	{"id": "pesada", "fx": "pesada", "c": "#8d97ad", "lv": 8, "price": 400, "n": ["Pesada", "Heavy"],
+		"d": ["Empurra as criaturas rivais no choque", "Pushes rival creatures on impact"]},
+	{"id": "fantasma", "fx": "fantasma", "c": "#b7a6ff", "lv": 12, "price": 500, "n": ["Fantasma", "Ghost"],
+		"d": ["Atravessa o primeiro obstáculo", "Passes through the first obstacle"]},
+	{"id": "eletrica", "fx": "eletrica", "c": "#ffd92e", "lv": 16, "price": 550, "n": ["Elétrica", "Electric"],
+		"d": ["+10 de Poder ao passar perto de uma criatura aliada", "+10 Power when passing near an allied creature"]},
+]
+
+## dados de uma esfera (cor/acabamento ou mecânica) pelo id
+func ball_def(id: String) -> Dictionary:
+	for x in BALLS:
+		if x.id == id:
+			return x
+	return {}
+
+## mecânica da esfera ("" = nenhuma)
+func ball_fx(id: String) -> String:
+	return str(ball_def(id).get("fx", ""))
 const STAT_N := {"vel": ["Velocidade", "Speed"], "def": ["Defesa", "Defense"], "ctl": ["Controle", "Control"], "res": ["Resistência", "Endurance"], "pre": ["Precisão", "Precision"]}
 
 func _ready() -> void:
@@ -79,6 +102,8 @@ func _ready() -> void:
 	CARD = RAW["CARD"]
 	AVS = RAW["AVS"]
 	BALLS = RAW["BALLS"]
+	for x in FX_BALLS:
+		BALLS.append(x.duplicate(true))
 	SUPER = RAW["SUPER"]
 	for id in GB:
 		var b := {}

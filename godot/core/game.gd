@@ -32,6 +32,10 @@ func _orientation() -> void:
 	touch = OS.has_feature("mobile") or arg("touch") != "" or arg("portrait") != ""
 	if portrait:
 		get_window().content_scale_size = Vector2i(720, 1280)
+	# celular sempre em pé: também vale para APKs antigos que receberam o jogo por pacote de atualização
+	# (o pacote não muda o project.godot, então a orientação é travada aqui em código)
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 
 ## tamanho lógico atual da tela
 func view() -> Vector2:

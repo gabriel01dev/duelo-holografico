@@ -780,6 +780,26 @@ func match_end(g: Dictionary, win: bool) -> Dictionary:
 		reg.call_deferred(true)
 	return {"xp": xp, "up": after.lv > before, "lv": after.lv, "L": after, "nb": nb, "pass": pxp, "trd": trd, "train": not g.get("net", false) and not g.get("bot", false), "streak": int(prof.streak) if win else 0, "sbonus": sb}
 
+## fim de uma partida do modo Caos (casual, 4 jogadores): rank 0..3
+func party_end(rank: int) -> Dictionary:
+	var before := level()
+	var xp: int = [90, 60, 40, 25][clampi(rank, 0, 3)]
+	prof.xp = int(prof.xp) + xp
+	col.party = int(col.get("party", 0)) + 1
+	if rank == 0:
+		col.party_w = int(col.get("party_w", 0)) + 1
+	var after := lv_of(int(prof.xp))
+	var nb := 0
+	for l in range(before + 1, after.lv + 1):
+		give_box(box_for(l), Game.L("Recompensa do nível %d", "Level %d reward") % l)
+		cr_add(25, "lvl")
+		nb += 1
+	pass_ev("play", 1)
+	pass_add(xp)
+	save()
+	changed.emit("prof")
+	return {"xp": xp, "up": after.lv > before, "lv": after.lv, "nb": nb}
+
 func tr_delta(win: bool, quit: bool, rt: int) -> int:
 	var d := int(round((rt - int(prof.tr)) / 25.0))
 	if win:

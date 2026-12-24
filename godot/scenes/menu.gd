@@ -20,6 +20,7 @@ const SIDE_L := [
 	["estilo", "palette", "Estilo", "Style", Color("#ff5cc8")],
 ]
 const SIDE_R := [
+	["caos", "swords", "Caos 4", "Chaos 4", Color("#ff4f7b")],
 	["loja", "bag", "Loja", "Shop", Color("#ffc21a")],
 	["cla", "shield", "Clã", "Clan", Color("#2fcf6b")],
 	["amigos", "people", "Amigos", "Friends", Color("#5a8cff")],
@@ -490,7 +491,7 @@ func _logo() -> void:
 	news.add_theme_stylebox_override("panel", ns)
 	var nh := UI.hbox(10)
 	nh.add_child(UI.chip(Game.L("NOVO", "NEW"), UI.YEL, 12))
-	nh.add_child(UI.label(Game.L("Holobeasts 2.1 · Criador de personagem · Celular em pé", "Holobeasts 2.1 · Character creator · Portrait on mobile"), 13 if Game.portrait else 15))
+	nh.add_child(UI.label(Game.L("Holobeasts 2.3 · Modo Caos 4 · Esferas com efeito", "Holobeasts 2.3 · Chaos 4 mode · Spheres with effects"), 13 if Game.portrait else 15))
 	news.add_child(nh)
 	news.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(news)
@@ -736,7 +737,7 @@ func _action(a: String) -> void:
 				"Monte um time de 3 criaturas e 3 portais.\nArremesse sua esfera no Campo de Portais: acerte o anel de abertura para ganhar bônus, use rampas, turbos e o Dragão Titã.\nCaia em um portal para batalhar pela posse. Quem conquistar 3 portais vence!",
 				"Build a team of 3 creatures and 3 portals.\nThrow your sphere on the Portal Field: hit the opening ring for a bonus, use ramps, turbos and the Titan Dragon.\nLand on a portal to battle for it. First to capture 3 portals wins!"))
 		_:
-			var scene: String = {"colecao": "collection", "loja": "shop", "passe": "pass", "caixas": "boxes", "estilo": "style", "torre": "tower", "historia": "story", "cla": "clan", "amigos": "friends", "feedback": "feedback"}.get(a, "")
+			var scene: String = {"colecao": "collection", "loja": "shop", "passe": "pass", "caixas": "boxes", "estilo": "style", "torre": "tower", "historia": "story", "cla": "clan", "amigos": "friends", "feedback": "feedback", "caos": "party"}.get(a, "")
 			if scene != "" and ResourceLoader.exists("res://scenes/%s.tscn" % scene):
 				Game.goto(scene)
 			else:

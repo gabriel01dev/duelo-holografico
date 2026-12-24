@@ -227,6 +227,10 @@ func slot_at(x: float, z: float, pad: float = 0.15) -> int:
 				best = i
 	return best
 
+## centro da casa i (o modo Caos tem outro campo)
+func slot_pos(i: int) -> Vector2:
+	return SLOTS[i]
+
 func can_throw(s: String) -> bool:
 	return tray(s).size() > 0 and (field_slots().size() > 0 or (hand[s].size() > 0 and empty_slots().size() > 0))
 
@@ -394,7 +398,7 @@ func _step(b: Ball, dt: float, obs: Array) -> void:
 	if sp < MAG_V and not in_air:
 		var si := slot_at(b.x, b.z, 0.0)
 		if si >= 0:
-			var S: Vector2 = SLOTS[si]
+			var S: Vector2 = slot_pos(si)
 			var tx := S.x - b.x
 			var tz := S.y - b.z
 			if tx * tx + tz * tz > 0.01:

@@ -880,7 +880,7 @@ func _roll_event(R: Dictionary, e: Dictionary) -> void:
 		"zap":
 			# Elétrica: criatura aliada carrega a esfera (+Poder)
 			var zu: Dictionary = e.u
-			Sfx.play("ach")
+			Sfx.play("zap")
 			R.gem += P.ZAP_V
 			_combo(R, Vector3(b.x, 0.6, b.z))
 			_bonus_hud(R)

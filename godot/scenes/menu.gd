@@ -20,6 +20,7 @@ const SIDE_L := [
 	["estilo", "palette", "Estilo", "Style", Color("#ff5cc8")],
 ]
 const SIDE_R := [
+	["tatico", "target", "Tático FPS", "Tactical FPS", Color("#ff4f7b")],
 	["loja", "bag", "Loja", "Shop", Color("#ffc21a")],
 	["cla", "shield", "Clã", "Clan", Color("#2fcf6b")],
 	["amigos", "people", "Amigos", "Friends", Color("#5a8cff")],
@@ -736,7 +737,7 @@ func _action(a: String) -> void:
 				"Monte um time de 3 criaturas e 3 portais.\nArremesse sua esfera no Campo de Portais: acerte o anel de abertura para ganhar bônus, use rampas, turbos e o Dragão Titã.\nCaia em um portal para batalhar pela posse. Quem conquistar 3 portais vence!",
 				"Build a team of 3 creatures and 3 portals.\nThrow your sphere on the Portal Field: hit the opening ring for a bonus, use ramps, turbos and the Titan Dragon.\nLand on a portal to battle for it. First to capture 3 portals wins!"))
 		_:
-			var scene: String = {"colecao": "collection", "loja": "shop", "passe": "pass", "caixas": "boxes", "estilo": "style", "torre": "tower", "historia": "story", "cla": "clan", "amigos": "friends", "feedback": "feedback"}.get(a, "")
+			var scene: String = {"colecao": "collection", "loja": "shop", "passe": "pass", "caixas": "boxes", "estilo": "style", "torre": "tower", "historia": "story", "cla": "clan", "amigos": "friends", "feedback": "feedback", "tatico": "tatico"}.get(a, "")
 			if scene != "" and ResourceLoader.exists("res://scenes/%s.tscn" % scene):
 				Game.goto(scene)
 			else:

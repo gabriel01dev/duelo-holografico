@@ -2,7 +2,7 @@ extends Node
 ## Estado global: perfil do jogador, configurações e navegação entre telas.
 
 const SAVE := "user://perfil.json"
-const VERSION := 120  # versão do jogo no Godot
+const VERSION := 130  # versão do jogo no Godot
 
 var lang := "pt"
 var old_prof := {}   # perfil da primeira versão Godot (migrado para St)
@@ -43,6 +43,9 @@ func view() -> Vector2:
 
 ## versão para mostrar ao jogador: 100 -> "2.0", 101 -> "2.0.1", 110 -> "2.1", 111 -> "2.1.1"
 static func vname(v: int = VERSION) -> String:
+	if v >= 130:   # 3.0 = jogo tático
+		var m := v - 130
+		return "3.%d" % (m / 10) if m % 10 == 0 else "3.%d.%d" % [m / 10, m % 10]
 	var n := maxi(0, v - 100)
 	return "2.%d" % (n / 10) if n % 10 == 0 else "2.%d.%d" % [n / 10, n % 10]
 

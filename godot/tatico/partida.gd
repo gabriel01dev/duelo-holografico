@@ -67,6 +67,8 @@ func _ready() -> void:
 	if auto:
 		Engine.time_scale = float(Game.arg("ts", "2"))
 		Engine.max_physics_steps_per_frame = 90
+	# liga a interpolação também quando o executável é antigo (pacote de atualização não muda o project.godot)
+	get_tree().physics_interpolation = true
 	# só os combatentes são interpolados; o resto (mapa, efeitos) anda no quadro ou é parado
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sens = float(St.col.get("tat_sens2", SENS_DEF))

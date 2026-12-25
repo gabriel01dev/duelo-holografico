@@ -55,6 +55,7 @@ const HOLD := {
 var astar := AStar3D.new()
 var ids := {}
 
+const Grafico = preload("res://tatico/grafico.gd")
 const TEX := "res://tatico/assets/tex/"
 # portas: vãos nas paredes que ganham uma verga em cima [x, z, largura, eixo]
 const DOORS := [[-8, -14, 4.0, "z"], [-8, 3.5, 3.0, "z"], [8, -10, 4.0, "z"], [8, 9.5, 3.0, "z"], [-17, 7, 6.0, "x"], [17, 5, 6.0, "x"]]
@@ -112,7 +113,7 @@ func zone_col(p: Vector3) -> Color:
 	return Color("#e6d2b0")
 
 func build(parent: Node3D) -> void:
-	var gfx: int = int(Game.cfg.get("gfx", 2))
+	var gfx: int = Grafico.level()
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
@@ -134,12 +135,9 @@ func build(parent: Node3D) -> void:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_exposure = 1.05
-	e.ssao_enabled = gfx >= 1
 	e.ssao_radius = 1.4
 	e.ssao_intensity = 2.2
 	e.ssao_power = 1.6
-	e.ssil_enabled = gfx >= 2
-	e.sdfgi_enabled = gfx >= 2 and Game.arg("nogi") == ""
 	e.sdfgi_use_occlusion = true
 	e.sdfgi_energy = 0.9
 	e.glow_enabled = true
@@ -162,10 +160,6 @@ func build(parent: Node3D) -> void:
 	sun.light_energy = 1.55
 	sun.light_color = Color("#fff0d8")
 	sun.light_angular_distance = 0.6
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 70.0
 	sun.shadow_bias = 0.04
 	sun_l = sun
 	parent.add_child(sun)
@@ -203,15 +197,55 @@ func build(parent: Node3D) -> void:
 		i += 1
 	for ed in EDGES:
 		astar.connect_points(ids[ed[0]], ids[ed[1]])
+	if Game.arg("nomerge") == "":
+		_merge(parent)
+	else:
+		env_res.set_meta("vp", parent.get_viewport())
+	apply_gfx(gfx)
 
-## qualidade gráfica: 0 leve, 1 médio, 2 alto
+## qualidade gráfica: 0 baixo, 1 médio, 2 alto, 3 ultra
 func apply_gfx(gfx: int) -> void:
-	env_res.ssao_enabled = gfx >= 1
-	env_res.ssil_enabled = gfx >= 2
-	env_res.sdfgi_enabled = gfx >= 2
-	env_res.glow_enabled = gfx >= 1
-	sun_l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if gfx >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_l.directional_shadow_max_distance = 70.0 if gfx >= 1 else 40.0
+	Grafico.apply(env_res.get_meta("vp") if env_res.has_meta("vp") else null, env_res, sun_l, gfx)
+
+## junta as peças paradas do cenário em poucas malhas (uma por material, sombra e região de 24 m).
+## As colisões continuam separadas. Isso corta centenas de chamadas de desenho por quadro.
+func _merge(parent: Node3D) -> void:
+	env_res.set_meta("vp", parent.get_viewport())
+	var inv := parent.global_transform.affine_inverse()
+	var groups := {}
+	var count := 0
+	for n in parent.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.visible or mi.has_meta("keep") or mi.material_override == null:
+			continue
+		if not (mi.mesh is PrimitiveMesh):
+			continue
+		var par := mi.get_parent()
+		if par and par.get_parent() and par is StaticBody3D and barriers.has(par):
+			continue
+		var xf: Transform3D = inv * mi.global_transform
+		var cell := Vector2i(floori(xf.origin.x / 24.0), floori(xf.origin.z / 24.0))
+		var key := [mi.material_override.get_instance_id(), mi.cast_shadow, cell]
+		if not groups.has(key):
+			groups[key] = {"m": mi.material_override, "sh": mi.cast_shadow, "list": []}
+		groups[key].list.append([mi, xf])
+	for key in groups:
+		var g: Dictionary = groups[key]
+		if g.list.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		for it in g.list:
+			st.append_from(it[0].mesh, 0, it[1])
+		var out := MeshInstance3D.new()
+		out.mesh = st.commit()
+		out.material_override = g.m
+		out.cast_shadow = g.sh
+		parent.add_child(out)
+		for it in g.list:
+			it[0].queue_free()
+			count += 1
+	if Game.arg("auto") != "":
+		print("MAPA juntou %d peças em %d malhas" % [count, groups.size()])
 
 func set_barriers(on: bool) -> void:
 	for b in barriers:

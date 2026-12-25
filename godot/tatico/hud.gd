@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const Mapa = preload("res://tatico/mapa.gd")
 const Armas = preload("res://tatico/armas.gd")
+const Agentes = preload("res://tatico/agentes.gd")
+const Ajustes = preload("res://tatico/ajustes.gd")
 
 const BG := Color(0.07, 0.09, 0.13, 0.78)
 const LINE := Color(1, 1, 1, 0.14)
@@ -48,7 +50,7 @@ var buy_panel: Control
 var buy_cards := {}
 var board: Control
 var pause_p: Control
-var pick_p: Control
+var fps_l: Label
 
 func init(p) -> void:
 	P = p
@@ -118,6 +120,10 @@ func init(p) -> void:
 	banner_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_l.modulate.a = 0
 	ui.add_child(banner_l)
+	fps_l = _lbl("", 13, Color(1, 1, 1, 0.75), 2)
+	fps_l.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	fps_l.position = Vector2(16, -30)
+	ui.add_child(fps_l)
 
 # ---------- utilidades ----------
 func _lbl(t: String, size: int, col: Color, outline: int = 3) -> Label:
@@ -306,14 +312,23 @@ func _ability_box(key: String, name: String, n: int, ready: bool, col: Color) ->
 
 # ---------- mira, acerto, dano, rifle ----------
 func _draw_cross() -> void:
-	if P.me == null or not P.me.alive or P.phase == "pick" or scope.visible:
+	if P.me == null or not P.me.alive or scope.visible:
 		return
-	var g: float = 4.0 + P._spread(P.me) * 220.0
-	var c := Color("#7dffd0")
-	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		cross.draw_line(d * g, d * (g + 7.0), Color(0, 0, 0, 0.55), 4.0)
-		cross.draw_line(d * g, d * (g + 7.0), c, 2.0)
-	cross.draw_rect(Rect2(-1.5, -1.5, 3, 3), c)
+	if P.vm.holo_h > 0.0 and P.vm.aim > 0.8:
+		pass      # mirando pela holográfica: o ponto vermelho já é a mira
+	else:
+		_cross_lines()
+	_cross_marks()
+
+func _cross_lines() -> void:
+	# mira fixa e nítida (como nos jogos táticos); "abrir ao atirar" é opcional nos ajustes
+	var extra := 0.0
+	if bool(Ajustes.cross().erro):
+		var G: Dictionary = P.me.G()
+		extra = maxf(0.0, P._spread(P.me) - float(G.first)) * 260.0
+	Ajustes.draw_cross(cross, Vector2.ZERO, extra)
+
+func _cross_marks() -> void:
 	# marcador de acerto
 	if hit_a > 0:
 		var hc := Color(1, 0.25, 0.3, hit_a) if hit_kill else Color(1, 1, 1, hit_a)
@@ -397,6 +412,7 @@ func _draw_minimap() -> void:
 # ---------- quadro a quadro ----------
 func frame() -> void:
 	var dt := get_process_delta_time()
+	fps_l.text = ("%d FPS" % Engine.get_frames_per_second()) if Game.cfg.get("show_fps", false) else ""
 	var me = P.me
 	var who = me if me.alive or P.spect == null else P.spect
 	top_l.text = str(P.my_pts)
@@ -430,7 +446,7 @@ func frame() -> void:
 		res_l.text = "/ %d" % a[1]
 		gun_l.text = St.L(Armas.GUNS[who.gun].n)
 		slots_l.text = ("1 " + St.L(Armas.GUNS[who.primary].n) + "   " if who.primary != "" else "") + "2 " + St.L(Armas.GUNS.pistola.n)
-		var A: Dictionary = P.AGENTS[who.agent]
+		var A: Dictionary = Agentes.AG[who.agent]
 		var sig := "%s%d%d%.0f%.0f" % [who.agent, who.charges.q, who.charges.e, who.cds.q, who.cds.e]
 		if ab_box.get_meta("sig", "") != sig:
 			ab_box.set_meta("sig", sig)
@@ -498,63 +514,6 @@ func feed(a, b, head: bool) -> void:
 
 func round_start() -> void:
 	ab_box.set_meta("sig", "")
-
-# ---------- escolha de agente ----------
-func show_pick() -> void:
-	pick_p = Control.new()
-	pick_p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(pick_p)
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.05, 0.08, 0.82)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pick_p.add_child(dim)
-	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	v.add_theme_constant_override("separation", 18)
-	pick_p.add_child(v)
-	var tl := _lbl(Game.L("ESCOLHA SEU AGENTE", "SELECT YOUR AGENT"), 34, Color.WHITE, 4)
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(tl)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 18)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(h)
-	for k in P.AGENTS:
-		var A: Dictionary = P.AGENTS[k]
-		var b := _btn("", A.c)
-		b.custom_minimum_size = Vector2(380, 220)
-		var cv := VBoxContainer.new()
-		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cv.offset_left = 18
-		cv.offset_top = 14
-		cv.offset_right = -18
-		cv.add_theme_constant_override("separation", 8)
-		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cv.add_child(_lbl(A.n.to_upper(), 34, A.c, 4))
-		for key in ["q", "e"]:
-			var l := _lbl("%s  %s" % [key.to_upper(), St.L(A[key][0])], 18, Color.WHITE, 2)
-			cv.add_child(l)
-			var d := _lbl(St.L(A[key][1]), 14, Color(1, 1, 1, 0.7), 0)
-			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			cv.add_child(d)
-		b.add_child(cv)
-		var kk: String = k
-		b.pressed.connect(func():
-			pick_p.queue_free()
-			P.pick_agent(kk))
-		h.add_child(b)
-	var keys := _lbl(Game.L("WASD andar · Shift devagar · Ctrl agachar · Espaço pular · Botão direito mirar · R recarregar · 1/2 armas · Q/E poderes · F plantar/desarmar · B comprar · Y inspecionar · Tab placar",
-		"WASD move · Shift walk · Ctrl crouch · Space jump · Right click aim · R reload · 1/2 weapons · Q/E powers · F plant/defuse · B buy · Y inspect · Tab scores"), 13, Color(1, 1, 1, 0.6), 0)
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keys.custom_minimum_size.x = 900
-	v.add_child(keys)
-	var back := _btn(Game.L("Voltar", "Back"), Color(1, 1, 1))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back.pressed.connect(P.quit)
-	v.add_child(back)
 
 # ---------- compras ----------
 func toggle_buy() -> void:
@@ -660,7 +619,7 @@ func show_board(on: bool) -> void:
 		var n := _lbl(u.nick, 18, MINE if u.side == "mine" else FOE, 2)
 		n.custom_minimum_size.x = 160
 		r.add_child(n)
-		r.add_child(_lbl(P.AGENTS[u.agent].n, 16, Color(1, 1, 1, 0.7), 0))
+		r.add_child(_lbl(Agentes.AG[u.agent].n, 16, Color(1, 1, 1, 0.7), 0))
 		r.add_child(_lbl("%d / %d" % [u.kills, u.deaths], 18, Color.WHITE, 2))
 		r.add_child(_lbl("¤ %d" % u.credits if u.side == "mine" else "", 16, GOLD, 0))
 		v.add_child(r)
@@ -686,38 +645,18 @@ func show_pause(on: bool) -> void:
 	v.add_theme_constant_override("separation", 14)
 	pause_p.add_child(v)
 	v.add_child(_lbl(Game.L("PAUSA", "PAUSED"), 36, Color.WHITE, 4))
-	var sl_l := _lbl(Game.L("Sensibilidade do mouse: %.2f", "Mouse sensitivity: %.2f") % (P.sens * 400.0), 16, Color.WHITE, 2)
-	v.add_child(sl_l)
-	var sl := HSlider.new()
-	sl.min_value = 0.2
-	sl.max_value = 3.0
-	sl.step = 0.05
-	sl.value = P.sens * 400.0
-	sl.custom_minimum_size = Vector2(320, 24)
-	sl.value_changed.connect(func(x: float):
-		P.set_sens(x / 400.0)
-		sl_l.text = Game.L("Sensibilidade do mouse: %.2f", "Mouse sensitivity: %.2f") % x)
-	v.add_child(sl)
-	var gl := _lbl(Game.L("Gráficos", "Graphics"), 16, Color.WHITE, 2)
-	v.add_child(gl)
-	var gh := HBoxContainer.new()
-	gh.add_theme_constant_override("separation", 8)
-	for i in 3:
-		var gb := _btn([Game.L("Leve", "Low"), Game.L("Médio", "Medium"), Game.L("Alto", "High")][i], MINE if int(Game.cfg.gfx) == i else Color(1, 1, 1), 16)
-		var ii := i
-		gb.pressed.connect(func():
-			Game.cfg.gfx = ii
-			Game.save_prof()
-			P.M.apply_gfx(ii)
-			show_pause(true))
-		gh.add_child(gb)
-	v.add_child(gh)
+	var aj := Ajustes.build(func(g: int): P.M.apply_gfx(g), func(x: float): P.sens = x)
+	v.add_child(aj)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(hb)
 	var res := _btn(Game.L("Continuar", "Resume"), MINE, 20)
 	res.pressed.connect(func(): P.set_paused(false))
-	v.add_child(res)
+	hb.add_child(res)
 	var q := _btn(Game.L("Sair da partida", "Leave match"), FOE, 20)
 	q.pressed.connect(P.quit)
-	v.add_child(q)
+	hb.add_child(q)
 
 # ---------- fim ----------
 func show_end(won: bool) -> void:

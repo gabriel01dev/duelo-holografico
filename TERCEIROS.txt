@@ -18,11 +18,14 @@ Obras CC BY usadas (título — autor — fonte — licença; alteradas para o j
   Free Crowd Cheering Sounds — Gregor Quendel — OpenGameArt.org — CC BY 4.0
 
 Modo Tático (todas CC0 1.0, domínio público):
+  Universal Base Characters (corpos e cabelos dos agentes) — Quaternius
+  Universal Animation Library 1 e 2 (animações dos agentes) — Quaternius
   Flat Guns West (armas 3D) — OpenGameArt.org
-  Toon Shooter Game Kit (bonecos soldados, mira) — Quaternius
+  Toon Shooter Game Kit (luneta do rifle) — Quaternius
   Texturas PBR (Plaster001, Concrete034, Concrete047A, Metal049A, Wood092,
     Bricks097, Asphalt031) — ambientCG.com
-  Free Firearm Sound Library (tiros) — Still North Media
+  Free Firearm Sound Library (tiros, recortados) — Still North Media
+  Sons de recarga, impacto, poderes, interface e Núcleo: sintetizados para o jogo
   Passos em pedra — Fantozzi — OpenGameArt.org
 
 Fontes (SIL Open Font License 1.1): Chakra Petch (Cadson Demak), Inter (Rasmus

@@ -14,11 +14,9 @@ boot_splash/show_image=false
 [autoload]
 
 Patch="*res://core/patch.gd"
-Data="*res://core/data.gd"
 Game="*res://core/game.gd"
 St="*res://core/store.gd"
 Sfx="*res://core/sfx.gd"
-Net="*res://core/net.gd"
 
 [display]
 
@@ -31,6 +29,10 @@ window/handheld/orientation=1
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+
+[physics]
+
+common/physics_interpolation=true
 
 [rendering]
 

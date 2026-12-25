@@ -45,9 +45,14 @@ void fragment() {
 }
 """
 
+## campo de visão próprio da arma: >1 desenha a arma como se a câmera tivesse menos ângulo (fica maior)
+const ZOOM := 1.3
+
 static var _vm_sh: Shader
 static var _fx_sh: Shader
 static var _flash_tex: Texture2D
+static var _dot_tex: Texture2D
+var holo_h := -1.0              # altura do centro da mira holográfica (quando há)
 
 var gun_id := ""
 var G: Dictionary
@@ -80,14 +85,24 @@ var inspect_t := -1.0
 var aim := 0.0
 var was_floor := true
 var shells: Array = []
+var _shell_pool: Array = []
+var _shell_i := 0
+static var _shell_mat: StandardMaterial3D
+static var _shell_mesh: CylinderMesh
+var glove_col := Color("#262a33")
+var sleeve_col := Color(0, 0, 0, 0)
+var on_sound: Callable          # chamado com o nome do som (recarga, sacar, ferrolho)
+var _rs_i := 0                  # próximo som da recarga
+var _bolt_t := -1.0             # puxar o ferrolho depois do tiro (sniper/escopeta)
 
 func _init() -> void:
 	if _vm_sh == null:
 		_vm_sh = Shader.new()
-		_vm_sh.code = VM_SHADER
+		_vm_sh.code = VM_SHADER.replace("VM_ZOOM = 1.5", "VM_ZOOM = %.2f" % ZOOM)
 		_fx_sh = Shader.new()
-		_fx_sh.code = FX_SHADER
+		_fx_sh.code = FX_SHADER.replace("POSITION.xy *= 1.5", "POSITION.xy *= %.2f" % ZOOM)
 		_flash_tex = _make_flash_tex()
+		_dot_tex = _make_dot_tex()
 
 static func vm_mat(c: Color, rough: float = 0.55, metal: float = 0.25, e: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -97,6 +112,19 @@ static func vm_mat(c: Color, rough: float = 0.55, metal: float = 0.25, e: Color 
 	m.set_shader_parameter("metal", metal)
 	m.set_shader_parameter("emit", e)
 	return m
+
+## retícula da mira holográfica: ponto no centro e anel fino
+static func _make_dot_tex() -> Texture2D:
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var r := Vector2(x - n / 2.0 + 0.5, y - n / 2.0 + 0.5).length() / (n / 2.0)
+			var dot := clampf(1.0 - r / 0.07, 0.0, 1.0)
+			var ring := clampf(1.0 - absf(r - 0.62) / 0.035, 0.0, 1.0) * 0.8
+			var a := clampf(maxf(dot * 1.6, ring), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
 
 ## textura do clarão: estrela de 6 pontas com miolo quente
 static func _make_flash_tex() -> Texture2D:
@@ -140,8 +168,11 @@ func setup(id: String, tcol: Color) -> void:
 	muzzle_local = Vector3(0, aabb.position.y + aabb.size.y * 0.72, aabb.position.z)
 	if bones.has("Attach_Muzzle"):
 		muzzle_local = skel.get_bone_global_rest(bones["Attach_Muzzle"]).origin
+	holo_h = -1.0
 	if G.get("scoped", false):
 		_add_scope()
+	elif G.get("holo", false):
+		_add_holo()
 	_make_arms()
 	# clarão
 	flash = MeshInstance3D.new()
@@ -165,8 +196,14 @@ func setup(id: String, tcol: Color) -> void:
 	equip = 0.0
 	reload_t = -1.0
 	inspect_t = -1.0
+	_bolt_t = -1.0
 	kick = 0.0
 	kick_rot = Vector3.ZERO
+	_snd("mec_sacar")
+
+func _snd(n: String) -> void:
+	if on_sound.is_valid():
+		on_sound.call(n)
 
 func _model_aabb() -> AABB:
 	var out := AABB()
@@ -240,10 +277,48 @@ func _add_scope() -> void:
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, vm_mat(c, 0.25 if "glass" in n else 0.45, 0.7, e))
 
+## mira holográfica: moldura escura e vidro com ponto vermelho, em cima do trilho
+func _add_holo() -> void:
+	var base := Vector3(0, 0.05, -0.02)
+	if bones.has("Rear Sights"):
+		base = skel.get_bone_global_rest(bones["Rear Sights"]).origin + Vector3(0, -0.006, -0.07)
+	var h := Node3D.new()
+	h.position = base
+	gun.add_child(h)
+	var dark := vm_mat(Color("#23262d"), 0.45, 0.6)
+	var parts := [[Vector3(0.034, 0.01, 0.06), Vector3(0, 0.005, 0)],
+		[Vector3(0.005, 0.04, 0.012), Vector3(-0.0165, 0.028, 0.0)], [Vector3(0.005, 0.04, 0.012), Vector3(0.0165, 0.028, 0.0)],
+		[Vector3(0.038, 0.006, 0.014), Vector3(0, 0.05, 0.0)], [Vector3(0.012, 0.008, 0.02), Vector3(0.012, 0.012, 0.022)]]
+	for pr in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = pr[0]
+		mi.mesh = bm
+		mi.position = pr[1]
+		mi.material_override = dark
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.add_child(mi)
+	var glass := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.028, 0.028)
+	glass.mesh = q
+	glass.position = Vector3(0, 0.029, 0.0)
+	glass.rotation.y = PI
+	var gm := ShaderMaterial.new()
+	gm.shader = _fx_sh
+	gm.set_shader_parameter("tex", _dot_tex)
+	gm.set_shader_parameter("col", Color(1.0, 0.18, 0.2, 1.0))
+	gm.set_shader_parameter("a", 1.0)
+	glass.material_override = gm
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(glass)
+	holo_h = base.y + 0.029
+
 # ---------- mãos ----------
 func _make_arms() -> void:
-	var glove := Color("#262a33")
-	var sleeve := Color("#3c4352").lerp(team_col, 0.18)
+	# luvas muito escuras viram borrão: clareia um pouco e mantém o tom do agente
+	var glove := glove_col.lerp(Color("#6b707c"), 0.3) if glove_col.get_luminance() < 0.25 else glove_col
+	var sleeve := sleeve_col if sleeve_col.a > 0.0 else Color("#3c4352").lerp(team_col, 0.18)
 	arm_r = _arm(glove, sleeve)
 	arm_l = _arm(glove, sleeve)
 	hand_r = arm_r.get_node("Hand")
@@ -256,8 +331,10 @@ func _arm(glove: Color, sleeve: Color) -> Node3D:
 	h.name = "Hand"
 	a.add_child(h)
 	# luva arredondada: palma, 4 dedos fechados em volta do cabo e polegar
-	var gl := vm_mat(glove, 0.75, 0.05)
-	var gl2 := vm_mat(glove.lightened(0.07), 0.7, 0.05)
+	var gl := vm_mat(glove, 0.7, 0.05)
+	var gl2 := vm_mat(glove.lightened(0.12), 0.6, 0.05)
+	gl.set_shader_parameter("rim", 0.5)
+	gl2.set_shader_parameter("rim", 0.5)
 	var palm := MeshInstance3D.new()
 	var pm := SphereMesh.new()
 	pm.radius = 0.5
@@ -359,11 +436,14 @@ func fire() -> void:
 	flash_light.light_energy = 4.0
 	if G.pellets == 1 and gun_id != "sniper":
 		_eject()
+	if G.get("bolt", false) or G.get("pump", false):
+		_bolt_t = 0.0
 
 func start_reload(dur: float) -> void:
 	reload_t = 0.0
 	reload_dur = dur
 	inspect_t = -1.0
+	_rs_i = 0
 
 func cancel_reload() -> void:
 	reload_t = -1.0
@@ -375,28 +455,43 @@ func inspect() -> void:
 func muzzle_global() -> Vector3:
 	return gun.global_transform * muzzle_local
 
-## cápsula ejetada (no mundo)
+## cápsula ejetada (no mundo): 16 cápsulas reaproveitadas
 func _eject() -> void:
-	var w := get_tree().current_scene
-	var s := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.006
-	cm.bottom_radius = 0.006
-	cm.height = 0.022
-	cm.radial_segments = 6
-	s.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#d9a63a")
-	m.metallic = 0.9
-	m.roughness = 0.3
-	s.material_override = m
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w.add_child(s)
+	if _shell_mat == null:
+		_shell_mat = StandardMaterial3D.new()
+		_shell_mat.albedo_color = Color("#d9a63a")
+		_shell_mat.metallic = 0.9
+		_shell_mat.roughness = 0.3
+		_shell_mesh = CylinderMesh.new()
+		_shell_mesh.top_radius = 0.006
+		_shell_mesh.bottom_radius = 0.006
+		_shell_mesh.height = 0.022
+		_shell_mesh.radial_segments = 6
+		_shell_mesh.rings = 1
+	if _shell_pool.is_empty():
+		var w := get_tree().current_scene
+		for k in 16:
+			var m := MeshInstance3D.new()
+			m.mesh = _shell_mesh
+			m.material_override = _shell_mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visible = false
+			w.add_child(m)
+			_shell_pool.append(m)
+	var s: MeshInstance3D = _shell_pool[_shell_i]
+	_shell_i = (_shell_i + 1) % _shell_pool.size()
+	shells = shells.filter(func(x): return x.n != s)
+	s.visible = true
 	var port := _bone_pos("Bolt") if bones.has("Bolt") else Vector3(0.01, 0.02, 0.0)
 	s.global_position = gun.global_transform * (port + Vector3(0.02, 0.01, 0))
 	var B: Basis = gun.global_transform.basis.orthonormalized()
 	var v: Vector3 = B * Vector3(randf_range(1.6, 2.4), randf_range(1.4, 2.2), randf_range(0.2, 0.8))
 	shells.append({"n": s, "v": v, "t": 0.0, "spin": Vector3(randf() * 20, randf() * 20, randf() * 20)})
+
+func _exit_tree() -> void:
+	for m in _shell_pool:
+		if is_instance_valid(m):
+			m.queue_free()
 
 # ---------- quadro a quadro ----------
 ## ctx: speed, floor, look (delta do mouse), aiming, walking
@@ -453,6 +548,10 @@ func step(dt: float, ctx: Dictionary) -> void:
 	if reload_t >= 0:
 		reload_t += dt / reload_dur
 		var r := reload_t
+		var rs: Array = G.get("rsnd", [])
+		while _rs_i < rs.size() and r >= rs[_rs_i][0]:
+			_snd(rs[_rs_i][1])
+			_rs_i += 1
 		var tilt := _bump(r, 0.0, 0.14, 0.86, 1.0)
 		rot += Vector3(0.18, 0.25, 0.55) * tilt
 		pos += Vector3(-0.03, 0.03, 0.02) * tilt
@@ -488,6 +587,17 @@ func step(dt: float, ctx: Dictionary) -> void:
 				hl = hl.lerp(_grip_l(), _ease((r - 0.9) / 0.1))
 		if reload_t >= 1.0:
 			reload_t = -1.0
+	# ferrolho / bomba depois do tiro
+	if _bolt_t >= 0:
+		_bolt_t += dt
+		var bt: float = minf(G.rate * 0.85, 0.75)
+		if _bolt_t >= bt * 0.25 and _bolt_t - dt < bt * 0.25:
+			_snd("mec_bomba" if G.get("pump", false) else "mec_ferrolho_puxa")
+		var bk := _bump(_bolt_t / bt, 0.25, 0.45, 0.6, 0.85)
+		rot += Vector3(0.05, 0.0, 0.18) * bk
+		slide_extra = maxf(slide_extra, bk * 0.05)
+		if _bolt_t >= bt:
+			_bolt_t = -1.0
 	# inspecionar
 	if inspect_t >= 0:
 		inspect_t += dt / 2.4
@@ -527,12 +637,14 @@ func step(dt: float, ctx: Dictionary) -> void:
 			s.v = Vector3(s.v.x * 0.4, -s.v.y * 0.35, s.v.z * 0.4)
 			s.spin *= 0.5
 	for s in shells.filter(func(x): return x.t > 2.5):
-		s.n.queue_free()
+		s.n.visible = false
 	shells = shells.filter(func(x): return x.t <= 2.5)
 
 func _sight_h() -> float:
 	if G.get("scoped", false):
 		return 0.085
+	if holo_h > 0.0:
+		return holo_h
 	if bones.has("Rear Sights"):
 		return skel.get_bone_global_rest(bones["Rear Sights"]).origin.y + 0.012
 	return 0.05

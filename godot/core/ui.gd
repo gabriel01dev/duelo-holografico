@@ -199,10 +199,3 @@ static func pop_in(c: Control, delay: float = 0.0) -> void:
 	var tw := c.create_tween().set_parallel(true)
 	tw.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
 	tw.tween_property(c, "modulate:a", 1.0, 0.2).set_delay(delay)
-
-## ícone desenhado (elementos e símbolos) — sem depender de imagens
-static func el_icon(e: String, size: float = 22.0) -> Control:
-	var c := ElIcon.new()
-	c.el = e
-	c.custom_minimum_size = Vector2(size, size)
-	return c

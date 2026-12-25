@@ -32,7 +32,8 @@ static var _card_back_sh: Shader
 static var _ramp_sh: Shader
 
 # =========================================================
-func build() -> void:
+## party = sem as 9 casas, sem Dragão Titã e sem os palcos do duelo (protótipos)
+func build(party: bool = false) -> void:
 	add_child(Env3D.environment("arena"))
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color("#f2e8ff")
@@ -57,17 +58,21 @@ func build() -> void:
 		o.light_energy = l[3]
 		add_child(o)
 	_floor()
-	_walls()
-	_slots()
+	_walls(party)
+	if not party:
+		_slots()
 	_ramps()
 	_turbos()
 	_bumps()
-	var c0 := get_child_count()
-	_titan()
-	if P.TSG < 0:
-		_flip_titan(c0)
+	if not party:
+		var c0 := get_child_count()
+		_titan()
+		if P.TSG < 0:
+			_flip_titan(c0)
 	_deco()
 	_aim()
+	if party:
+		return
 	for s in ["p", "a"]:
 		var D: Vector2 = P.DUEL[s]
 		var pl := MeshInstance3D.new()
@@ -126,7 +131,7 @@ func _floor() -> void:
 		e.material_override = Env3D.mat(UI.CYAN if i % 2 == 0 else Color("#ff7ad9"), 2.5)
 		add_child(e)
 
-func _walls() -> void:
+func _walls(closed: bool = false) -> void:
 	# paredes do octógono (com abertura para o arco do Titã à esquerda)
 	var wm := Env3D.mat(Color("#2c1f6e"), 0.0, 0.5, 0.35)
 	var top := Env3D.mat(Color("#7b5cff"), 2.2, 0.2, 0.3, Color("#9b7bff"))
@@ -138,7 +143,7 @@ func _walls() -> void:
 		var p1 := Vector2(cos(a1), sin(a1)) * rw / cos(PI / 8)
 		var segs: Array = [[p0, p1]]
 		var mid := (p0 + p1) / 2
-		if mid.x * P.TSG < -rw * 0.9:
+		if not closed and mid.x * P.TSG < -rw * 0.9:
 			# lado esquerdo: abre o arco do Titã
 			var g0 := Vector2(p0.x, P.TIT_GZ - P.TIT_GW - 0.3)
 			var g1 := Vector2(p0.x, P.TIT_GZ + P.TIT_GW + 0.3)

@@ -1,36 +1,29 @@
 {
- "ver": 120,
+ "ver": 130,
  "base": 110,
  "notes": {
   "pt": [
-   "Arena 60% maior, com mais rampas, turbos e trilhas de cristais",
-   "Guie a esfera: WASD e mouse travado no PC, analógico no celular",
-   "Esfera nova, redonda e lisa, com rastro de luz, ondas de choque, raios e câmera lenta",
-   "Combos de até ×10 e bônus por trilha completa",
-   "Criador: cabeça de robô e caveira, orelhas, olhos especiais, 8 cabelos novos, estampas e itens de pescoço",
-   "Tutorial guiado nas primeiras partidas e bônus por sequência de vitórias",
-   "Online: só junta jogadores da mesma versão"
+   "Holobeasts 3.0: agora é um jogo de tiro tático 3 contra 3 em primeira pessoa (só PC)",
+   "6 agentes com 2 poderes cada: fumaça, clarão, fogo, muro de luz, sensor, teleporte e mais",
+   "Tela de seleção de agentes com personagem 3D animado",
+   "Mira precisa, recuo que volta sozinho, mira personalizável e mira holográfica",
+   "Sons novos de tiros, recarga, impactos e poderes",
+   "Mais leve: qualidade Baixo/Médio/Alto/Ultra, limite de FPS e VSync"
   ],
   "en": [
-   "60% bigger arena with more ramps, turbos and crystal trails",
-   "Steer the sphere: WASD with a locked mouse on PC, analog stick on phones",
-   "New smooth round sphere with light trail, shockwaves, lightning and slow motion",
-   "Combos up to ×10 and full-trail bonuses",
-   "Creator: robot and skull heads, ears, special eyes, 8 new hairstyles, patterns and neck items",
-   "Guided tutorial in your first matches and win-streak bonuses",
-   "Online: only matches players on the same version"
+   "Holobeasts 3.0: now a 3v3 first-person tactical shooter (PC only)",
+   "6 agents with 2 abilities each: smoke, flash, fire, light wall, sensor, blink and more",
+   "Agent select screen with animated 3D characters",
+   "Precise aim, recoil that recovers, custom crosshair and holo sights",
+   "New sounds for shots, reloads, impacts and abilities",
+   "Lighter: Low/Medium/High/Ultra quality, FPS limit and VSync"
   ]
  },
  "pck": {
   "desktop": {
-   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v53/game-desktop-120.pck",
-   "sha": "c96e2b7a7394f2a9be944e40870ee1fc9cf68c4a804aa240965954e66870acd6",
-   "size": 84427844
-  },
-  "android": {
-   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v53/game-android-120.pck",
-   "sha": "c96e2b7a7394f2a9be944e40870ee1fc9cf68c4a804aa240965954e66870acd6",
-   "size": 84427844
+   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v54/game-desktop-130.pck",
+   "sha": "ecadc80f43f538cdeea66a3b0548f132e624455db8ab53b5886ad07520e0f7bc",
+   "size": 37268564
   }
  },
  "full": {

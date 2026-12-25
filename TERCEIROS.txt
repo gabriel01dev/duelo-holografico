@@ -17,6 +17,14 @@ Obras CC BY usadas (título — autor — fonte — licença; alteradas para o j
   rock_breaking — Blender Foundation — OpenGameArt.org — CC BY 3.0
   Free Crowd Cheering Sounds — Gregor Quendel — OpenGameArt.org — CC BY 4.0
 
+Modo Tático (todas CC0 1.0, domínio público):
+  Flat Guns West (armas 3D) — OpenGameArt.org
+  Toon Shooter Game Kit (bonecos soldados, mira) — Quaternius
+  Texturas PBR (Plaster001, Concrete034, Concrete047A, Metal049A, Wood092,
+    Bricks097, Asphalt031) — ambientCG.com
+  Free Firearm Sound Library (tiros) — Still North Media
+  Passos em pedra — Fantozzi — OpenGameArt.org
+
 Fontes (SIL Open Font License 1.1): Chakra Petch (Cadson Demak), Inter (Rasmus
 Andersson), Lilita One (Juan Montoreano).
 

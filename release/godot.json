@@ -1,8 +1,9 @@
 {
- "ver": 130,
+ "ver": 131,
  "base": 110,
  "notes": {
   "pt": [
+   "3.0.1: o jogo se atualiza sozinho ao abrir, até quando precisa de um executável novo",
    "Holobeasts 3.0: agora é um jogo de tiro tático 3 contra 3 em primeira pessoa (só PC)",
    "6 agentes com 2 poderes cada: fumaça, clarão, fogo, muro de luz, sensor, teleporte e mais",
    "Tela de seleção de agentes com personagem 3D animado",
@@ -11,6 +12,7 @@
    "Mais leve: qualidade Baixo/Médio/Alto/Ultra, limite de FPS e VSync"
   ],
   "en": [
+   "3.0.1: the game updates itself on launch, even when a new executable is needed",
    "Holobeasts 3.0: now a 3v3 first-person tactical shooter (PC only)",
    "6 agents with 2 abilities each: smoke, flash, fire, light wall, sensor, blink and more",
    "Agent select screen with animated 3D characters",
@@ -21,9 +23,9 @@
  },
  "pck": {
   "desktop": {
-   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v54/game-desktop-130.pck",
-   "sha": "ecadc80f43f538cdeea66a3b0548f132e624455db8ab53b5886ad07520e0f7bc",
-   "size": 37268564
+   "url": "https://github.com/gabriel01dev/duelo-holografico/releases/download/v55/game-desktop-131.pck",
+   "sha": "59f2650591d6ce99a4d422febe141d9a8a124e7a5d837966a48bf59f891a4b72",
+   "size": 37270276
   }
  },
  "full": {

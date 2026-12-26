@@ -2,7 +2,7 @@ extends Node
 ## Estado global: perfil do jogador, configurações e navegação entre telas.
 
 const SAVE := "user://perfil.json"
-const VERSION := 130  # versão do jogo no Godot
+const VERSION := 131  # versão do jogo no Godot
 
 var lang := "pt"
 var old_prof := {}   # perfil da primeira versão Godot (migrado para St)

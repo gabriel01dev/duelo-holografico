@@ -49,7 +49,7 @@ static func mark_ok() -> void:
 		_wr(DIR + "/state.json", {"ok": Game.VERSION})
 	# sobra da troca de executável feita pelo app antigo do Windows
 	var old_exe := OS.get_executable_path() + ".old"
-	if OS.get_name() == "Windows" and FileAccess.file_exists(old_exe):
+	if desktop() and FileAccess.file_exists(old_exe):
 		DirAccess.remove_absolute(old_exe)
 	var keep := str(_rd(DIR + "/ready.json").get("file", "")).get_file()
 	var da := DirAccess.open(DIR)
@@ -63,7 +63,12 @@ static func check(host: Node, on_progress: Callable) -> bool:
 	if OS.has_feature("editor"):
 		return false
 	var mf := OS.get_environment("HB_MANIFEST")
-	var j := await _get_json(host, mf if mf != "" else MANIFEST)
+	var j := {}
+	for i in 3:   # internet instável: tenta de novo antes de desistir
+		j = await _get_json(host, mf if mf != "" else MANIFEST)
+		if not j.is_empty():
+			break
+		await host.get_tree().create_timer(1.0 + i).timeout
 	if j.is_empty():
 		return false
 	var nt = j.get("notes", [])
@@ -80,6 +85,13 @@ static func check(host: Node, on_progress: Callable) -> bool:
 		# a versão nova precisa de um executável/APK novo
 		if full is Dictionary:
 			full_url = str(full.get(_platform(), ""))
+			# PC: baixa o executável novo e troca sozinho (se não der, o menu mostra o link)
+			var fk := "linux" if OS.get_name() == "Linux" else ("desktop" if OS.get_name() == "Windows" else "")
+			var fu := str(full.get(fk, "")) if fk != "" else ""
+			var fs = j.get("full_sha", {})
+			if fu != "" and desktop():
+				if await _swap_exe(host, fu, str(fs.get(fk, "")) if fs is Dictionary else "", on_progress):
+					return true
 		return false
 	var P = j.get("pck", {})
 	P = P.get(_platform()) if P is Dictionary else null
@@ -105,9 +117,54 @@ static func check(host: Node, on_progress: Callable) -> bool:
 	await host.get_tree().create_timer(0.6).timeout
 	return _restart(host.get_tree())
 
+## troca o próprio executável pelo novo e reabre o jogo. Falha sem estragar nada (pasta sem permissão, download ruim).
+static func _swap_exe(host: Node, url: String, sha: String, on_progress: Callable) -> bool:
+	var exe := OS.get_executable_path()
+	var nw := exe + ".new"
+	var old := exe + ".old"
+	var t := FileAccess.open(nw, FileAccess.WRITE)
+	if t == null:
+		return false   # sem permissão de escrita na pasta do jogo
+	t.close()
+	on_progress.call(Game.L("Baixando versão nova…", "Downloading new version…"), 0.0)
+	var ok := await _download(host, url, nw, 0, on_progress)
+	var good := ok and FileAccess.file_exists(nw)
+	if good:
+		var f := FileAccess.open(nw, FileAccess.READ)
+		good = f != null and f.get_length() > 20000000
+		if good and OS.get_name() == "Windows":
+			good = f.get_buffer(2).get_string_from_ascii() == "MZ"
+		if f:
+			f.close()
+	if good and sha != "":
+		good = _sha(nw) == sha
+	if not good:
+		DirAccess.remove_absolute(nw)
+		return false
+	if OS.get_name() != "Windows":
+		OS.execute("chmod", ["+x", nw])
+	if FileAccess.file_exists(old):
+		DirAccess.remove_absolute(old)
+	# o Windows deixa renomear o executável aberto; o .old é apagado na próxima abertura (mark_ok)
+	if DirAccess.rename_absolute(exe, old) != OK:
+		DirAccess.remove_absolute(nw)
+		return false
+	if DirAccess.rename_absolute(nw, exe) != OK:
+		DirAccess.rename_absolute(old, exe)
+		DirAccess.remove_absolute(nw)
+		return false
+	DirAccess.remove_absolute(DIR + "/ready.json")   # pacote antigo não vale para o executável novo
+	full_url = ""
+	on_progress.call(Game.L("Versão nova instalada. Reabrindo…", "New version installed. Reopening…"), 1.0)
+	await host.get_tree().create_timer(0.6).timeout
+	if OS.create_process(exe, OS.get_cmdline_args()) > 0:
+		host.get_tree().quit()
+		return true
+	return false
+
 static func _get_json(host: Node, url: String) -> Dictionary:
 	var rq := HTTPRequest.new()
-	rq.timeout = 6.0
+	rq.timeout = 10.0
 	host.add_child(rq)
 	if rq.request(url + "?t=%d" % Time.get_unix_time_from_system()) != OK:
 		rq.queue_free()

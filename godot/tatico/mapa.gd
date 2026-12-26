@@ -56,6 +56,7 @@ var astar := AStar3D.new()
 var ids := {}
 
 const Grafico = preload("res://tatico/grafico.gd")
+const Cenario = preload("res://tatico/cenario.gd")
 const TEX := "res://tatico/assets/tex/"
 # portas: vãos nas paredes que ganham uma verga em cima [x, z, largura, eixo]
 const DOORS := [[-8, -14, 4.0, "z"], [-8, 3.5, 3.0, "z"], [8, -10, 4.0, "z"], [8, 9.5, 3.0, "z"], [-17, 7, 6.0, "x"], [17, 5, 6.0, "x"]]
@@ -119,9 +120,9 @@ func build(parent: Node3D) -> void:
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("#3f7fd0")
-	sm.sky_horizon_color = Color("#bcd6ee")
-	sm.ground_horizon_color = Color("#bcd6ee")
+	sm.sky_top_color = Color("#3a72c4")
+	sm.sky_horizon_color = Color("#f1d2ae")
+	sm.ground_horizon_color = Color("#e6c8a6")
 	sm.ground_bottom_color = Color("#6e7c8a")
 	sm.sun_angle_max = 18.0
 	sm.sun_curve = 0.08
@@ -145,7 +146,7 @@ func build(parent: Node3D) -> void:
 	e.glow_bloom = 0.04
 	e.glow_hdr_threshold = 1.2
 	e.fog_enabled = true
-	e.fog_light_color = Color("#c9dcf0")
+	e.fog_light_color = Color("#e8d4bc")
 	e.fog_density = 0.0025
 	e.fog_aerial_perspective = 0.4
 	e.fog_sky_affect = 0.15
@@ -156,9 +157,9 @@ func build(parent: Node3D) -> void:
 	env_res = e
 	parent.add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -38, 0)
-	sun.light_energy = 1.55
-	sun.light_color = Color("#fff0d8")
+	sun.rotation_degrees = Vector3(-34, -32, 0)
+	sun.light_energy = 1.7
+	sun.light_color = Color("#ffdcae")
 	sun.light_angular_distance = 0.6
 	sun.shadow_bias = 0.04
 	sun_l = sun
@@ -189,6 +190,7 @@ func build(parent: Node3D) -> void:
 	# luzes quentes nos pontos e no meio
 	for p in [Vector3(-21, 3.6, -10), Vector3(21, 3.6, -10), Vector3(0, 3.6, -4), Vector3(-17, 3.4, 8.4), Vector3(17, 3.4, 6.4)]:
 		_lamp(parent, p)
+	Cenario.build(self, parent)
 	# grafo dos bots
 	var i := 0
 	for k in WP:
@@ -207,13 +209,15 @@ func build(parent: Node3D) -> void:
 func apply_gfx(gfx: int) -> void:
 	Grafico.apply(env_res.get_meta("vp") if env_res.has_meta("vp") else null, env_res, sun_l, gfx)
 
-## junta as peças paradas do cenário em poucas malhas (uma por material, sombra e região de 24 m).
-## As colisões continuam separadas. Isso corta centenas de chamadas de desenho por quadro.
+## junta as peças paradas do cenário em poucas malhas (uma por material, sombra e região de 40 m).
+## Peças de cor lisa (sem textura nem brilho) com o mesmo acabamento viram uma malha só, com a cor em
+## cada vértice. As colisões continuam separadas. Isso corta centenas de chamadas de desenho por quadro.
 func _merge(parent: Node3D) -> void:
 	env_res.set_meta("vp", parent.get_viewport())
 	var inv := parent.global_transform.affine_inverse()
 	var groups := {}
 	var count := 0
+	var vc_mats := {}
 	for n in parent.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if not mi.visible or mi.has_meta("keep") or mi.material_override == null:
@@ -224,18 +228,52 @@ func _merge(parent: Node3D) -> void:
 		if par and par.get_parent() and par is StaticBody3D and barriers.has(par):
 			continue
 		var xf: Transform3D = inv * mi.global_transform
-		var cell := Vector2i(floori(xf.origin.x / 24.0), floori(xf.origin.z / 24.0))
-		var key := [mi.material_override.get_instance_id(), mi.cast_shadow, cell]
+		var cell := Vector2i(floori((xf.origin.x + 32.0) / 40.0), floori((xf.origin.z + 33.0) / 40.0))
+		var mat: Material = mi.material_override
+		var key: Array
+		var col := Color.WHITE
+		var sm := mat as StandardMaterial3D
+		if sm and sm.albedo_texture == null and not sm.emission_enabled and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			var fk := "vc_%.2f_%.2f" % [sm.roughness, sm.metallic]
+			if not vc_mats.has(fk):
+				var vm := StandardMaterial3D.new()
+				vm.vertex_color_use_as_albedo = true
+				vm.vertex_color_is_srgb = true
+				vm.roughness = sm.roughness
+				vm.metallic = sm.metallic
+				vc_mats[fk] = vm
+			mat = vc_mats[fk]
+			col = sm.albedo_color
+			key = [fk, mi.cast_shadow, cell]
+		else:
+			key = [mat.get_instance_id(), mi.cast_shadow, cell]
 		if not groups.has(key):
-			groups[key] = {"m": mi.material_override, "sh": mi.cast_shadow, "list": []}
-		groups[key].list.append([mi, xf])
+			groups[key] = {"m": mat, "sh": mi.cast_shadow, "list": [], "vc": mat != mi.material_override}
+		groups[key].list.append([mi, xf, col])
 	for key in groups:
 		var g: Dictionary = groups[key]
-		if g.list.size() < 2:
+		if g.list.size() < 2 and not g.vc:
 			continue
 		var st := SurfaceTool.new()
-		for it in g.list:
-			st.append_from(it[0].mesh, 0, it[1])
+		if g.vc:
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for it in g.list:
+				var arr: Array = (it[0].mesh as PrimitiveMesh).get_mesh_arrays()
+				var xf: Transform3D = it[1]
+				var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				var nb := xf.basis.inverse().transposed()
+				var c: Color = it[2]
+				if I.is_empty():
+					I = PackedInt32Array(range(V.size()))
+				for idx in I:
+					st.set_color(c)
+					st.set_normal((nb * N[idx]).normalized())
+					st.add_vertex(xf * V[idx])
+		else:
+			for it in g.list:
+				st.append_from(it[0].mesh, 0, it[1])
 		var out := MeshInstance3D.new()
 		out.mesh = st.commit()
 		out.material_override = g.m

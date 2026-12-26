@@ -6,6 +6,7 @@ extends Node3D
 
 const Agentes = preload("res://tatico/agentes.gd")
 const Armas = preload("res://tatico/armas.gd")
+const Roupa = preload("res://tatico/roupa.gd")
 const DIR := "res://tatico/assets/agentes/"
 const ARM := "Armature/Skeleton3D:"
 
@@ -16,6 +17,7 @@ uniform float flash = 0.0;
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	//VM
 }
 """
 const PART_CUT := """
@@ -131,12 +133,26 @@ static func libs() -> Array:
 			s.free()
 	return [_lib1, _lib2]
 
+const VM_VERT := """POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.xy *= VM_ZOOM;
+	POSITION.z = mix(POSITION.w, POSITION.z, 0.04);"""
+
 static func shader(key: String) -> Shader:
 	if not _shaders.has(key):
 		var s := Shader.new()
-		s.code = {"body": BODY_SHADER, "hair": HAIR_SHADER, "gear": GEAR_SHADER}[key]
+		var base: String = key.trim_suffix("_vm")
+		var code: String = {"body": BODY_SHADER, "hair": HAIR_SHADER, "gear": GEAR_SHADER, "cloth": Roupa.CLOTH}[base]
+		if key.ends_with("_vm"):
+			# braços em 1ª pessoa: mesma projeção da arma; do corpo só aparecem mangas e luvas
+			code = code.replace("//VM", VM_VERT.replace("VM_ZOOM", "%.2f" % vm_zoom))
+			code = code.replace("shader_type spatial;\n", "shader_type spatial;\nrender_mode depth_draw_opaque;\n")
+			if base == "body":
+				code = code.replace("\tvec3 col;\n", "\tif (r != 3 && r != 5) { discard; }\n\tvec3 col;\n")
+		s.code = code
 		_shaders[key] = s
 	return _shaders[key]
+
+static var vm_zoom := 1.3
 
 ## nome completo da animação (as da segunda biblioteca têm prefixo "b/")
 static func anim_name(n: String) -> String:
@@ -157,6 +173,13 @@ func setup(agent_id: String, md: String = "game", gun: String = "pistola") -> vo
 	sk = root.find_child("Skeleton3D", true, false)
 	head_y = sk.get_bone_global_rest(sk.find_bone("Head")).origin.y - 0.02
 	_skin_body(body_f)
+	if mode == "arms":
+		for m in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.layers = 2
+			mi.extra_cull_margin = 2.0
+		return
 	if look.get("hair", "") != "":
 		_add_hair(look.hair)
 	if look.get("beard", false):
@@ -189,7 +212,7 @@ func setup(agent_id: String, md: String = "game", gun: String = "pistola") -> vo
 
 func _mat(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = shader(kind)
+	m.shader = shader(kind + ("_vm" if mode == "arms" else ""))
 	m.set_shader_parameter("cut_col", A.c)
 	mats.append(m)
 	return m
@@ -215,6 +238,9 @@ func _skin_body(bf: String) -> void:
 				sm.set_shader_parameter("c_sleeve", look.get("sleeve", look.top))
 				sm.set_shader_parameter("accent", A.c)
 				m3.set_surface_override_material(s, sm)
+				_dress(bf, m3, s, load(DIR + "mascara_%s.png" % bf).get_image())
+			elif mode == "arms":
+				m3.set_surface_override_material(s, _hidden_mat())
 			elif orig is BaseMaterial3D and str(orig.resource_name).begins_with("MI_Hair"):
 				# sobrancelhas no tom do cabelo
 				var hm := _mat("hair")
@@ -222,6 +248,63 @@ func _skin_body(bf: String) -> void:
 				hm.set_shader_parameter("tint", look.get("hair_c", Color("#2a1d16")))
 				hm.set_shader_parameter("bright", 0.0)
 				m3.set_surface_override_material(s, hm)
+
+static var _hidden: ShaderMaterial
+## material que não desenha nada (olhos e sobrancelhas nos braços em 1ª pessoa)
+static func _hidden_mat() -> ShaderMaterial:
+	if _hidden == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded;\nvoid vertex() { POSITION = vec4(2.0, 2.0, 2.0, 1.0); }\nvoid fragment() { discard; }\n"
+		_hidden = ShaderMaterial.new()
+		_hidden.shader = sh
+	return _hidden
+
+## roupas em camadas (jaqueta, calça, botas, luvas) presas ao mesmo esqueleto do corpo
+func _dress(bf: String, body: MeshInstance3D, surf: int, mask: Image) -> void:
+	var d := Roupa.dims(sk)
+	var st: int = look.get("style", 0)
+	var top: Color = look.top
+	var slv: Color = look.get("sleeve", top)
+	var trim: Color = look.get("trim", top.darkened(0.55))
+	var pants: Color = look.pants
+	var cfg := {
+		"jacket": [top, slv, trim, 0],
+		"pants": [pants, pants.lightened(0.1), pants.darkened(0.45), 1],
+		"boots": [look.boots, look.boots.lightened(0.15), Color("#101114"), 2],
+		"gloves": [look.gloves, Color(look.gloves).lightened(0.18), Color(look.gloves).darkened(0.4), 3],
+	}
+	var parts := ["jacket", "gloves"] if mode == "arms" else ["jacket", "pants", "boots", "gloves"]
+	for part in parts:
+		var mesh := Roupa.mesh_for(bf, part, body.mesh, surf, mask, d, mode == "arms")
+		if mesh.get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Roupa_" + part
+		mi.mesh = mesh
+		mi.skin = body.skin
+		sk.add_child(mi)
+		mi.skeleton = NodePath("..")
+		var c: Array = cfg[part]
+		var m := _mat("cloth")
+		m.set_shader_parameter("c1", c[0])
+		m.set_shader_parameter("c2", c[1])
+		m.set_shader_parameter("c3", c[2])
+		m.set_shader_parameter("part", c[3])
+		m.set_shader_parameter("style", st)
+		m.set_shader_parameter("accent", A.c)
+		m.set_shader_parameter("glow", look.get("glow", 1.0))
+		m.set_shader_parameter("ys", Vector4(d.y_hip, d.y_chest, d.y_neck, d.y_knee))
+		m.set_shader_parameter("xs", Vector4(d.x_sh, d.x_el, d.x_wr, d.x_th))
+		m.set_shader_parameter("y_arm", d.y_arm)
+		var cl := Roupa.clip(part, d)
+		if mode == "arms" and part == "jacket":
+			cl.z = d.x_sh + 0.06
+		m.set_shader_parameter("clip", cl)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mode == "arms" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mode == "arms":
+			mi.layers = 2
+			mi.extra_cull_margin = 2.0
 
 ## cabelo (mesmo esqueleto): a malha vem para dentro do esqueleto do corpo
 func _add_hair(name: String) -> void:
@@ -424,7 +507,7 @@ func _build_gear() -> void:
 				sp.radius = 0.08
 				sp.height = 0.12
 				sp.is_hemisphere = true
-				_attach("upperarm_l" if sx > 0 else "upperarm_r", sp, _gear_mat(Color(look.top).lightened(0.12), 0.45, 0.25), Transform3D(Basis().scaled(Vector3(1.35, 1.0, 1.1)), ua + Vector3(sx * 0.06, 0.03, 0)))
+				_attach("upperarm_l" if sx > 0 else "upperarm_r", sp, _gear_mat(Color(look.get("sleeve", look.top)).lightened(0.1), 0.4, 0.3), Transform3D(Basis().scaled(Vector3(1.25, 0.55, 1.15)), ua + Vector3(sx * 0.07, 0.045, 0)))
 				_attach("upperarm_l" if sx > 0 else "upperarm_r", box(Vector3(0.11, 0.01, 0.012)), _gear_mat(acc, 0.2, 0.0, 2.2), Transform3D(Basis(), ua + Vector3(sx * 0.07, 0.085, 0.0)))
 			"belt":
 				var cyb := CylinderMesh.new()
@@ -438,7 +521,7 @@ func _build_gear() -> void:
 				for sd in ["l", "r"]:
 					var kn := _rest("calf_" + sd).origin
 					_attach("thigh_" + sd, box(Vector3(0.1, 0.11, 0.045)), _gear_mat(dark.lightened(0.1), 0.5, 0.2), Transform3D(Basis(), kn + Vector3(0, 0.01, 0.07)))
-			"stripes":
+			"stripes_old":
 				for side in ["l", "r"]:
 					var la := _rest("lowerarm_" + side).origin
 					var hd := _rest("hand_" + side).origin
@@ -491,7 +574,7 @@ func _build_tree() -> void:
 	bt.connect_node("relax", 0, "pitch")
 	bt.connect_node("relax", 1, "a_pidle")
 	var prev := "relax"
-	for os in [["shoot", "Pistol_Shoot", 0.02, 0.12], ["reload", "Pistol_Reload", 0.12, 0.2], ["hit", "Hit_Chest", 0.05, 0.15]]:
+	for os in [["shoot", "Pistol_Shoot", 0.02, 0.12], ["reload", "Pistol_Reload", 0.12, 0.2], ["hit", "Hit_Chest", 0.05, 0.15], ["throw", "OverhandThrow", 0.08, 0.25], ["spell", "Spell_Simple_Shoot", 0.1, 0.25]]:
 		var o := AnimationNodeOneShot.new()
 		o.fadein_time = os[2]
 		o.fadeout_time = os[3]
@@ -502,6 +585,12 @@ func _build_tree() -> void:
 			bt.add_node("rspeed", AnimationNodeTimeScale.new())
 			bt.connect_node("rspeed", 0, "a_reload")
 			bt.connect_node(os[0], 1, "rspeed")
+		elif os[0] == "throw":
+			# arremesso mais rápido (a bola sai em ~0,3 s)
+			var tsn := AnimationNodeTimeScale.new()
+			bt.add_node("tspeed", tsn)
+			bt.connect_node("tspeed", 0, "a_throw")
+			bt.connect_node(os[0], 1, "tspeed")
 		else:
 			bt.connect_node(os[0], 1, "a_" + os[0])
 		prev = os[0]
@@ -537,6 +626,7 @@ func _build_tree() -> void:
 	tree.set("parameters/relax/blend_amount", 0.0)
 	tree.set("parameters/rspeed/scale", 1.0)
 	tree.set("parameters/lspeed/scale", 1.0)
+	tree.set("parameters/tspeed/scale", 1.6)
 
 # ---------- arma na mão ----------
 func set_gun(g: String) -> void:
@@ -608,6 +698,15 @@ func reload(dur: float) -> void:
 		tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 		# a animação dura o tempo da recarga da arma
 		tree.set("parameters/rspeed/scale", a.length / maxf(0.3, dur))
+
+## poder: arremesso ("throw") ou gesto de energia (o resto)
+func cast(kind: String) -> void:
+	if tree == null or dead:
+		return
+	if kind == "throw" or kind == "place":
+		tree.set("parameters/throw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	else:
+		tree.set("parameters/spell/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 func hit() -> void:
 	_flash = 1.0

@@ -4,6 +4,7 @@ extends Node3D
 ## Desenha por cima do mundo com um truque de profundidade (nunca entra na parede).
 
 const Armas = preload("res://tatico/armas.gd")
+const Agente = preload("res://tatico/agente.gd")
 
 const VM_SHADER := """
 shader_type spatial;
@@ -89,6 +90,16 @@ var _shell_pool: Array = []
 var _shell_i := 0
 static var _shell_mat: StandardMaterial3D
 static var _shell_mesh: CylinderMesh
+var agent := ""                 # com agente: braços de verdade (corpo do agente com IK); sem: braços simples
+var rig: Node3D                 # Agente em modo "arms"
+var rsk: Skeleton3D
+var _ib := {}                   # índices dos ossos dos braços
+var _ref_rot := {}              # rotação de cada osso na pose de referência
+var _pole := {}                 # para onde o cotovelo aponta
+var _hand_in_gun := Transform3D()
+var _lrel := Transform3D()      # mão esquerda em relação à direita (pose de duas mãos)
+var hand_l_target := Transform3D()   # para animações de poder (sobrescreve a mão esquerda)
+var hand_l_blend := 0.0
 var glove_col := Color("#262a33")
 var sleeve_col := Color(0, 0, 0, 0)
 var on_sound: Callable          # chamado com o nome do som (recarga, sacar, ferrolho)
@@ -173,7 +184,10 @@ func setup(id: String, tcol: Color) -> void:
 		_add_scope()
 	elif G.get("holo", false):
 		_add_holo()
-	_make_arms()
+	if agent != "":
+		_make_rig()
+	else:
+		_make_arms()
 	# clarão
 	flash = MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -315,6 +329,306 @@ func _add_holo() -> void:
 	holo_h = base.y + 0.029
 
 # ---------- mãos ----------
+# ---------- braços de verdade ----------
+const RIG_SCALE := 1.12
+const L_ROLL := 0.44
+const L_CURL := 1.0
+const L_OFF := Vector3(0.028, -0.012, 0.0)      # punho esquerdo um pouco para dentro e para baixo do guarda-mão
+const RIG_POS := Vector3(0.0, -0.06, -0.25)    # ombros um pouco à frente da câmera (o tronco não aparece)
+
+func _make_rig() -> void:
+	if rig == null:
+		Agente.vm_zoom = ZOOM
+		rig = Node3D.new()
+		rig.set_script(Agente)
+		add_child(rig)
+		rig.setup(agent, "arms")
+		rsk = rig.sk
+		var pose: Animation = Agente.libs()[0].get_animation("Pistol_Aim_Neutral")
+		rig._apply_pose(pose, 0.0)
+		for n in ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l", "middle_01_l", "Head"]:
+			_ib[n] = rsk.find_bone(n)
+		for n in ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l"]:
+			_ref_rot[n] = rsk.get_bone_pose_rotation(_ib[n])
+		for sd in ["r", "l"]:
+			var S := rsk.get_bone_global_pose(_ib["upperarm_" + sd]).origin
+			var E := rsk.get_bone_global_pose(_ib["lowerarm_" + sd]).origin
+			var H := rsk.get_bone_global_pose(_ib["hand_" + sd]).origin
+			_pole[sd] = E + (E - (S + H) * 0.5).normalized() * 0.5 + Vector3(0, -0.25, 0)
+		var hr := rsk.get_bone_global_pose(_ib["hand_r"])
+		var hl := rsk.get_bone_global_pose(_ib["hand_l"])
+		_lrel = hr.affine_inverse() * hl
+		_fist_r = _fist("r")
+		for f in ["index", "middle", "ring", "pinky"]:
+			for j in 3:
+				var fb := rsk.find_bone("%s_0%d_l" % [f, j + 1])
+				_finger_ref[fb] = rsk.get_bone_pose_rotation(fb)
+		# mão aberta: eixo dos nós e direção dos dedos no espaço da mão
+		var hl0 := rsk.get_bone_global_pose(_ib["hand_l"])
+		var lin0 := hl0.basis.orthonormalized().inverse()
+		_open_frame = _frame(lin0 * (_bpos("index_01_l") - _bpos("pinky_01_l")), lin0 * (_bpos("middle_01_l") - hl0.origin))
+		_curl("l", L_CURL)
+		hl = rsk.get_bone_global_pose(_ib["hand_l"])
+		# mão esquerda no guarda-mão: dedos ao longo do cano, palma por baixo
+		var fl := _fist("l")
+		var kn := (_bpos("index_01_l") - _bpos("pinky_01_l"))       # eixo dos nós dos dedos
+		var lin := hl.basis.orthonormalized().inverse()
+		var a_loc := (lin * kn).normalized()
+		var p_loc := (lin * (fl - hl.origin)).normalized()
+		_lframe = _frame(a_loc, p_loc)
+		_fist_l_loc = hl.affine_inverse() * fl
+		# olho do agente na origem da câmera, olhando para −Z
+		var eye := rsk.get_bone_global_pose(_ib["Head"]).origin + Vector3(0, 0.08, 0.1)
+		var b := Basis(Vector3.UP, PI).scaled(Vector3.ONE * RIG_SCALE)
+		rig.transform = Transform3D(b, -(b * eye) + RIG_POS)
+	rig.visible = true
+	# arma posta no punho fechado da pose (cabo no centro dos dedos)
+	var gb := Basis(Vector3.UP, PI)
+	var grip_local := _grip_r() + Vector3(0.0, 0.02, -0.005)
+	var gun_sk := Transform3D(gb, _fist_r - gb * grip_local)
+	_hand_in_gun = gun_sk.affine_inverse() * _hand_r_pose
+
+var _fist_r := Vector3.ZERO
+var _finger_ref := {}
+var _open_frame := Basis()
+var _curl_now := 1.0
+# animação de poder: "throw" lançar, "self" energia na palma, "push" palma à frente, "place" pôr no chão, "wall" varrer
+var cast_kind := ""
+var cast_t := -1.0
+var cast_dur := 0.6
+var cast_col := Color.WHITE
+var orb: MeshInstance3D
+var orb_mat: ShaderMaterial
+var orb_light: OmniLight3D
+
+func cast(kind: String, col: Color) -> void:
+	cast_kind = kind
+	cast_t = 0.0
+	cast_col = col
+	cast_dur = {"throw": 0.62, "self": 0.75, "push": 0.45, "place": 0.6, "wall": 0.65}.get(kind, 0.6)
+	reload_t = -1.0
+	inspect_t = -1.0
+	if orb == null:
+		orb = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.16, 0.16)
+		orb.mesh = q
+		orb_mat = ShaderMaterial.new()
+		orb_mat.shader = _fx_sh
+		orb_mat.set_shader_parameter("tex", _orb_tex())
+		orb.material_override = orb_mat
+		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb.layers = 2
+		add_child(orb)
+		orb_light = OmniLight3D.new()
+		orb_light.omni_range = 1.2
+		orb_light.light_energy = 0.0
+		orb.add_child(orb_light)
+	orb_mat.set_shader_parameter("col", col)
+	orb_light.light_color = col
+
+static var _orb_t: Texture2D
+static func _orb_tex() -> Texture2D:
+	if _orb_t == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5).length() / (n * 0.5)
+				var core := clampf(1.0 - d / 0.35, 0.0, 1.0)
+				var halo := clampf(1.0 - d, 0.0, 1.0)
+				var v := clampf(core * 1.2 + halo * halo * 0.7, 0.0, 1.0)
+				var w := clampf(core * 1.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(lerpf(0.6, 1.0, w), lerpf(0.6, 1.0, w), lerpf(0.6, 1.0, w), v))
+		_orb_t = ImageTexture.create_from_image(img)
+	return _orb_t
+
+## dedos da mão esquerda: 1 = fechada no cabo, 0 = aberta
+func _set_curl(k: float) -> void:
+	if absf(k - _curl_now) < 0.02:
+		return
+	_curl_now = k
+	for b in _finger_ref:
+		rsk.set_bone_pose_rotation(b, _finger_ref[b])
+	_curl("l", k)
+
+## mão esquerda no espaço da arma (VM): palma em p, dedos para fingers, nós dos dedos para kn
+func _open_hand(p: Vector3, fingers: Vector3, kn: Vector3) -> Transform3D:
+	var bas := _frame(kn, fingers) * _open_frame.inverse()
+	return Transform3D(bas, p - bas * Vector3(0, 0, 0) - (bas * (_open_frame * Vector3(0, 1, 0))) * 0.07)
+
+## por quadro: anima o poder; devolve deslocamento/giro extra da arma
+func _cast_step(dt: float) -> Array:
+	if cast_t < 0.0:
+		hand_l_blend = 0.0
+		_set_curl(L_CURL)
+		if orb:
+			orb.visible = false
+		return [Vector3.ZERO, Vector3.ZERO]
+	cast_t += dt / cast_dur
+	var t := cast_t
+	var away := _bump(t, 0.0, 0.18, 0.72, 1.0)          # mão fora da arma
+	var gun_off := Vector3(0.03, -0.12, 0.05) * away
+	var gun_rot := Vector3(-0.35, -0.12, -0.3) * away
+	var up := Vector3(0, 1, 0)
+	var p := Vector3.ZERO
+	var fing := up
+	var kn := Vector3(1, 0, 0)
+	var curl := 0.55
+	var orb_k := 0.0
+	match cast_kind:
+		"throw":
+			# leva para trás e para cima com a esfera, arremessa para a frente
+			if t < 0.42:
+				var k := _ease(t / 0.42)
+				p = Vector3(-0.18, -0.2, -0.4).lerp(Vector3(-0.24, -0.03, -0.3), k)
+				fing = Vector3(0.2, 1, 0.5).normalized()
+				orb_k = k
+				curl = 0.5
+			else:
+				var k2 := _ease((t - 0.42) / 0.2)
+				p = Vector3(-0.24, -0.03, -0.3).lerp(Vector3(-0.06, -0.04, -0.6), k2)
+				fing = Vector3(0.1, 0.6, -1).normalized()
+				curl = lerpf(0.5, 0.1, k2)
+				orb_k = 1.0 - k2 * 3.0
+		"self":
+			p = Vector3(-0.08, -0.16, -0.32)
+			fing = Vector3(0.3, 0.2, -1).normalized()
+			kn = Vector3(0.2, 1, 0).normalized()
+			curl = 0.3
+			orb_k = _bump(t, 0.1, 0.45, 0.6, 0.85) * (1.0 + 0.6 * _bump(t, 0.45, 0.55, 0.55, 0.7))
+		"push":
+			var k3 := _ease(t / 0.35)
+			p = Vector3(-0.18, -0.2, -0.25).lerp(Vector3(-0.05, -0.06, -0.55), k3)
+			fing = Vector3(0, 1, -0.3).normalized()
+			curl = 0.05
+			orb_k = _bump(t, 0.2, 0.35, 0.45, 0.8) * 0.7
+		"place":
+			var k4 := _ease(t / 0.5)
+			p = Vector3(-0.15, -0.16, -0.35).lerp(Vector3(-0.1, -0.23, -0.5), k4)
+			fing = Vector3(0, -0.4, -1).normalized()
+			kn = Vector3(1, 0, 0)
+			curl = 0.45
+			orb_k = 1.0 - _ease((t - 0.45) / 0.15) if t > 0.45 else _ease(t / 0.3)
+		"wall":
+			var k5 := _ease(clampf((t - 0.15) / 0.45, 0.0, 1.0))
+			p = Vector3(-0.32, -0.12, -0.45).lerp(Vector3(0.08, -0.12, -0.5), k5)
+			fing = Vector3(0, 1, -0.4).normalized()
+			curl = 0.05
+			orb_k = _bump(t, 0.1, 0.25, 0.6, 0.8) * 0.8
+	hand_l_target = _open_hand(p, fing, kn)
+	hand_l_blend = away
+	_set_curl(lerpf(L_CURL, curl, away))
+	# esfera de energia na palma
+	orb.visible = orb_k > 0.01
+	if orb.visible:
+		var pulse := 1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.03)
+		orb.position = p + fing * 0.06 + Vector3(0, 0, 0.02)
+		orb.scale = Vector3.ONE * clampf(orb_k, 0.0, 1.6) * pulse
+		orb_mat.set_shader_parameter("a", clampf(orb_k, 0.0, 1.0))
+		orb_light.light_energy = clampf(orb_k, 0.0, 1.5) * 1.5
+	if cast_t >= 1.0:
+		cast_t = -1.0
+	return [gun_off, gun_rot]
+var _hand_r_pose := Transform3D()
+var _lframe := Basis()
+var _fist_l_loc := Vector3.ZERO
+
+func _bpos(n: String) -> Vector3:
+	return rsk.get_bone_global_pose(rsk.find_bone(n)).origin
+
+## fecha os dedos de uma mão (k = 1: punho em volta de um cabo de ~4 cm)
+func _curl(sd: String, k: float) -> void:
+	var hd := rsk.get_bone_global_pose(_ib["hand_" + sd])
+	var kn := (_bpos("index_01_" + sd) - _bpos("pinky_01_" + sd)).normalized()
+	var fwd := (_bpos("middle_01_" + sd) - hd.origin).normalized()
+	var palm := kn.cross(fwd).normalized() * (1.0 if sd == "r" else -1.0)
+	var ang := [0.75, 1.05, 0.7]
+	for f in ["index", "middle", "ring", "pinky"]:
+		for j in 3:
+			var b := rsk.find_bone("%s_0%d_%s" % [f, j + 1, sd])
+			var g := rsk.get_bone_global_pose(b)
+			var nx := (rsk.get_bone_global_pose(rsk.find_bone("%s_0%d_%s" % [f, j + 2, sd] if j < 2 else "%s_04_leaf_%s" % [f, sd])).origin - g.origin).normalized()
+			var axis := nx.cross(palm).normalized()
+			var nb := Basis(axis, ang[j] * k * float(Game.arg("cs")) if Game.arg("cs") != "" else ang[j] * k) * g.basis.orthonormalized()
+			var pg := rsk.get_bone_global_pose(rsk.get_bone_parent(b)).basis.orthonormalized()
+			rsk.set_bone_pose_rotation(b, (pg.inverse() * nb).get_rotation_quaternion())
+
+## centro do punho fechado: meio entre os nós e as pontas dos dedos
+func _fist(sd: String) -> Vector3:
+	var c := Vector3.ZERO
+	for f in ["index", "middle", "ring", "pinky"]:
+		c += (_bpos(f + "_01_" + sd) + _bpos(f + "_03_" + sd)) * 0.5
+	if sd == "r":
+		_hand_r_pose = rsk.get_bone_global_pose(_ib["hand_r"])
+	return c / 4.0
+
+## base ortonormal com x = a e y ≈ p
+static func _frame(a: Vector3, p: Vector3) -> Basis:
+	var x := a.normalized()
+	var z := x.cross(p).normalized()
+	var y := z.cross(x).normalized()
+	return Basis(x, y, z)
+
+## mira um osso: gira para que o vetor cur (espaço do esqueleto) vire want
+func _aim_bone(b: int, cur: Vector3, want: Vector3) -> void:
+	if cur.length() < 0.0001 or want.length() < 0.0001:
+		return
+	var g := rsk.get_bone_global_pose(b).basis.orthonormalized()
+	var nb := Basis(Quaternion(cur.normalized(), want.normalized())) * g
+	var pg := rsk.get_bone_global_pose(rsk.get_bone_parent(b)).basis.orthonormalized()
+	rsk.set_bone_pose_rotation(b, (pg.inverse() * nb).get_rotation_quaternion())
+
+## IK de dois ossos: pulso em target (espaço do esqueleto), cotovelo para o lado do polo
+func _ik(sd: String, target: Transform3D) -> void:
+	var ua: int = _ib["upperarm_" + sd]
+	var la: int = _ib["lowerarm_" + sd]
+	var hd: int = _ib["hand_" + sd]
+	rsk.set_bone_pose_rotation(ua, _ref_rot["upperarm_" + sd])
+	rsk.set_bone_pose_rotation(la, _ref_rot["lowerarm_" + sd])
+	var S := rsk.get_bone_global_pose(ua).origin
+	var E0 := rsk.get_bone_global_pose(la).origin
+	var H0 := rsk.get_bone_global_pose(hd).origin
+	var l1 := S.distance_to(E0)
+	var l2 := E0.distance_to(H0)
+	var T := target.origin
+	var d := clampf(S.distance_to(T), absf(l1 - l2) + 0.01, (l1 + l2) * 0.999)
+	var dir := (T - S).normalized()
+	var n: Vector3 = _pole[sd] - S
+	n = (n - dir * n.dot(dir)).normalized()
+	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var E := S + dir * a + n * sqrt(maxf(0.0, l1 * l1 - a * a))
+	_aim_bone(ua, E0 - S, E - S)
+	var E1 := rsk.get_bone_global_pose(la).origin
+	var H1 := rsk.get_bone_global_pose(hd).origin
+	_aim_bone(la, H1 - E1, (S + dir * d) - E1)
+	var lag := rsk.get_bone_global_pose(la).basis.orthonormalized()
+	rsk.set_bone_pose_rotation(hd, (lag.inverse() * target.basis.orthonormalized()).get_rotation_quaternion())
+
+func _rig_step(hl: Vector3) -> void:
+	var to_sk := rsk.global_transform.affine_inverse() * gun.global_transform
+	var right := to_sk * _hand_in_gun
+	_ik("r", right)
+	var left: Transform3D
+	if gun_id == "pistola" and reload_t < 0:
+		left = right * _lrel
+	else:
+		# no espaço da arma: nós dos dedos apontam para o cano (−Z), punho para cima e para dentro
+		var th := deg_to_rad(float(Game.arg("lp"))) if Game.arg("lp") != "" else L_ROLL
+		var want := _frame(Vector3(0, 0, -1), Vector3(sin(th), cos(th), 0.0))
+		var gbas := to_sk.basis.orthonormalized()
+		var lb := gbas * want * _lframe.inverse()
+		left = Transform3D(lb, to_sk * (hl + L_OFF) - lb * _fist_l_loc)
+	if hand_l_blend > 0.0:
+		var tl := rsk.global_transform.affine_inverse() * global_transform * hand_l_target
+		left = left.interpolate_with(tl, hand_l_blend)
+	_ik("l", left)
+	if Game.arg("dbgik") != "" and Engine.get_process_frames() % 60 == 0:
+		var gr := rsk.get_bone_global_pose(_ib["hand_r"])
+		var gl := rsk.get_bone_global_pose(_ib["hand_l"])
+		var S := rsk.get_bone_global_pose(_ib["upperarm_r"]).origin
+		print("IK r err=%.3f reach=%.3f  l err=%.3f lreach=%.3f rot_r=%.2f" % [gr.origin.distance_to(right.origin), S.distance_to(right.origin), gl.origin.distance_to(left.origin), rsk.get_bone_global_pose(_ib["upperarm_l"]).origin.distance_to(left.origin), gr.basis.orthonormalized().get_rotation_quaternion().angle_to(right.basis.orthonormalized().get_rotation_quaternion())])
+
 func _make_arms() -> void:
 	# luvas muito escuras viram borrão: clareia um pouco e mantém o tom do agente
 	var glove := glove_col.lerp(Color("#6b707c"), 0.3) if glove_col.get_luminance() < 0.25 else glove_col
@@ -409,7 +723,11 @@ func _grip_l() -> Vector3:
 	if gun_id == "pistola":
 		return _grip_r() + Vector3(-0.025, -0.01, -0.005)
 	if bones.has("Attach_Rail.Bottom"):
-		return _bone_pos("Attach_Rail.Bottom") + Vector3(0, -0.03, 0.02)
+		var p := _bone_pos("Attach_Rail.Bottom") + Vector3(0, -0.02, -0.03)
+		# armas compridas: a mão fica a no máximo ~24 cm do gatilho (o braço alcança)
+		if bones.has("Trigger"):
+			p.z = maxf(p.z, _bone_pos("Trigger").z - 0.24)
+		return p
 	return Vector3(0, -0.04, -0.15)
 
 func _place_arm(a: Node3D, wrist: Vector3, elbow: Vector3, roll: float) -> void:
@@ -607,6 +925,10 @@ func step(dt: float, ctx: Dictionary) -> void:
 		pos += Vector3(-0.08, 0.04, 0.06) * ii
 		if inspect_t >= 1.0:
 			inspect_t = -1.0
+	if rig:
+		var cs := _cast_step(dt)
+		pos += cs[0]
+		rot += cs[1]
 	gun.position = pos
 	gun.rotation = rot + G.get("vrot", Vector3(0, 0.045, 0)) * (1.0 - aim)
 	# ossos: ferrolho/ferrolho deslizante e pente
@@ -619,8 +941,11 @@ func step(dt: float, ctx: Dictionary) -> void:
 		if bones.has("Magazine"):
 			var mi: int = bones["Magazine"]
 			skel.set_bone_pose_position(mi, rest[mi] + (Vector3(0, -50, 0) if mag_hide else mag_off))
-	_place_arm(arm_r, hr, hr + Vector3(0.14, -0.26, 0.38), 0.0)
-	_place_arm(arm_l, hl, hl + Vector3(-0.26, -0.24, 0.22), 0.3)
+	if rig:
+		_rig_step(hl)
+	else:
+		_place_arm(arm_r, hr, hr + Vector3(0.14, -0.26, 0.38), 0.0)
+		_place_arm(arm_l, hl, hl + Vector3(-0.26, -0.24, 0.22), 0.3)
 	# clarão e luz somem rápido
 	var fa: float = flash_mat.get_shader_parameter("a")
 	flash_mat.set_shader_parameter("a", maxf(0.0, fa - dt * 22.0))

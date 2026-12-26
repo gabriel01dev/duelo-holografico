@@ -8,6 +8,7 @@ const Mapa = preload("res://tatico/mapa.gd")
 const Unidade = preload("res://tatico/unidade.gd")
 const Armas = preload("res://tatico/armas.gd")
 const VM = preload("res://tatico/viewmodel.gd")
+const Pod = preload("res://tatico/poderes.gd")
 const Hud = preload("res://tatico/hud.gd")
 const Agentes = preload("res://tatico/agentes.gd")
 const Sons = preload("res://tatico/sons.gd")
@@ -107,6 +108,7 @@ func _ready() -> void:
 	var L: Dictionary = Agentes.AG[me.agent].look
 	vm.glove_col = L.gloves
 	vm.sleeve_col = L.sleeve
+	vm.agent = me.agent
 	vm.on_sound = func(n: String): snd.play(n, -6.0, 1.0, "Mundo")
 	cam.add_child(vm)
 	core_node = _make_core()
@@ -149,9 +151,19 @@ func _prewarm() -> void:
 	fx.burst("big", p, Color.WHITE, 2, 1.0)
 	fx.tracer(p, p + Vector3(0, 0, -5))
 	fx.ring(p, Color.WHITE, 1.0, 0.1)
-	var s := _smoke_node(p, Color(0.5, 0.5, 0.5, 0.9))
-	s.scale = Vector3.ONE * 0.01
-	get_tree().create_timer(0.5).timeout.connect(s.queue_free)
+	var at: Vector3 = cam.global_position - cam.global_transform.basis.z * 2.0 if cam else p
+	var warm := Node3D.new()
+	add_child(warm)
+	warm.global_position = at
+	warm.scale = Vector3.ONE * 0.002
+	for a in [Pod.smoke(Color.GRAY, true), Pod.fire(1.0), Pod.wall(1.0, 1.0, Color.CYAN)]:
+		warm.add_child(a[0])
+	warm.add_child(Pod.orb(Color.WHITE))
+	Pod.ring(warm, at, Color.WHITE, 0.002, 0.3)
+	Pod.dome(warm, at, Color.WHITE, 0.002, 0.3)
+	Pod.portal(warm, at, Color.WHITE, 0.002, 0.3)
+	Pod.flare(warm, at, Color.WHITE, 0.002, 0.3)
+	get_tree().create_timer(0.6).timeout.connect(warm.queue_free)
 
 func _make_core() -> Node3D:
 	var n := Node3D.new()
@@ -645,6 +657,16 @@ func _floor_at(p: Vector3) -> Vector3:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position if not hit.is_empty() else Vector3(p.x, 0.0, p.z)
 
+## animação de cada poder (mão em 1ª pessoa e corpo em 3ª)
+const CAST_KIND := {"vultoq": "throw", "vultoe": "push", "faiscaq": "throw", "faiscae": "throw", "brasaq": "throw", "brasae": "self",
+	"muralhaq": "wall", "muralhae": "self", "ecoq": "place", "ecoe": "self", "cinzaq": "throw", "cinzae": "push"}
+const RELEASE := 0.26     # o arremesso sai quando a mão solta a esfera
+
+var _fov_extra := 0.0
+## o campo de visão abre um pouco e volta (impulso, teleporte)
+func _fov_kick(deg: float) -> void:
+	_fov_extra = maxf(_fov_extra, deg)
+
 func _ability(u, k: String) -> void:
 	if not u.alive or u.charges[k] <= 0 or u.cds[k] > 0 or phase in ["end", "over"]:
 		return
@@ -654,6 +676,11 @@ func _ability(u, k: String) -> void:
 	u.cds[k] = 1.0
 	if auto and Game.arg("dbg") != "":
 		print("PODER %s %s (%s)" % [u.agent, k, u.team])
+	var kind: String = CAST_KIND.get(u.agent + k, "self")
+	if u == me and vm:
+		vm.cast(kind, col)
+	if u.body:
+		u.body.cast(kind)
 	match [u.agent, k]:
 		["vulto", "q"]:
 			var p := _floor_at(_aim_point(u, 24.0))
@@ -663,7 +690,11 @@ func _ability(u, k: String) -> void:
 			if u.move_in.length() > 0.1:
 				f = (Vector3(cos(u.yaw), 0, -sin(u.yaw)) * u.move_in.x + f * u.move_in.y).normalized()
 			u.velocity = f * 16.0 + Vector3(0, 2.0, 0)
-			fx.burst("big", u.chest(), col, 18, 3.0, Vector3.UP, 180.0, 0.0)
+			fx.burst("big", u.chest(), col, 18, 3.0, -f, 50.0, 0.0)
+			Pod.ring(self, u.global_position, col, 3.0, 0.4, 0.0, 0.08)
+			Pod.streaks(self, u.global_position - f * 1.0, u.global_position + f * 5.0, col)
+			if u == me:
+				_fov_kick(10.0)
 			snd.play3("poder_impulso", u.chest(), 0.0)
 		["faisca", "q"]:
 			var p2 := _aim_point(u, 18.0)
@@ -678,6 +709,10 @@ func _ability(u, k: String) -> void:
 			u.heal(40.0)
 			u.haste = 4.0
 			fx.burst("big", u.chest(), col, 20, 2.5, Vector3.UP, 120.0, -1.0)
+			Pod.rise(self, u.global_position, col, 24, 0.5, false)
+			Pod.ring(self, u.global_position, col, 2.4, 0.5, 0.3, 0.06)
+			if u == me:
+				_fov_kick(5.0)
 			snd.play3("poder_cura", u.chest(), -2.0, 0.85)
 		["muralha", "q"]:
 			_wall(u)
@@ -689,7 +724,10 @@ func _ability(u, k: String) -> void:
 			_sensor(p5, u)
 		["eco", "e"]:
 			u.shield = mini(100, u.shield + 50)
-			fx.ring(u.global_position + Vector3(0, 0.1, 0), col, 1.6, 0.5)
+			if u != me:
+				Pod.dome(self, u.global_position + Vector3(0, 0.9, 0), col, 1.1, 0.9)
+			Pod.ring(self, u.global_position, col, 2.2, 0.5, 0.25, 0.06)
+			Pod.rise(self, u.global_position, col, 18, 0.45, false)
 			snd.play3("poder_escudo", u.chest(), 0.0)
 		["cinza", "q"]:
 			var p6 := _floor_at(_aim_point(u, 24.0))
@@ -698,18 +736,11 @@ func _ability(u, k: String) -> void:
 			_blink(u)
 
 func _throw_fx(u, b: Vector3, col: Color, done: Callable) -> void:
-	var a: Vector3 = u.eye() + u.fwd() * 0.4
-	if u.body:
-		u.body.fire()
-	var n := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.08
-	sm.height = 0.16
-	sm.radial_segments = 12
-	sm.rings = 6
-	n.mesh = sm
-	n.material_override = M.plain(col, 0.3, 0.2, 3.0)
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	await get_tree().create_timer(RELEASE).timeout
+	if not is_inside_tree() or phase == "over":
+		return
+	var a: Vector3 = u.eye() + u.fwd() * 0.4 + Vector3(0, -0.1, 0)
+	var n := Pod.orb(col)
 	add_child(n)
 	n.global_position = a
 	snd.play3("poder_lanca", a, -3.0)
@@ -720,54 +751,25 @@ func _throw_fx(u, b: Vector3, col: Color, done: Callable) -> void:
 			n.global_position = a.lerp(b, q) + Vector3(0, sin(q * PI) * d * 0.15, 0), 0.0, 1.0, clampf(d / 25.0, 0.25, 0.8))
 	tt.tween_callback(func():
 		n.queue_free()
+		Pod.flare(self, b + Vector3(0, 0.3, 0), col, 1.4, 0.35)
 		done.call())
 
-func _smoke_node(p: Vector3, col: Color) -> Node3D:
-	var root := Node3D.new()
-	add_child(root)
-	root.global_position = p
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 1.0
-	m.rim_enabled = true
-	m.rim = 0.6
-	root.set_meta("m", m)
-	# cúpula principal e bolhas para não ficar uma bola lisa
-	var main := SphereMesh.new()
-	main.radius = 1.0
-	main.height = 2.0
-	main.radial_segments = 24
-	main.rings = 12
-	var bub := SphereMesh.new()
-	bub.radius = 1.0
-	bub.height = 2.0
-	bub.radial_segments = 12
-	bub.rings = 6
-	for i in 7:
-		var n := MeshInstance3D.new()
-		n.mesh = main if i == 0 else bub
-		n.material_override = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var r: float = 1.0 if i == 0 else randf_range(0.45, 0.6)
-		n.scale = Vector3.ONE * r
-		if i > 0:
-			var a := float(i) / 6.0 * TAU
-			n.position = Vector3(cos(a), randf_range(0.2, 0.8), sin(a)) * 0.6
-		root.add_child(n)
-	return root
-
 func _smoke(p: Vector3, col: Color, r: float, life: float, dmg: float, by) -> void:
-	var c := p + Vector3(0, 0.6, 0)
-	var root := _smoke_node(c, col)
+	var c := p + Vector3(0, r * 0.55, 0)
+	var sm := Pod.smoke(Color(col.r, col.g, col.b), dmg > 0)
+	var root: Node3D = sm[0]
+	add_child(root)
+	root.global_position = c
 	root.scale = Vector3.ONE * 0.1
-	root.create_tween().tween_property(root, "scale", Vector3.ONE * r, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	smokes.append({"p": c, "t": 0.0, "life": life, "n": root, "m": root.get_meta("m"), "dmg": dmg, "r": r, "by": by, "a": col.a})
+	root.create_tween().tween_property(root, "scale", Vector3(r, r * 0.92, r), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Pod.ring(self, p, Color(col.r, col.g, col.b), r * 1.4, 0.6, 0.0, 0.08)
+	smokes.append({"p": c, "t": 0.0, "life": life, "n": root, "m": sm[1], "dmg": dmg, "r": r, "by": by, "a": col.a})
 	snd.play3("poder_fumaca", c, 2.0, 1.0 if dmg <= 0 else 0.85)
 
 func _flash(p: Vector3, by) -> void:
 	fx.burst("big", p, Color.WHITE, 30, 6.0, Vector3.UP, 180.0, 0.0)
+	Pod.flare(self, p, Color("#fff2b0"), 7.0, 0.6)
+	Pod.ring(self, _floor_at(p), Color("#ffd23f"), 6.0, 0.5, 0.0, 0.04)
 	var o := OmniLight3D.new()
 	o.light_energy = 10.0
 	o.omni_range = 16.0
@@ -786,7 +788,11 @@ func _flash(p: Vector3, by) -> void:
 			u.blind = maxf(u.blind, 1.0 + 1.4 * facing)
 
 func _radar(p: Vector3, by) -> void:
-	fx.ring(Vector3(p.x, 0.05, p.z), Color("#5ef0ff"), 14.0, 0.8)
+	var fp := _floor_at(p)
+	Pod.ring(self, fp, Color("#5ef0ff"), 30.0, 1.1, 0.35, 0.025)
+	Pod.ring(self, fp, Color("#5ef0ff"), 18.0, 0.8, 0.0, 0.05)
+	Pod.dome(self, fp, Color("#5ef0ff"), 15.0, 1.0, 0.6)
+	Pod.flare(self, p, Color("#5ef0ff"), 1.5, 0.5)
 	snd.play3("poder_radar", p, 2.0)
 	for u in units:
 		if u.alive and u.team != by.team and u.global_position.distance_to(p) < 15.0:
@@ -797,64 +803,20 @@ func _radar(p: Vector3, by) -> void:
 
 func _fire_zone(p: Vector3, by) -> void:
 	var r := 3.2
-	var root := Node3D.new()
+	var fz := Pod.fire(r)
+	var root: Node3D = fz[0]
 	add_child(root)
-	root.global_position = p + Vector3(0, 0.03, 0)
-	var disk := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = 0.04
-	cm.radial_segments = 32
-	disk.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(1.0, 0.3, 0.05, 0.85)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.35, 0.05)
-	m.emission_energy_multiplier = 1.5
-	disk.material_override = m
-	disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(disk)
-	var pf := CPUParticles3D.new()
-	pf.amount = 90
-	pf.lifetime = 0.9
-	pf.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	pf.emission_box_extents = Vector3(r * 0.75, 0.05, r * 0.75)
-	pf.direction = Vector3.UP
-	pf.spread = 15.0
-	pf.gravity = Vector3(0, 2.0, 0)
-	pf.initial_velocity_min = 0.6
-	pf.initial_velocity_max = 1.8
-	pf.scale_amount_min = 0.5
-	pf.scale_amount_max = 1.3
-	var q := QuadMesh.new()
-	q.size = Vector2(0.6, 0.6)
-	var qm := StandardMaterial3D.new()
-	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	qm.vertex_color_use_as_albedo = true
-	qm.albedo_texture = fx._glow
-	q.material = qm
-	pf.mesh = q
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(1, 0.85, 0.3, 1), Color(1, 0.35, 0.08, 0.8), Color(0.3, 0.05, 0.0, 0)])
-	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	pf.color_ramp = g
-	pf.position.y = 0.15
-	pf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(pf)
+	root.global_position = p + Vector3(0, 0.02, 0)
+	var m: ShaderMaterial = fz[1]
+	root.create_tween().tween_method(func(v: float): m.set_shader_parameter("grow", v), 0.15, 1.0, 0.35).set_ease(Tween.EASE_OUT)
 	var o := OmniLight3D.new()
 	o.light_color = Color("#ff7a30")
-	o.light_energy = 2.0
-	o.omni_range = r * 2.2
-	o.position.y = 0.8
+	o.light_energy = 2.4
+	o.omni_range = r * 2.4
+	o.position.y = 0.9
 	root.add_child(o)
 	fires.append({"p": p, "r": r, "life": 6.0, "by": by, "n": root, "m": m, "l": o})
+	fx.burst("big", p + Vector3(0, 0.3, 0), Color("#ff8a3a"), 20, 4.0, Vector3.UP, 70.0, 4.0)
 	snd.play3("poder_fogo", p, 3.0)
 
 func _wall(u) -> void:
@@ -873,30 +835,11 @@ func _wall(u) -> void:
 	cs.shape = bs
 	cs.position.y = h * 0.5
 	body.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(w, h, 0.12)
-	mi.mesh = bm
-	mi.position.y = h * 0.5
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.45, 0.85, 1.0, 0.42)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	body.add_child(mi)
-	for y in [0.04, h - 0.04]:
-		var e := MeshInstance3D.new()
-		var em := BoxMesh.new()
-		em.size = Vector3(w, 0.06, 0.16)
-		e.mesh = em
-		e.position.y = y
-		e.material_override = M.plain(Color("#7fe8ff"), 0.2, 0.0, 3.0)
-		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		body.add_child(e)
-	body.scale = Vector3(1, 0.02, 1)
-	body.create_tween().tween_property(body, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var wl := Pod.wall(w, h, Color("#5fe8ff"))
+	body.add_child(wl[0])
+	var m: ShaderMaterial = wl[1]
+	body.create_tween().tween_method(func(v: float): m.set_shader_parameter("rise", v), 0.0, 1.0, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	fx.burst("big", c + Vector3(0, 0.2, 0), Color("#7fe8ff"), 16, 3.0, Vector3.UP, 60.0, 2.0)
 	walls.append({"n": body, "life": 12.0, "m": m})
 	snd.play3("poder_muro", c + Vector3(0, 1, 0), 3.0)
 
@@ -905,9 +848,10 @@ func _heal_area(u) -> void:
 	for a in units:
 		if a != u and a.alive and a.team == u.team and a.global_position.distance_to(u.global_position) < 6.0:
 			a.heal(40.0)
-			fx.burst("big", a.chest(), Color("#7dffb0"), 10, 1.5, Vector3.UP, 90.0, -1.0)
-	fx.ring(u.global_position + Vector3(0, 0.1, 0), Color("#7dffb0"), 6.0, 0.7)
-	fx.burst("big", u.chest(), Color("#7dffb0"), 16, 1.8, Vector3.UP, 90.0, -1.0)
+			Pod.rise(self, a.global_position, Color("#7dffb0"), 10, 0.4, true)
+	Pod.ring(self, u.global_position, Color("#7dffb0"), 12.0, 0.8, 0.3, 0.03)
+	Pod.dome(self, u.global_position, Color("#7dffb0"), 6.0, 0.9, 0.5)
+	Pod.rise(self, u.global_position, Color("#7dffb0"), 16, 0.5, true)
 	snd.play3("poder_cura", u.chest(), 0.0)
 
 func _sensor(p: Vector3, by) -> void:
@@ -937,7 +881,23 @@ func _sensor(p: Vector3, by) -> void:
 	o.light_energy = 0.8
 	o.position.y = 0.2
 	root.add_child(o)
-	sensors.append({"p": p + Vector3(0, 0.15, 0), "life": 14.0, "by": by, "n": root, "cd": 0.0, "l": o})
+	var beam := MeshInstance3D.new()
+	var bq := QuadMesh.new()
+	bq.size = Vector2(0.05, 1.6)
+	beam.mesh = bq
+	var bmm := StandardMaterial3D.new()
+	bmm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bmm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	bmm.albedo_texture = Pod.streak_tex()
+	bmm.albedo_color = Color(Agentes.AG.eco.c, 0.6)
+	beam.material_override = bmm
+	beam.position.y = 0.85
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beam)
+	Pod.ring(self, p, Agentes.AG.eco.c, 18.0, 0.7, 0.2, 0.03)
+	sensors.append({"p": p + Vector3(0, 0.15, 0), "life": 14.0, "by": by, "n": root, "cd": 0.0, "l": o, "pulse": 0.0})
 	snd.play3("poder_sensor", p, 0.0)
 
 func _blink(u) -> void:
@@ -948,6 +908,11 @@ func _blink(u) -> void:
 	var dest: Vector3 = (hit.position - f * 0.6) if not hit.is_empty() else from + f * 12.0
 	var fl := _floor_at(dest)
 	fx.burst("big", u.chest(), Agentes.AG.cinza.c, 20, 2.5, Vector3.UP, 180.0, 0.0)
+	Pod.portal(self, u.chest(), Agentes.AG.cinza.c, 2.2, 0.7)
+	Pod.portal(self, fl + Vector3(0, 1.0, 0), Agentes.AG.cinza.c, 2.2, 0.7)
+	Pod.streaks(self, from, fl + Vector3(0, 0.6, 0), Agentes.AG.cinza.c)
+	if u == me:
+		_fov_kick(14.0)
 	snd.play3("poder_salto", u.chest(), 0.0)
 	u.global_position = fl + Vector3(0, 0.05, 0)
 	u.velocity = Vector3.ZERO
@@ -958,8 +923,8 @@ func _utility(dt: float) -> void:
 	for s in smokes:
 		s.t += dt * 2.0
 		s.life -= dt
-		if s.life < 1.0:
-			s.m.albedo_color.a = s.a * maxf(0.0, s.life)
+		if s.life < 1.2:
+			s.m.set_shader_parameter("dissolve", clampf(1.0 - s.life / 1.2, 0.0, 1.0))
 		if s.dmg > 0 and s.t > 1.0:
 			for u in units:
 				if u.alive and u.team != s.by.team and u.chest().distance_to(s.p) < s.r:
@@ -971,8 +936,11 @@ func _utility(dt: float) -> void:
 	for f in fires:
 		f.life -= dt
 		if f.life < 1.0:
-			f.m.albedo_color.a = 0.85 * maxf(0.0, f.life)
-			f.l.light_energy = 2.0 * maxf(0.0, f.life)
+			f.m.set_shader_parameter("life", maxf(0.0, f.life))
+			f.l.light_energy = 2.4 * maxf(0.0, f.life)
+			for c in f.n.get_children():
+				if c is CPUParticles3D:
+					c.emitting = false
 		for u in units:
 			if u.alive and (u.team != f.by.team or u == f.by) and Vector2(u.global_position.x - f.p.x, u.global_position.z - f.p.z).length() < f.r and absf(u.global_position.y - f.p.y) < 1.5:
 				_area_dmg(u, f.by, (30.0 if u.team != f.by.team else 12.0) * dt)
@@ -982,7 +950,7 @@ func _utility(dt: float) -> void:
 	for w in walls:
 		w.life -= dt
 		if w.life < 0.6:
-			w.n.scale.y = maxf(0.02, w.life / 0.6)
+			w.m.set_shader_parameter("fade", maxf(0.0, w.life / 0.6))
 	for w in walls.filter(func(x): return x.life <= 0):
 		w.n.queue_free()
 	walls = walls.filter(func(x): return x.life > 0)
@@ -990,6 +958,10 @@ func _utility(dt: float) -> void:
 		s.life -= dt
 		s.cd -= dt
 		s.l.light_energy = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		s.pulse -= dt
+		if s.pulse <= 0.0:
+			s.pulse = 2.0
+			Pod.ring(self, s.p - Vector3(0, 0.15, 0), Agentes.AG.eco.c, 18.0, 1.4, 0.0, 0.015)
 		if s.cd <= 0:
 			for u in units:
 				if u.alive and u.team != s.by.team and u.chest().distance_to(s.p) < 9.0 and _los(s.p, u.chest()):
@@ -1284,6 +1256,31 @@ func _demo() -> void:
 	me.pitch = -0.05
 	var f: Vector3 = me.flat_fwd()
 	var b: Vector3 = me.global_position
+	if Game.arg("demo") == "2":
+		var r := Vector3(f.z, 0, -f.x) * -1.0
+		Pod.dome(self, _floor_at(b + f * 6.0 - r * 2.5) + Vector3(0, 0.9, 0), Agentes.AG.eco.c, 1.1, 0.0)
+		Pod.ring(self, _floor_at(b + f * 9.0), Color("#5ef0ff"), 18.0, 30.0, 0.35, 0.03)
+		var o := Pod.orb(Agentes.AG.faisca.c)
+		add_child(o)
+		o.global_position = b + f * 4.0 + r * 1.2 + Vector3(0, 1.6, 0)
+		var pp := b + f * 7.0 + r * 2.5 + Vector3(0, 1.1, 0)
+		var pm := Pod.mat("portal", {"col": Agentes.AG.cinza.c, "fade": 1.0})
+		var q := QuadMesh.new()
+		var pmi := MeshInstance3D.new()
+		pmi.mesh = q
+		pmi.material_override = pm
+		add_child(pmi)
+		pmi.global_position = pp
+		pmi.scale = Vector3(1.5, 2.2, 1.5)
+		var fm := Pod.mat("flare", {"col": Color("#fff2b0"), "fade": 1.0})
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = QuadMesh.new()
+		fmi.material_override = fm
+		add_child(fmi)
+		fmi.global_position = b + f * 14.0 + Vector3(0, 2.5, 0)
+		fmi.scale = Vector3.ONE * 5.0
+		Pod.rise(self, b + f * 5.0 - r * 2.5, Color("#7dffb0"), 30, 0.5, true)
+		return
 	_fire_zone(_floor_at(b + f * 7.0 + Vector3(-2.5, 0, 0)), me)
 	_smoke(_floor_at(b + f * 12.0 + Vector3(3.5, 0, 0)), Color(0.55, 0.45, 0.85, 0.96), SMOKE_R, SMOKE_T, 0.0, me)
 	_smoke(_floor_at(b + f * 14.0 + Vector3(-5.0, 0, 0)), Color(0.42, 0.62, 0.28, 0.93), 3.0, 10.0, 0.0, me)
@@ -1395,6 +1392,7 @@ func _cam_frame(dt: float) -> void:
 	var scoped: bool = me.alive and me.G().get("scoped", false) and vm.aim > 0.85
 	vm.visible = who == me and me.alive and not scoped
 	var z: float = _zoom()
-	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV) * 0.5) / z))
+	_fov_extra = move_toward(_fov_extra, 0.0, dt * 30.0)
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV) * 0.5) / z)) + _fov_extra
 	vm.step(dt, {"speed": me.speed_now(), "floor": me.is_on_floor(), "look": look_acc, "aiming": aiming and me.alive})
 	look_acc = Vector2.ZERO
